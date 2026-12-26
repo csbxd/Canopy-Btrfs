@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 mod btrfs;
+#[cfg(not(feature = "lkl"))]
+mod lab;
 #[cfg(feature = "lkl")]
 mod lkl;
 mod sys;
@@ -62,6 +64,9 @@ fn run(args: &[&str]) -> Result<Option<Value>> {
 }
 #[cfg(not(feature = "lkl"))]
 fn run(args: &[&str]) -> Result<Option<Value>> {
+    if args == ["device-lab"] {
+        return lab::device().map(Some);
+    }
     if args != ["probe"] {
         return Err(invalid("expected probe"));
     }
@@ -79,6 +84,10 @@ fn run(args: &[&str]) -> Result<Option<Value>> {
     Ok(Some(serde_json::json!({"fs":fs,"btrfs":driver})))
 }
 fn main() {
+    #[cfg(feature = "guest")]
+    if std::process::id() == 1 {
+        lab::init();
+    }
     let args: Vec<String> = std::env::args().skip(1).collect();
     let borrowed = args.iter().map(String::as_str).collect::<Vec<_>>();
     match run(&borrowed) {

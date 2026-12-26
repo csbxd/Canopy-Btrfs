@@ -1,0 +1,31 @@
+# 内核与 ARM64 实验
+
+本目录的脚本只生成 Image，不刷入分区。实验依赖 Linux ARM64、LLVM/Clang、GNU 主机构建工具、bison、flex、bc、libelf、OpenSSL 开发文件、QEMU、Rust musl 目标、btrfs-progs、gzip 和 jq。ACK 源码链接见 [核对表](../evidence/ACK.md)。
+
+## 通用分支复现
+
+以下使用普通用户。先在项目根目录准备空构建目录。磁盘空间有限时可逐个分支构建，保留核心配置、Image、源码哈希和测试结果。
+
+```bash
+ref=android17-6.18
+commit=$(jq -er --arg r "$ref" '.[$r]' tools/refs.json)
+mkdir -p build/common
+curl -fLsS "https://android.googlesource.com/kernel/common/+archive/$commit.tar.gz" -o build/kernel.tar.gz
+tar xzf build/kernel.tar.gz -C build/common
+kernel/build-ack.sh build/common build/obj 4
+cargo build --locked --release --target aarch64-unknown-linux-musl --features guest
+tests/initrd.sh build/obj/usr/gen_init_cpio target/aarch64-unknown-linux-musl/release/canopy build/lab.cpio.gz
+tests/qemu.sh build/obj/arch/arm64/boot/Image build/lab.cpio.gz build/qemu.log
+```
+
+脚本从 gki_defconfig 起步，将 Btrfs、loop、devtmpfs 等编入内核。为了缩短实验构建、减少环境依赖，关闭部分调试信息、Rust 内核选项和 LTO。完整差异在构建目录的 delta.txt。需要 16 KiB 页时使用独立的输出目录，第三个参数改为 16。旧分支需要匹配的 LLVM。实验内核不能用来替换 OEM 内核，也不是 GKI 认证构建。
+
+## RMX3701 特定实验
+
+`build-rmx.sh BASE OUT` 依赖已经适配的 5.10.276-android12-9-o-ds OEM 本地工作树。BASE 内需要 kernel_platform/common、native 下的 ARM64 LLVM 12 工具链、ack.commit、stock.exports 和已验证 out 目录。不能用任意 Google 通用内核代替。此脚本保留该工作树的 CFI、Full LTO、MODVERSIONS、厂商改动及符号白名单，增加内建 Btrfs 和 POSIX ACL。仓库不包含本地设备的引导镜像或专有组件。compare.py 只比较导出集合与版本，不能证明运行时完全兼容。
+
+## 测试边界
+
+Rust init 仅在 PID 1 且存在专用标记的虚拟机内把测试盘挂在 `/data`。QEMU 不连接真实硬盘或网络。镜像顶层是 ID 5，子卷 `@userdata` 与仅 root 可读的 `.canopy` 目录平级，快照放在后者中。内核挂载测试包含目录压缩属性、Btrfs 区段检查、读写校验、只读快照、可写克隆、嵌套子卷边界、重挂载和删除。额外测量 fscrypt 策略查询、fs-verity、项目 ID 和 casefold 位的支持情况。测试通过不代表这些 Android 特性全部可用。
+
+手机端的 `device-lab` 只接受固定私有测试目录中的空白 256 MiB 普通文件。它先隔离挂载命名空间，测试挂载点是目录内的 data-test，绝不覆盖手机的 `/data`。该功能要求设备已具备内建 Btrfs 和合法授权的管理员权限，不适用于原厂缺少 Btrfs 的系统。

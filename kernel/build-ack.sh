@@ -1,0 +1,39 @@
+#!/bin/bash
+# ARM64 QEMU kernel based on an ACK gki_defconfig. This is not a certified GKI.
+set -euo pipefail
+src=$(realpath "${1:?pass an extracted kernel/common tree}")
+out=$(realpath -m "${2:?pass a new build directory}")
+pages=${3:-4}
+case "$pages" in 4|16) ;; *) exit 2;; esac
+mkdir -p "$out"
+export ARCH=arm64 LLVM=1 LLVM_IAS=1 CROSS_COMPILE=aarch64-linux-gnu-
+export KBUILD_BUILD_USER=canopy KBUILD_BUILD_HOST=qemu
+export KCFLAGS="-D__ANDROID_COMMON_KERNEL__ ${EXTRA_KCFLAGS:-}"
+export LOCALVERSION=-canopy
+opts=(-C "$src" O="$out" HOSTCC=gcc HOSTCXX=g++ -j"${JOBS:-6}")
+if [[ ! -e "$out/.config" ]]; then
+    make "${opts[@]}" gki_defconfig
+    cp "$out/.config" "$out/base.config"
+    conf=("$src/scripts/config" --file "$out/.config")
+    # Retain the branch's storage stack. Omit debug data, Rust and LTO in the QEMU lab.
+    "${conf[@]}" -d WERROR -d RUST -d DEBUG_INFO -d DEBUG_INFO_DWARF5 -d DEBUG_INFO_DWARF4 \
+      -d DEBUG_INFO_BTF -d DEBUG_INFO_DWARF_TOOLCHAIN_DEFAULT -e DEBUG_INFO_NONE \
+      -e LTO_NONE -d LTO_CLANG -d LTO_CLANG_FULL -d LTO_CLANG_THIN -d CFI_CLANG \
+      -d TRIM_UNUSED_KSYMS -d LOCALVERSION_AUTO --set-str LOCALVERSION "-${pages}k" \
+      -e BTRFS_FS -e BTRFS_FS_POSIX_ACL -e BLK_DEV_INITRD -e RD_GZIP -e BLK_DEV_LOOP \
+      -e DEVTMPFS -e PROC_FS -e SYSFS -e TMPFS -e SERIAL_AMBA_PL011 -e SERIAL_AMBA_PL011_CONSOLE \
+      -e FS_ENCRYPTION -e FS_VERITY -e IKCONFIG -e IKCONFIG_PROC \
+      --set-str CMDLINE "" -d CMDLINE_FORCE -d CMDLINE_EXTEND -d ARM64_64K_PAGES
+    if [[ "$pages" = 16 ]]; then
+        "${conf[@]}" -d ARM64_4K_PAGES -e ARM64_16K_PAGES
+    else
+        "${conf[@]}" -d ARM64_16K_PAGES -e ARM64_4K_PAGES
+    fi
+    make "${opts[@]}" olddefconfig
+fi
+"$src/scripts/diffconfig" "$out/base.config" "$out/.config" | tee "$out/delta.txt"
+for k in BTRFS_FS BTRFS_FS_POSIX_ACL BLK_DEV_LOOP RD_GZIP DEVTMPFS FS_ENCRYPTION FS_VERITY "ARM64_${pages}K_PAGES"; do
+    grep -qx "CONFIG_$k=y" "$out/.config" || { echo "Missing CONFIG_$k"; exit 1; }
+done
+make "${opts[@]}" Image
+sha256sum "$out/arch/arm64/boot/Image"

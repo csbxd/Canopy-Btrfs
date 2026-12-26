@@ -1,0 +1,12 @@
+#!/bin/bash
+# QEMU has no physical block device, network interface or user-data attachment.
+set -euo pipefail
+image=$(realpath "$1")
+initrd=$(realpath "$2")
+log=$3
+timeout "${CANOPY_TIMEOUT:-180}" qemu-system-aarch64 -machine virt,gic-version=3,virtualization=on \
+  -cpu max -accel tcg -smp 2 -m 3072 -nodefaults -display none -nic none -serial stdio \
+  -no-reboot -kernel "$image" -initrd "$initrd" \
+  -append 'console=ttyAMA0 earlycon=pl011,0x9000000 rdinit=/init loglevel=6 panic=1' > "$log" 2>&1 || { tail -30 "$log"; exit 1; }
+if ! grep -q 'CANOPY_PASS ' "$log";then tail -35 "$log";exit 1;fi
+sed -n 's/^.*CANOPY_PASS //p' "$log" | tr -d '\r' | jq -ec 'select(.mount=="/data" and .old_content_preserved and .writable_clone and .readonly_errno==30 and .remount_and_delete and .nested_excluded)'
