@@ -1,0 +1,13 @@
+<resources>
+    <color name="launch">#F4F6F1</color>
+    <color name="forest">#13483D</color>
+    <style name="CanopyTheme" parent="android:style/Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@color/launch</item>
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:windowLightNavigationBar">true</item>
+        <item name="android:navigationBarColor">@color/launch</item>
+        <item name="android:statusBarColor">@color/launch</item>
+        <item name="android:colorAccent">#146450</item>
+        <item name="android:fontFamily">sans</item>
+    </style>
+</resources>

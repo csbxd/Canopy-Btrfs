@@ -1,0 +1,10 @@
+<resources>
+    <color name="launch">#101715</color>
+    <style name="CanopyTheme" parent="android:style/Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/launch</item>
+        <item name="android:navigationBarColor">@color/launch</item>
+        <item name="android:statusBarColor">@color/launch</item>
+        <item name="android:colorAccent">#9BE3BA</item>
+        <item name="android:fontFamily">sans</item>
+    </style>
+</resources>
