@@ -71,7 +71,11 @@ pub(crate) fn check_snapshot(v: &Volume) -> Result<(String, Info)> {
     Ok((name.to_owned(), info))
 }
 
-#[cfg(any(feature = "guest", all(target_os = "linux", feature = "preboot-lab")))]
+#[cfg(any(
+    feature = "guest",
+    all(target_os = "linux", feature = "preboot-lab"),
+    all(target_os = "android", feature = "ufs-lab")
+))]
 mod writer {
     use super::*;
     use crate::live::manage;
@@ -95,7 +99,11 @@ mod writer {
         data.sync_fs()
     }
 }
-#[cfg(any(feature = "guest", all(target_os = "linux", feature = "preboot-lab")))]
+#[cfg(any(
+    feature = "guest",
+    all(target_os = "linux", feature = "preboot-lab"),
+    all(target_os = "android", feature = "ufs-lab")
+))]
 pub(crate) use writer::change_version;
 #[cfg(feature = "guest")]
 pub(crate) use writer::store;

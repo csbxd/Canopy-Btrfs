@@ -17,6 +17,7 @@ guest = []
 recovery = []
 recovery-lab = ["recovery"]
 preboot-lab = ["recovery"]
+ufs-lab = ["recovery"]
 embedded = []
 fault-tests = ["lkl"]
 

@@ -140,7 +140,7 @@ fn clean(round: &str, before: &Value) -> Result<Value> {
     ensure(
         actual
             .lines()
-            .any(|l| l.contains(" /@userdata /data ") && l.contains(" - btrfs /dev/loop0 ")),
+            .any(|l| l.contains(" /@userdata /data ") && l.contains(&format!(" - btrfs {LOOP} "))),
         "not a direct Btrfs /data",
     )?;
     drop(d);

@@ -34,7 +34,10 @@ mod recovery_device;
     any(
         feature = "guest",
         all(target_os = "linux", feature = "preboot-lab"),
-        all(target_os = "android", feature = "recovery-lab")
+        all(
+            target_os = "android",
+            any(feature = "recovery-lab", feature = "ufs-lab")
+        )
     ),
     not(feature = "lkl"),
     not(feature = "embedded")
@@ -43,6 +46,13 @@ mod recovery_sample;
 #[cfg(feature = "embedded")]
 mod seed;
 mod sys;
+#[cfg(all(
+    feature = "ufs-lab",
+    target_os = "android",
+    not(any(feature = "lkl", feature = "embedded", feature = "guest"))
+))]
+#[path = "preboot/ufs.rs"]
+mod ufs;
 #[cfg(all(feature = "guest", not(feature = "lkl")))]
 mod virtual_kernel;
 mod volume;
@@ -251,6 +261,17 @@ fn main() {
 
 fn dispatch() -> Result<Option<Value>> {
     let mut args: Vec<String> = std::env::args().skip(1).collect();
+    #[cfg(all(
+        feature = "ufs-lab",
+        target_os = "android",
+        not(any(feature = "lkl", feature = "embedded", feature = "guest"))
+    ))]
+    if cfg!(feature = "ufs-lab") {
+        if args != ["cut-dirty"] {
+            return Err(invalid("expected cut-dirty"));
+        }
+        return ufs::run().map(Some);
+    }
     #[cfg(all(feature = "recovery", not(feature = "lkl"), not(feature = "embedded")))]
     if !cfg!(any(feature = "guest", feature = "recovery-lab")) {
         // The dedicated recovery artifact has no app transport or device lab.

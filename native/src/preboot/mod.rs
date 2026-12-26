@@ -2,6 +2,8 @@
 //! A temporary rdinit storage test. The Android /init file and its arguments
 //! are left in place. Only the child gets the lab mounts and synthetic root.
 //! There is no device selector, script interpreter, network or physical disk.
+mod mounts;
+use mounts::empty_data;
 mod ordinary;
 mod sparse;
 mod trial;
@@ -61,14 +63,6 @@ fn block(path: &str, major: u32, minor: u32) -> Result<()> {
             libc::makedev(major, minor),
         )
     })
-}
-fn empty_data(table: &str) -> bool {
-    !table.is_empty()
-        && table.lines().all(|l| {
-            l.split_whitespace()
-                .nth(4)
-                .is_some_and(|m| m != "/data" && !m.starts_with("/data/"))
-        })
 }
 fn private_root() -> Result<()> {
     private_namespace()?;
