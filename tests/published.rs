@@ -660,3 +660,32 @@ fn background_user_lifecycle_and_foreground_failure_are_distinct() {
         }
     }
 }
+
+#[test]
+fn android16_f2fs_control_has_matching_userspace_and_kernel_generation() {
+    let d = json("android/ack16-f2fs.json");
+    let matched = json("android/desktop-f2fs-v2.json");
+    assert_eq!(d["sdk_archive_sha256"], matched["sdk_archive_sha256"]);
+    assert_eq!(d["full_android_boot_required"], true);
+    let runs = d["runs"].as_array().unwrap();
+    assert_eq!(runs.len(), 5);
+    for (index, row) in runs.iter().enumerate() {
+        assert!(row["kernel"].as_str().unwrap().starts_with("6.12.122-"));
+        assert_eq!(row["fs"], "f2fs");
+        for field in [
+            "name",
+            "before_sha256",
+            "after_sha256",
+            "framework",
+            "user0_de_policy",
+            "boot_completed_observed",
+            "ce_available_observed",
+            "clean_shutdown",
+            "selinux_enforcing",
+            "metadata_encryption",
+            "fbe",
+        ] {
+            assert_eq!(row[field], matched["runs"][index][field], "{field}");
+        }
+    }
+}

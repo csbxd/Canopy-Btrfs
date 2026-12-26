@@ -18,7 +18,17 @@ fi
 [[ -f arm64-v8a/ramdisk.img && -f system.img && ! -L system.img && ! -e kernel && ! -e product ]]
 [[ $(stat -c %s system.img) = 1898971136 ]]
 sha256sum -c "$here/sdk-files.sha256"
-for symbol in BTRFS_EXPERIMENTAL VIRTIO_MMIO VIRTIO_CONSOLE VIRTIO_BLK HW_RANDOM_VIRTIO DRM_VIRTIO_GPU VIRTIO_INPUT ZRAM SECURITY_SELINUX DM_DEFAULT_KEY;do
+# ACK 6.12 has no CONFIG_BTRFS_EXPERIMENTAL option. Check the actual
+# filesystem driver and the per-filesystem component needed by each profile.
+if [[ "$profile" = f2fs ]];then
+    grep -qx CONFIG_F2FS_FS=y "$obj/.config"
+else
+    test -s "$obj/fs/btrfs/fscrypt.o"
+    if ! grep -q '^6\.12[.]' "$obj/include/config/kernel.release";then
+        grep -qx CONFIG_BTRFS_EXPERIMENTAL=y "$obj/.config"
+    fi
+fi
+for symbol in BTRFS_FS FS_ENCRYPTION VIRTIO_MMIO VIRTIO_CONSOLE VIRTIO_BLK HW_RANDOM_VIRTIO DRM_VIRTIO_GPU VIRTIO_INPUT ZRAM SECURITY_SELINUX DM_DEFAULT_KEY;do
     grep -qx "CONFIG_$symbol=y" "$obj/.config"
 done
 grep -q -- '-canopy-lab-dwarf-android' "$obj/include/config/kernel.release"
