@@ -32,14 +32,14 @@ Rust init 仅在 PID 1 且存在专用标记的虚拟机内把测试盘挂在 `/
 
 ## 分层试验
 
-将上面构造 initramfs 的命令末尾增加 `layer`。需要支持 Android 配置的 make_f2fs，或者设置 MKFS_F2FS 为对应命令。脚本仅格式化刚创建的临时文件。内层 F2FS 固定为 4096 B 块，故此试验首先面向 4 KiB 页的客体。
+将上面构造 initramfs 的命令末尾增加 `layer`。需要支持 Android 配置的 make_f2fs，或者设置 MKFS_F2FS 为对应命令。脚本仅格式化刚创建的临时文件。4 KiB 页客体用 layer 和 144 MiB 内层镜像。16 KiB 页客体改用 layer16，内层镜像为 512 MiB 稀疏文件，块大小也改为 16 KiB。
 
 ```bash
 tests/initrd.sh build/obj/usr/gen_init_cpio target/aarch64-unknown-linux-musl/release/canopy build/layer.cpio.gz layer
 tests/qemu.sh build/obj/arch/arm64/boot/Image build/layer.cpio.gz build/layer.log
 ```
 
-在全新的 Btrfs 子卷中放置一个 144 MiB 的稀疏 F2FS 镜像，将内层文件系统挂到虚拟机的 /data。分别给两组测试目录安装一次性生成的 fscrypt v2 策略，写入两份 4 MiB 样本。同步并完全卸载内层之后，给外层打只读快照，改写活动版本，再从快照创建可写克隆。逐个挂载克隆和活动版本，分别重装测试密钥，检查读出的字节与预期相同。
+在全新的 Btrfs 子卷中放置一个稀疏 F2FS 镜像，将内层文件系统挂到虚拟机的 /data。分别给两组测试目录安装一次性生成的 fscrypt v2 策略，写入两份 4 MiB 样本。同步并完全卸载内层之后，给外层打只读快照，改写活动版本，再从快照创建可写克隆。逐个挂载克隆和活动版本，分别重装测试密钥，检查读出的字节与预期相同。
 
 此路径说明可以在完整卸载内层后获得一致的镜像副本。单独对仍被使用的镜像做外层快照不能保证内层应用状态一致。客体中没有 KeyMint、真实锁屏凭据、UFS 硬件封装密钥、dm-default-key 或 Android 用户空间。隔离单元只是模拟的两个目录，不代表真实 Direct Boot 解锁流程。保留相同算法和 IV 标志并不意味着可以复用手机的密钥，或无损迁移正在使用的分区。测试从未读取真实加密材料。
 

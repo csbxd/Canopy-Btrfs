@@ -2,7 +2,7 @@
 
 Canopy 是一款 ARM64 Android 应用，也是一个可复现的存储实验项目。默认在应用私有镜像里运行 Linux 6.18 的 Btrfs 实现，无需 Root。可以导入、导出、创建只读快照、单文件恢复、整卷恢复、透明压缩、重写压缩、reflink 快速复制，也可将私有卷从 512 MiB 扩容至 4 GiB。
 
-[下载发布版](https://github.com/csbxd/Canopy-Btrfs/releases) · [使用与构建](app/README.md) · [Android 设备测试](evidence/device/app.md) · [内核实验](kernel/README.md) · [应用 UID 回归测试](tests/android/README.md)
+[整卷接管研究](docs/userdata.md) · [下载发布版](https://github.com/csbxd/Canopy-Btrfs/releases) · [使用与构建](app/README.md) · [Android 设备测试](evidence/device/app.md) · [内核实验](kernel/README.md) · [应用 UID 回归测试](tests/android/README.md)
 
 <p align="center">
   <img src="docs/screens/overview.png" width="31%" alt="卷概览与透明压缩">

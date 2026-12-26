@@ -1,0 +1,126 @@
+# Android GKI 上的 Btrfs 整卷 userdata
+
+本报告区分四件事。驱动能否挂载、Android 能否带原有加密策略启动、应用可以管理哪一层、升级失败后能否恢复。每项都有单独的验收条件。
+
+## 结论与选择
+
+**当前 RMX3701 应继续用加密 F2FS 承载系统 /data。** 已在手机上临时启动内建 Btrfs 的 5.10.276，并用独立镜像验证原生快照、克隆、压缩和卸载重挂载。系统和用户数据未迁移。手机上的普通应用可以立即使用 Canopy 的免 Root 私有卷。需要比较设备内核行为时，可以主动选择内核实验卷。
+
+原厂系统要把整个 /data 直接放在 Btrfs 子卷上，最大的困难是保持加密和系统生命周期语义。把驱动编入内核只满足挂载条件。清空数据后，系统仍会要求安装密钥、设置目录策略、配置检查点、初始化各用户和执行存储配额逻辑。这些操作无法通过格式化解决。
+
+| 路径 | Btrfs 实际管理的内容 | 快照边界 | 目前的证据 |
+|---|---|---|---|
+| 应用私有卷 | 仅主动导入文件的独立镜像，位于应用内部存储 | 卷内活动子卷 | Android 应用 UID 下已验证，不要求 Root |
+| 内核实验卷 | 内核通过 loop 挂载的独立文件 | 卷内活动子卷 | 真机在 SELinux Enforcing 下验证了原生管理程序 |
+| 整卷直挂 | 目标为 userdata 的加密映射上建一个 Btrfs，活动子卷挂到 /data | 该子卷内的普通文件和目录 | QEMU 可挂载。未修改 ACK 的 Btrfs 缺少所需 FBE 接口 |
+| 外层 Btrfs，内层 F2FS | 外层管理整个内层块镜像，Android 看到 F2FS | 内层完全卸载后给外层子卷打快照 | 合成双密钥试验可恢复，未验证手机硬件封装密钥或完整 Android 启动 |
+| 实验性 Btrfs fscrypt | 直接对 Btrfs 内的不同目录应用标准 v2 策略 | 加密子卷中的文件 | 实验系列可在特定客体用标准策略验证，设备优化标志仍不兼容 |
+
+[Android 的文件系统支持说明](https://source.android.com/docs/core/architecture/android-kernel-file-system-support)列出了受支持的文件系统和有关 fscrypt、fs-verity、OTA 的限制。Btrfs 不在该列表。设备上市的 Android 版本、运行的框架版本、厂商 API 和内核分支可以不同。[ACK 分支说明](https://source.android.com/docs/core/architecture/kernel/android-common)与 [GKI 发布表](https://source.android.com/docs/core/architecture/kernel/gki-releases)说明了这种关系。
+
+## RMX3701 实测边界
+
+| 项目 | 观察 |
+|---|---|
+| 机型与系统 | RMX3701，SM7475，Android 16，API 36，首发 API 33，厂商 API 32 |
+| 固件和内核 | RMX3701_16.0.5.1310(EX01)，5.10.276-android12-9-o-ds，4 KiB 页 |
+| 原始内核 | CONFIG_BTRFS_FS 未开启，F2FS、FS_ENCRYPTION、FS_VERITY、DM_DEFAULT_KEY、DM_BOW、loop 已开启 |
+| 活动系统卷 | by-name/userdata 对应的设备经名为 userdata 的 device-mapper 设备挂载。文件系统为 F2FS。动态 dm 编号不能写死 |
+| 文件内容与名称 | AES-256-XTS、AES-256-CTS，v2、inlinecrypt_optimized、wrappedkey_v0 |
+| 元数据 | keydirectory 指向 /metadata 下的 vold 目录，metadata_encryption 请求 AES-256-XTS 与 wrappedkey_v0 |
+| 文件系统相关行为 | 配额、项目 ID、内联加密、fs-verity、F2FS 压缩、checkpoint=fs、resize、check、formattable。当前 F2FS 挂载使用 LZ4 和用户控制的压缩模式 |
+| 引导与显示 | 实验只临时启动。原 ramdisk 完整保留，启动分区前后摘要一致。517 个内核模块名称集合相同，屏幕修复功能在启动完成后正常 |
+
+数据来自定向 ADB 只读诊断、运行配置、厂商 fstab、挂载表及独立的功能测试。未导出或读取加密密钥。系统属性与 fastboot 报告的解锁状态曾不一致，临时启动时核对的是 bootloader 的实时返回值。仓库不保存序列号、真实镜像、签名私钥或厂商模块。详见[真机记录](../evidence/device/README.md)与[应用验证](../evidence/device/app.md)。
+
+## 目标挂载布局
+
+下面是待移植 ROM 的设计边界。设备实际采用的加密映射必须由平台按其密钥生命周期建立。普通应用不负责打开裸分区。
+
+```text
+userdata 的块设备
+  └─ Android 管理的元数据加密映射及必要的升级检查点
+      └─ Btrfs 顶层，ID 5        /mnt/canopy   仅管理域可访问
+          ├─ @userdata           /data         活动可写子卷
+          │   ├─ system、app、misc 等普通目录
+          │   ├─ user_de、system_de、misc_de 等 DE 目录
+          │   ├─ user、system_ce、misc_ce 等 CE 目录
+          │   └─ media           由平台处理用户隔离和共享存储
+          └─ .canopy             root 私有，0700
+              ├─ cp-…           只读快照
+              └─ cp-…           只读快照
+```
+
+将快照和活动子卷放在同一文件系统、不同目录下，避免快照出现在应用可见的数据树中。若希望单次快照覆盖整个 /data，就不能顺手把 media 或每个用户目录拆成独立子卷。快照不会递归穿过子卷边界，挂载在目录上的其他文件系统也不会随它保留。客体测试刻意建立一个嵌套子卷并核对其内容没有进入父快照。参见 [Btrfs 子卷语义](https://btrfs.readthedocs.io/en/latest/Subvolumes.html)。
+
+挂载选项中与文件系统全局行为有关的部分由同一 Btrfs 的各个挂载共享。卷级压缩应在首次挂载时决定，不能靠第二次挂载子卷来创造另一个独立的全局策略。Canopy 在目录上设置 `btrfs.compression`，设置后会读回属性。清除显式属性后继承原有默认设置，不保证强制关闭全局压缩。已有的下级目录也未必继承后来才改变的根属性。详见 [Btrfs 压缩说明](https://btrfs.readthedocs.io/en/latest/Compression.html)和[挂载选项](https://btrfs.readthedocs.io/en/latest/ch-mount-options.html)。
+
+## 内核范围与可复现证据
+
+[固定提交核对表](../evidence/ACK.md)包含九条版本化分支与一个独立的 android-mainline 对照。构建与运行应对照[实验说明](../kernel/README.md)和[每次客体输出](../evidence/qemu)。本项目从 gki_defconfig 生成带内建 Btrfs 的测试内核。为了 QEMU 引导和控制构建资源，测试配置与认证 GKI 有差异。RMX3701 的定制构建保留设备工具链、CFI、Full LTO 和符号约束，单列结果。
+
+1. 每个抽样的 arm64 gki_defconfig 都没有显式选择 CONFIG_BTRFS_FS。它是配置证据。不能据此断言所有 OEM 固件均不含驱动。对具体手机还要核对运行配置、已加载文件系统及真实挂载。
+2. 这些分支的 fs/btrfs 都含有快照与 Zstd 代码。5.4 具有 SNAP_CREATE_V2 和 GET_SUBVOL_INFO，但缺少本工具用来按 ID 删除的 SNAP_DESTROY_V2。隔离卷允许在受控目录中使用旧的名称接口，系统卷拒绝名称回退。
+3. [fs-verity 从 5.15 起在 Btrfs 中受支持](https://docs.kernel.org/filesystems/fsverity.html)。检查 CONFIG_FS_VERITY=y 只能说明内核具备通用能力，不能证明某个文件系统已接入。5.10 实机就是反例。启用 fs-verity 成功只证明这份文件可启用，未证明平台签名链或所有 APK 工作流。
+4. 6.1 及以后可以搜到 fscrypt 的文件名处理函数。静态核对单列文件名辅助函数和实际加密操作注册。运行时在新目录查询 FS_IOC_GET_ENCRYPTION_POLICY_EX。支持该接口但尚未设置策略的目录常返回 ENODATA。本次基线 Btrfs 返回 ENOTTY。另见 [Linux fscrypt 的支持范围](https://docs.kernel.org/filesystems/fscrypt.html)。
+5. 单独把 Btrfs 编成模块还受 KMI、导出符号、版本校验、签名、依赖及装载时机约束。早期数据挂载更适合内建驱动和恢复环境同步提供支持。设备实验对比了 7,297 个导出符号和 838 个厂商模块。CRC 一致不能替代结构布局、行为兼容性及外设实测。
+
+## 加密兼容性
+
+[Android FBE](https://source.android.com/docs/security/features/encryption/file-based)将设备加密存储 DE、凭据加密存储 CE 和不同用户的可用时点分开。目录策略在创建时应用，挂载旧文件树之后不能通过一个开关完成转换。[元数据加密](https://source.android.com/docs/security/features/encryption/metadata)保护 FBE 未覆盖的内容及布局，并不能单独提供每位用户的独立解锁边界。即使底层 dm-default-key 可以工作，上层仍需完整的 fscrypt 行为。
+
+该机的 `inlinecrypt_optimized` 由 [libfscrypt 的参数解析](https://android.googlesource.com/platform/system/extras/+/5578b78e335df1e6d19ddb5bdb26639d383cfdfb/libfscrypt/fscrypt.cpp#223)映射为 IV_INO_LBLK_64。实验性 Btrfs 采用按区段处理加密的方式，现有实验系列拒绝这个标志。独立目录使用标准 v2 策略成功，不能证明原机策略可用。项目不会把改写用户的策略或关闭 FBE 当作移植步骤。
+
+[硬件封装密钥](https://source.android.com/docs/security/features/encryption/hw-wrapped-keys)依赖 KeyMint、实际存储控制器和内联加密支持。[Linux 内联加密](https://docs.kernel.org/block/inline-encryption.html)的软件路径不能替硬件解封这些密钥。套一层普通 loop 并不会自动把内层的密钥槽操作和数据单元语义透传至底层 UFS。实验只使用客体内新生成的测试密钥，保留真实手机原有加密设置。
+
+### 两个加密实验分别回答了什么
+
+- **Btrfs 内直接加密**。单独引入上游开发系列。测试标准 v2、分次安装两把临时密钥、Zstd、只读快照、可写克隆和完全重挂后的读回。统计加密区段标志，并独立测试设备要求的优化标志。详见[开发补丁与复现](../experimental/README.md)。该实验依赖不稳定磁盘格式，不能写入生产卷。
+- **Btrfs 承载 F2FS**。外层保存内层整份块镜像，待 F2FS 彻底卸载后再打快照。内层为两组目录设置独立的 v2 策略。改写活动镜像后再从只读快照建立可写克隆。按顺序重新挂载两份镜像、重新安装测试密钥、核对新旧内容。详见[分层记录](../evidence/layer)。既要考虑双层空间耗尽、丢弃、写放大与断电一致性，也要考虑加密后的内容通常没有明显压缩收益。
+
+用重复文本验证内层 FBE 时，写入两份各 4 MiB 的内容。RMX3701 对应的 QEMU 内核在外层看到约 8.1 MiB 的引用区段，不能把整个 144 MiB 稀疏镜像与此数字相除当作压缩率。稀疏空洞没有数据区段，元数据也可能被压缩。该实验没有做整机吞吐、续航或闪存寿命承诺。
+
+## 真正的 ROM 移植需要改哪些部分
+
+下表锁定 [Android 16 的 AOSP 源码版本](../tools/refs.json)。厂商 ROM 可能另有修改。这里给出代码入口与验收目标，不提供直接覆盖设备 fstab 的指令。
+
+| 阶段 | 现有实现 | 移植工作和失败处理 |
+|---|---|---|
+| 内核及恢复环境 | [GKI 分支和 KMI](https://source.android.com/docs/core/architecture/kernel/stable-kmi) | 内建驱动、ACL、依赖和兼容磁盘特性。同步验证 recovery 与旧槽内核能否识别相同格式。禁止任意升级磁盘 incompat 特性 |
+| 识别与挂载 | [fstab 标志](https://android.googlesource.com/platform/system/core/+/68be0c2c0006a0740d0b1809abe4717308f90d15/fs_mgr/libfstab/fstab.cpp#201)和 [fs_mgr 挂载流程](https://android.googlesource.com/platform/system/core/+/68be0c2c0006a0740d0b1809abe4717308f90d15/fs_mgr/fs_mgr.cpp#1582) | 显式识别 Btrfs、卷 UUID 和活动子卷。移除与 F2FS 绑定的 GC、保留块及压缩选项前先实现等价行为。遇到未知格式或密钥不可用时停止，避免错误地触发清空 |
+| 格式化与元数据加密 | [fs_mgr_do_format](https://android.googlesource.com/platform/system/core/+/68be0c2c0006a0740d0b1809abe4717308f90d15/fs_mgr/fs_mgr_format.cpp#189)、[vold 元数据路径](https://android.googlesource.com/platform/system/vold/+/11760521a2e86389c56620ec50e780e8b17e40ca/MetadataCrypt.cpp#381) | 两处的文件系统创建分支都只处理 ext4、F2FS。新增受控的离线建卷、探测、子卷创建和空间检查。区分未初始化、介质损坏、密钥未就绪与格式不兼容 |
+| 安装和恢复策略 | [init.rc](https://android.googlesource.com/platform/system/core/+/68be0c2c0006a0740d0b1809abe4717308f90d15/rootdir/init.rc#645)、[FsCrypt.cpp](https://android.googlesource.com/platform/system/vold/+/11760521a2e86389c56620ec50e780e8b17e40ca/FsCrypt.cpp#534)、[EnsurePolicy](https://android.googlesource.com/platform/system/extras/+/5578b78e335df1e6d19ddb5bdb26639d383cfdfb/libfscrypt/fscrypt.cpp#362) | 正确处理 installkey、init_user0、用户与工作资料的 DE/CE、每次启动的密钥、删除用户和锁屏后状态。不能忽略失败或把策略标志静默改为较弱方案 |
+| 标签与外部存储 | [用户目录与 media](https://android.googlesource.com/platform/system/core/+/68be0c2c0006a0740d0b1809abe4717308f90d15/rootdir/init.rc#921) | 确保 security.selinux 随文件正确存储，保持 Enforcing。仅让专有管理域访问顶层和快照。测试多用户 FUSE、大小写折叠、文件名兼容性和应用隔离。casefold 是否必需取决于设备设置 |
+| 配额与统计 | [installd 写项目属性](https://android.googlesource.com/platform/frameworks/native/+/2827a4a16b0340ecd07c2d5a6c89991799b362bb/cmds/installd/utils.cpp#440)、[项目配额统计](https://android.googlesource.com/platform/frameworks/native/+/2827a4a16b0340ecd07c2d5a6c89991799b362bb/cmds/installd/QuotaUtils.cpp#110) | 核对 project ID 写入继承、quotactl、用户与组配额、缓存清理和存储统计。Btrfs qgroup 的计费对象是子卷，不能直接替代 Android 的项目 ID 和 UID 口径 |
+| 文件真实性 | [Linux fs-verity](https://docs.kernel.org/filesystems/fsverity.html) | 实测开启、测量和签名策略。还要验证认证文件、APK、应用更新与安装失败时的清理。5.10 的缺口不能靠选中通用配置消除 |
+| 更新与回滚 | [fs_mgr 检查点准备](https://android.googlesource.com/platform/system/core/+/68be0c2c0006a0740d0b1809abe4717308f90d15/fs_mgr/fs_mgr.cpp#1209)、[vold 检查点提交](https://android.googlesource.com/platform/system/vold/+/11760521a2e86389c56620ec50e780e8b17e40ca/Checkpoint.cpp#221) | 设备的 checkpoint=fs 路径针对 F2FS。要么集成并验证受支持的块检查点路径，要么实现完整的 Btrfs 检查点状态机。需要同步处理空间、掉电、重试、提交与密钥版本，不能只改标记 |
+| 恢复出厂与升级助手 | [recovery 格式检查](https://android.googlesource.com/platform/bootable/recovery/+/80fbea7e9af1dd883f2046e9b299d6fe45a0f693/recovery_utils/roots.cpp#228) | recovery 当前拒绝其他类型。同步处理格式化、清除元数据、设定初始子卷、受控只读诊断和失败恢复。必须保留独立的已验证回退介质 |
+
+这里有两种不同的“快照”。[Virtual A/B](https://source.android.com/docs/core/ota/virtual_ab)为系统更新管理动态分区的写时复制镜像和合并。[User Data Checkpoint](https://source.android.com/docs/core/ota/user-data-checkpoint)负责系统更新过程中用户数据的提交与回滚。Canopy 的普通只读快照没有取代其中任何一个协议。
+
+## 系统回滚设计与禁止条件
+
+**应用允许在已部署的 Btrfs 系统卷上创建只读快照，不执行正在运行的 /data 的在线整体恢复。** 同一个 Android 进程持有的文件描述符、挂载命名空间、数据库 WAL、媒体视图和 vold 的密钥状态可能继续指向旧对象。仅更改默认子卷或重新挂载不能使这些状态一致。
+
+设计离线恢复时应先满足以下条件。
+
+1. 由可信的系统组件协调停写，完成应用级检查点与同步。记录内核、ROM、数据布局版本、卷 UUID、子卷 UUID、用户集合和恢复策略版本。不要复制密钥原文。
+2. 从已确认的快照产生可写候选子卷。保留原活动子卷和独立备份。保留的元数据必须足以恢复一次中途掉电的切换，明确标记“试用中”和“已提交”。
+3. 在 Android 服务访问 /data 之前选择候选。若与当前 KeyMint、Keystore、凭据、用户删除状态、升级检查点或系统槽不兼容，拒绝自动回滚。绝不能通过恢复已删除用户的历史文件来改变访问控制。
+4. 验证系统 DE、用户 0、二级用户、工作资料、CE 解锁、媒体、安装、网络及存储统计，再允许提交。若卡在早期挂载或密钥安装，进入受控恢复状态，不执行自动格式化。
+5. 提交和清理必须可重复执行。待 OTA 合并、恢复窗口和备份检查都结束后才回收历史子卷。测试 ENOSPC、只读降级、元数据不足、掉电、内核版本回退与失败后再次启动。
+
+私有卷没有 Android 系统的这些跨组件依赖。Canopy 只在独占的独立镜像里用 RENAME_EXCHANGE 切换可写克隆，并先建立只读安全快照。它不会把同一种操作暴露给活动系统卷。快照仍与源数据同盘，不能抵御整盘损坏或清除应用数据。
+
+## 继续验收的顺序
+
+| 验收 | 进入下一阶段前需要看到的证据 |
+|---|---|
+| 版本与驱动 | 固定源码、编译配置、页大小、磁盘扇区、子卷操作与失败返回码。4 KiB 和 16 KiB 分开记录 |
+| 兼容性 | 原机加密策略、硬件封装、元数据映射和密钥生命周期全部按原要求工作。零策略降级 |
+| 系统启动 | 有恢复通道的工程设备上验证冷启动、首解锁前后、多用户、工作资料、恢复出厂、SELinux 与配额 |
+| 稳定性 | 长时间随机写入、数据库事务、强制中断、低空间、快照保留与实际清理收敛 |
+| OTA | 双槽正常更新、故障回退、检查点提交、Virtual A/B 合并及跨版本恢复，满足 [Android 16 兼容性要求](https://source.android.com/docs/compatibility/16/android-16-cdd)中的适用条款 |
+| 上线 | 完成 VTS、CTS、vts_kernel_encryption_test、设备外设、功耗与恢复预案验证，并获得受支持的内核及系统更新维护路径 |
+
+**当前停在实验验证阶段。** 在这台手机上保留 F2FS 和独立 Btrfs 卷已经可以使用管理功能。整卷迁移仍缺原机加密兼容性及完整系统改造，数据清理没有收益。
