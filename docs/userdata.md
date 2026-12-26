@@ -67,7 +67,7 @@ userdata 的块设备
 
 ### 4 KiB 页实测小结
 
-九条版本化分支全部编译并启动。每一行的只读快照、三种压缩、重挂载、可写克隆、离线选择候选根并切回原根都通过。每一行的 Btrfs 查询 fscrypt 策略都返回 ENOTTY，设置项目 ID 和 casefold 标志没有通过。对照用的内层 F2FS 则通过两个临时密钥和离线快照恢复。每个链接都指向该分支的逐项测量值。
+九条版本化分支和一条未移植 fscrypt 的主线对照全部编译并启动。每一行的只读快照、三种压缩、重挂载、可写克隆、离线选择候选根并切回原根都通过。每一行的 Btrfs 查询 fscrypt 策略都返回 ENOTTY，设置项目 ID 和 casefold 标志没有通过。对照用的内层 F2FS 则通过两个临时密钥和离线快照恢复。每个链接都指向该分支的逐项测量值。
 
 | ACK 系列 | 实际测试 | Btrfs fs-verity | 管理程序按 ID 删除 |
 |---|---|---|---|
@@ -78,6 +78,8 @@ userdata 的块设备
 | Android 15 | [6.6.165](../evidence/qemu/android15-6.6.json) | 通过 | 通过 |
 | Android 16 | [6.12.122](../evidence/qemu/android16-6.12.json) | 通过 | 通过 |
 | Android 17 | [6.18.39](../evidence/qemu/android17-6.18.json) | 通过 | 通过 |
+
+另测 [android-mainline 7.3.0](../evidence/qemu/android-mainline.json)，作为独立的开发分支对照。未引入实验补丁时普通文件的 fs-verity、按 ID 删除快照及[分层重挂载](../evidence/metadata/android-mainline-layer.json)均通过，直接在 Btrfs 查询加密策略仍返回 ENOTTY。它不计入九条版本化分支。
 
 在 RMX3701 真机用 4 MiB 变化日志作对照，默认无显式压缩时引用 4 MiB 数据区段，Zstd 为 512 KiB，Zlib 为 640 KiB，LZO 为 1 MiB。对已压缩的 gzip 对照，三种策略均未生成二次压缩区段。[数据与复现说明](../evidence/device/app.md)列出各后端结果。真实媒体、数据库和加密数据的收益需要单独测量。
 
@@ -110,7 +112,7 @@ RMX3701 使用 4 KiB 内存页。镜像的 Btrfs sectorsize、Btrfs nodesize、�
 
 ### 加上元数据加密后再试
 
-另做了有 dm-default-key 的[独立验证](../evidence/metadata/README.md)。在纯内存文件上按内核标准接口创建 AES-XTS 映射，数据单元为 4096 B。在全部九条 4 KiB 分支和 RMX3701 同一内核镜像的分层客体，以及 Android 17 6.18 与 android-mainline 7.3 的实验直挂客体中，快照后完整卸载，移除并重建外层映射，再确认活动版本和克隆都能读回。三把密钥都是一次性测试材料。没有把真实设备密钥或任何已存用户数据带入虚拟机。
+另做了有 dm-default-key 的[独立验证](../evidence/metadata/README.md)。在纯内存文件上按内核标准接口创建 AES-XTS 映射，数据单元为 4096 B。在九条版本化分支、主线对照和使用 RMX3701 同一内核镜像的分层客体，以及 Android 17 6.18 与 android-mainline 7.3 的实验直挂客体中，快照后完整卸载，移除并重建外层映射，再确认活动版本和克隆都能读回。三把密钥都是一次性测试材料。没有把真实设备密钥或任何已存用户数据带入虚拟机。
 
 与手机相比，仍缺少硬件密钥封装和解封、真实 UFS 密钥槽、基于锁屏凭据的密钥释放、升级后的密钥兼容性，以及完整 Android 服务的冷启动。这几项必须分别验证。
 

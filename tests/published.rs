@@ -16,9 +16,6 @@ fn kernel_results_match_declared_scope() {
     let mut versions = BTreeSet::new();
     for entry in index.as_array().unwrap() {
         let name = entry["branch"].as_str().unwrap();
-        if name == "android-mainline" {
-            continue;
-        }
         assert!(versions.insert(name));
         assert_eq!(entry["btrfs_matches"]["fscrypt"]["count"], 0);
         let d = json(&format!("qemu/{name}.json"));
@@ -71,6 +68,7 @@ fn kernel_results_match_declared_scope() {
             assert_eq!(l["dm_default_key_tested"], dm);
         }
     }
+    assert!(versions.remove("android-mainline"));
     assert_eq!(versions.len(), 9);
 }
 #[test]

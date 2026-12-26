@@ -1,0 +1,57 @@
+{
+  "capabilities": {
+    "casefold_bit_roundtrip": false,
+    "casefold_errno": 95,
+    "fscrypt_policy_errno": 25,
+    "fsgetxattr_errno": null,
+    "fssetxattr_errno": 95,
+    "fsverity_enabled": true,
+    "fsverity_errno": null,
+    "project_quota_id_roundtrip": false
+  },
+  "capacity": 268435456,
+  "compression": [
+    {
+      "encoded": 0,
+      "extents": 1,
+      "logical": 4194304,
+      "method": "none",
+      "stored": 4194304
+    },
+    {
+      "encoded": 4194304,
+      "extents": 32,
+      "logical": 4194304,
+      "method": "zstd",
+      "stored": 131072
+    },
+    {
+      "encoded": 4194304,
+      "extents": 32,
+      "logical": 4194304,
+      "method": "lzo",
+      "stored": 131072
+    },
+    {
+      "encoded": 4194304,
+      "extents": 32,
+      "logical": 4194304,
+      "method": "zlib",
+      "stored": 131072
+    }
+  ],
+  "dense_stored": 4194304,
+  "kernel": "7.3.0-4k-canopy",
+  "live_command_gate": true,
+  "live_delete_by_id": true,
+  "mount": "/data",
+  "nested_excluded": true,
+  "offline_switch_and_rollback": true,
+  "old_content_preserved": true,
+  "page_size": 4096,
+  "readonly_errno": 30,
+  "remount_and_delete": true,
+  "snapshot": 258,
+  "source": 256,
+  "writable_clone": true
+}
