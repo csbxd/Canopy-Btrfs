@@ -14,7 +14,13 @@ use std::{
 
 const MNT: &str = "/data";
 const OUTER: &str = "/lab/carrier";
-const SIZE: u64 = 144 << 20;
+fn inner_size() -> u64 {
+    if unsafe { libc::sysconf(libc::_SC_PAGESIZE) } == 16384 {
+        512 << 20
+    } else {
+        144 << 20
+    }
+}
 pub struct SyntheticKey([u8; 64]);
 impl SyntheticKey {
     pub fn fresh() -> Result<Self> {
@@ -57,16 +63,16 @@ pub fn set_policy(dir: &Fd, id: [u8; 16], flags: u8) -> Result<()> {
 }
 fn create_inner() -> Result<()> {
     let mut input = File::open("/lab/f2fs.raw")?;
-    if input.metadata()?.len() != SIZE {
+    if input.metadata()?.len() != inner_size() {
         return err(libc::EINVAL);
     }
     let mut f = OpenOptions::new()
         .create_new(true)
         .write(true)
         .open(format!("{OUTER}/carrier/data.img"))?;
-    f.set_len(SIZE)?;
+    f.set_len(inner_size())?;
     let mut buf = [0; 65536];
-    for block in 0..SIZE / 65536 {
+    for block in 0..inner_size() / 65536 {
         input.read_exact(&mut buf)?;
         if buf.iter().any(|b| *b != 0) {
             f.seek(SeekFrom::Start(block * 65536))?;
@@ -178,15 +184,11 @@ pub fn experiment() -> Result<Value> {
         "policy":"AES-256-XTS/AES-256-CTS, PAD_16 + IV_INO_LBLK_64",
         "hardware_wrapped_key_tested":false,"keymint_tested":false,
         "dm_default_key_tested":false,"inner_controls":controls,
-        "image_bytes":SIZE,"file_extent_references":usage.extents,
+        "image_bytes":inner_size(),"page_size":unsafe{libc::sysconf(libc::_SC_PAGESIZE)},"file_extent_references":usage.extents,
         "referenced_extent_bytes":usage.stored,"encoded_logical_bytes":usage.encoded}),
     )
 }
 
-/// Optional upstream fscrypt v7 experiment. Only run in the synthetic VM.
-/// The two policies are separate test directories. Never change the policy
-/// on an existing directory, and never treat the standard profile as proof
-/// that a device-specific storage policy is compatible.
 fn key_status(dir: &Fd, id: &[u8; 16], expected: u32) -> Result<()> {
     // FS_IOC_GET_ENCRYPTION_KEY_STATUS only returns state, never key data.
     let mut arg = [0u8; 128];
@@ -198,6 +200,8 @@ fn key_status(dir: &Fd, id: &[u8; 16], expected: u32) -> Result<()> {
     }
     Ok(())
 }
+/// Guest-only, with separate directories for standard v2 and the Android
+/// policy probe. Never infer device compatibility from the standard profile.
 pub fn native_experiment() -> Result<Value> {
     if std::process::id() != 1 || !Path::new("/canopy-guest").is_file() {
         return err(libc::EPERM);

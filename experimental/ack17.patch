@@ -1,0 +1,553 @@
+--- a/drivers/md/dm-default-key.c
++++ b/drivers/md/dm-default-key.c
+@@ -251,9 +251,9 @@
+ 	dun_bytes = DIV_ROUND_UP(fls64(dkc->max_dun), 8);
+ 
+ 	err = blk_crypto_init_key(&dkc->key, key_bytes, key_size,
+ 				  dkc->key_type, cipher->mode_num,
+-				  dun_bytes, dkc->sector_size);
++				  dun_bytes, dkc->sector_size, NULL);
+ 	if (err) {
+ 		ti->error = "Error initializing blk-crypto key";
+ 		goto bad;
+ 	}
+--- a/fs/btrfs/Kconfig
++++ b/fs/btrfs/Kconfig
+@@ -17,8 +17,12 @@
+ 	select ZSTD_DECOMPRESS
+ 	select FS_IOMAP
+ 	select RAID6_PQ
+ 	select XOR_BLOCKS
++	select FS_ENCRYPTION_ALGS if FS_ENCRYPTION
++	select FS_ENCRYPTION_INLINE_CRYPT if FS_ENCRYPTION
++	select BLK_INLINE_ENCRYPTION if FS_ENCRYPTION
++	select BLK_INLINE_ENCRYPTION_FALLBACK if FS_ENCRYPTION
+ 	depends on PAGE_SIZE_LESS_THAN_256KB
+ 
+ 	help
+ 	  Btrfs is a general purpose copy-on-write filesystem with extents,
+--- a/fs/btrfs/bio.c
++++ b/fs/btrfs/bio.c
+@@ -94,8 +94,13 @@
+ 	orig_bbio->file_offset += map_length;
+ 	if (bbio_has_ordered_extent(bbio)) {
+ 		refcount_inc(&orig_bbio->ordered->refs);
+ 		bbio->ordered = orig_bbio->ordered;
++		bbio->orig_logical = orig_bbio->orig_logical;
++		orig_bbio->orig_logical += map_length;
++	} else if (is_data_bbio(bbio)) {
++		bbio->fscrypt_info = fscrypt_get_extent_info(orig_bbio->fscrypt_info);
++		bbio->orig_start = orig_bbio->orig_start;
+ 	}
+ 	bbio->csum_search_commit_root = orig_bbio->csum_search_commit_root;
+ 	atomic_inc(&orig_bbio->pending_ios);
+ 	return bbio;
+@@ -169,22 +174,21 @@
+ 		mempool_free(fbio, &btrfs_failed_bio_pool);
+ 	}
+ }
+ 
+-static void handle_repair(struct btrfs_bio *repair_bbio, phys_addr_t *paddrs)
++static void handle_repair(struct btrfs_bio *repair_bbio, phys_addr_t paddr)
+ {
+ 	struct btrfs_failed_bio *fbio = repair_bbio->private;
+ 	struct btrfs_inode *inode = repair_bbio->inode;
+ 	struct btrfs_fs_info *fs_info = inode->root->fs_info;
+-	const u32 step = min(fs_info->sectorsize, PAGE_SIZE);
+ 	const u64 logical = repair_bbio->saved_iter.bi_sector << SECTOR_SHIFT;
+ 	int mirror = repair_bbio->mirror_num;
+ 
+ 	do {
+ 		mirror = prev_repair_mirror(fbio, mirror);
+ 		btrfs_repair_io_failure(fs_info, btrfs_ino(inode),
+ 				  repair_bbio->file_offset, fs_info->sectorsize,
+-				  logical, paddrs, step, mirror);
++				  logical, paddr, mirror);
+ 	} while (mirror != fbio->bbio->mirror_num);
+ }
+ 
+ static void btrfs_end_repair_bio(struct btrfs_bio *repair_bbio,
+@@ -194,8 +198,10 @@
+ 	struct btrfs_inode *inode = repair_bbio->inode;
+ 	struct btrfs_fs_info *fs_info = inode->root->fs_info;
+ 	struct bio_vec *bv = bio_first_bvec_all(&repair_bbio->bio);
+ 	int mirror = repair_bbio->mirror_num;
++	if (repair_bbio->csum_ok)
++		goto done;
+ 
+ 	if (repair_bbio->bio.bi_status ||
+ 	    !btrfs_data_csum_ok(repair_bbio, dev, 0, bvec_phys(bv))) {
+ 		bio_reset(&repair_bbio->bio, NULL, REQ_OP_READ);
+@@ -217,16 +223,9 @@
+ 		btrfs_submit_bbio(repair_bbio, mirror);
+ 		return;
+ 	}
+ 
+-	do {
+-		mirror = prev_repair_mirror(fbio, mirror);
+-		btrfs_repair_io_failure(fs_info, btrfs_ino(inode),
+-				  repair_bbio->file_offset, fs_info->sectorsize,
+-				  repair_bbio->saved_iter.bi_sector << SECTOR_SHIFT,
+-				  bvec_phys(bv), mirror);
+-	} while (mirror != fbio->bbio->mirror_num);
+-
++	handle_repair(repair_bbio, bvec_phys(bv));
+ done:
+ 	btrfs_repair_done(fbio);
+ 	bio_put(&repair_bbio->bio);
+ }
+@@ -305,9 +304,9 @@
+ 	struct btrfs_device *dev = bbio->bio.bi_private;
+ 	const u32 blocksize = fs_info->sectorsize;
+ 	const u32 step = min(blocksize, PAGE_SIZE);
+ 	const u32 nr_steps = iter.bi_size / step;
+-	phys_addr_t paddrs[BTRFS_MAX_BLOCKSIZE / PAGE_SIZE];
++	phys_addr_t paddrs[BTRFS_MAX_BLOCKSIZE / PAGE_SIZE] = {};
+ 	phys_addr_t paddr;
+ 	unsigned int slot = 0;
+ 	u32 offset = 0;
+ 
+@@ -320,9 +319,9 @@
+ 		paddrs[slot] = paddr;
+ 		slot++;
+ 		offset += step;
+ 		if (IS_ALIGNED(offset, blocksize)) {
+-			if (!btrfs_data_csum_ok(bbio, dev, offset - blocksize, paddrs))
++			if (!btrfs_data_csum_ok(bbio, dev, offset - blocksize, paddrs[0]))
+ 				return BLK_STS_IOERR;
+ 			slot = 0;
+ 		}
+ 	}
+@@ -345,9 +344,9 @@
+ 	 * safe there.  Then we simply mark the repair bbio as completed so
+ 	 * the actual btrfs_end_repair_bio() code can skip the repair part.
+ 	 */
+ 	if (bbio->bio.bi_pool == &btrfs_repair_bioset)
+-		handle_repair(bbio, paddrs);
++		handle_repair(bbio, paddrs[0]);
+ 	bbio->csum_ok = true;
+ 	fscrypt_put_extent_info(bbio->fscrypt_info);
+ 	bbio->fscrypt_info = NULL;
+ 	return BLK_STS_OK;
+@@ -378,8 +377,12 @@
+ 
+ 	/* Clear the I/O error. A failed repair will reset it. */
+ 	bbio->bio.bi_status = BLK_STS_OK;
+ 
++	/* This was an encrypted bio and we've already done the csum check. */
++	if (status == BLK_STS_OK && bbio->csum_ok)
++		goto out;
++
+ 	btrfs_bio_for_each_block(paddr, &bbio->bio, iter, fs_info->sectorsize) {
+ 		if (status || !btrfs_data_csum_ok(bbio, dev, offset, paddr))
+ 			fbio = repair_one_sector(bbio, offset, paddr, fbio);
+ 		offset += sectorsize;
+@@ -572,9 +575,10 @@
+ 
+ 	if (bio->bi_opf & REQ_BTRFS_CGROUP_PUNT)
+ 		blkcg_punt_bio_submit(bio);
+ 	else
+-		blk_crypto_submit_bio(bio);
++		/* ACK 6.18 invokes blk_crypto_bio_prep in __submit_bio. */
++		submit_bio(bio);
+ }
+ 
+ static void btrfs_submit_mirrored_bio(struct btrfs_io_context *bioc, int dev_nr)
+ {
+@@ -846,8 +850,12 @@
+ 		btrfs_bio_counter_dec(fs_info);
+ 		goto end_bbio;
+ 	}
+ 
++	/* Keep the pre-remap bytenr for checksums of encrypted writes. */
++	if (bio_op(bio) == REQ_OP_WRITE && is_data_bbio(bbio))
++		bbio->orig_logical = logical;
++
+ 	bbio->can_use_append = btrfs_use_zone_append(bbio);
+ 
+ 	map_length = min(map_length, max_bio_len);
+ 	if (bbio->can_use_append)
+@@ -897,9 +905,10 @@
+ 		 * Encrypted inodes are csum'ed via the ->process_bio callback.
+ 		 */
+ 		if (!(inode->flags & BTRFS_INODE_NODATASUM) &&
+ 		    !test_bit(BTRFS_FS_STATE_NO_DATA_CSUMS, &fs_info->fs_state) &&
+-		    !btrfs_is_data_reloc_root(inode->root)) {
++		    !btrfs_is_data_reloc_root(inode->root) &&
++		    !IS_ENCRYPTED(&inode->vfs_inode)) {
+ 			if (should_async_write(bbio) &&
+ 			    btrfs_wq_submit_bio(bbio, bioc, &smap, mirror_num))
+ 				goto done;
+ 
+--- a/fs/btrfs/bio.h
++++ b/fs/btrfs/bio.h
+@@ -76,8 +76,9 @@
+ 			struct completion csum_done;
+ 			struct bio *csum_bio;
+ 			struct bvec_iter csum_saved_iter;
+ 			u64 orig_physical;
++			u64 orig_logical;
+ 		};
+ 
+ 		/* For metadata reads: parentness verification. */
+ 		struct btrfs_tree_parent_check parent_check;
+@@ -138,6 +139,8 @@
+ void btrfs_submit_bbio(struct btrfs_bio *bbio, int mirror_num);
+ void btrfs_submit_repair_write(struct btrfs_bio *bbio, int mirror_num, bool dev_replace);
+ int btrfs_repair_io_failure(struct btrfs_fs_info *fs_info, u64 ino, u64 start,
+ 			    u64 length, u64 logical, phys_addr_t paddr, int mirror_num);
++blk_status_t btrfs_check_encrypted_read_bio(struct btrfs_bio *bbio,
++					    struct bio *enc_bio);
+ 
+ #endif
+--- a/fs/btrfs/defrag.c
++++ b/fs/btrfs/defrag.c
+@@ -730,8 +730,12 @@
+ 		if (ret > 0)
+ 			goto not_found;
+ 	}
+ 	btrfs_release_path(&path);
++
++	ret = btrfs_fscrypt_load_extent_info(inode, &path, &key, em);
++	if (ret)
++		goto err;
+ 	return em;
+ 
+ not_found:
+ 	btrfs_release_path(&path);
+--- a/fs/btrfs/file-item.c
++++ b/fs/btrfs/file-item.c
+@@ -776,9 +776,8 @@
+ {
+ 	struct btrfs_inode *inode = bbio->inode;
+ 	struct btrfs_fs_info *fs_info = inode->root->fs_info;
+ 	SHASH_DESC_ON_STACK(shash, fs_info->csum_shash);
+-	struct bio *bio = &bbio->bio;
+ 	struct btrfs_ordered_sum *sums = bbio->sums;
+ 	struct bvec_iter iter = *src;
+ 	phys_addr_t paddr;
+ 	const u32 blocksize = fs_info->sectorsize;
+@@ -823,9 +822,9 @@
+ 
+ 	if (!sums)
+ 		return -ENOMEM;
+ 
+-	sums->logical = bio->bi_iter.bi_sector << SECTOR_SHIFT;
++	sums->logical = bbio->orig_logical;
+ 	sums->len = bio->bi_iter.bi_size;
+ 	INIT_LIST_HEAD(&sums->list);
+ 	bbio->sums = sums;
+ 	btrfs_add_ordered_sum(ordered, sums);
+--- a/fs/btrfs/file-item.h
++++ b/fs/btrfs/file-item.h
+@@ -63,9 +63,9 @@
+ 			     u64 bytenr, int mod);
+ int btrfs_csum_file_blocks(struct btrfs_trans_handle *trans,
+ 			   struct btrfs_root *root,
+ 			   struct btrfs_ordered_sum *sums);
+-int btrfs_csum_one_bio(struct btrfs_bio *bbio, bool async);
++int btrfs_csum_one_bio(struct btrfs_bio *bbio, struct bio *bio, bool async);
+ int btrfs_alloc_dummy_sum(struct btrfs_bio *bbio);
+ int btrfs_lookup_csums_range(struct btrfs_root *root, u64 start, u64 end,
+ 			     struct list_head *list, int search_commit,
+ 			     bool nowait);
+--- a/fs/btrfs/fs.h
++++ b/fs/btrfs/fs.h
+@@ -23,8 +23,9 @@
+ #include <linux/wait.h>
+ #include <linux/wait_bit.h>
+ #include <linux/sched.h>
+ #include <linux/rbtree.h>
++#include <linux/fscrypt.h>
+ #include <uapi/linux/btrfs.h>
+ #include <uapi/linux/btrfs_tree.h>
+ #include "extent-io-tree.h"
+ #include "async-thread.h"
+@@ -303,9 +304,10 @@
+ 	 */
+ #define BTRFS_FEATURE_INCOMPAT_SUPP		\
+ 	(BTRFS_FEATURE_INCOMPAT_SUPP_STABLE |	\
+ 	 BTRFS_FEATURE_INCOMPAT_RAID_STRIPE_TREE | \
+-	 BTRFS_FEATURE_INCOMPAT_EXTENT_TREE_V2)
++	 BTRFS_FEATURE_INCOMPAT_EXTENT_TREE_V2 | \
++	 BTRFS_FEATURE_INCOMPAT_ENCRYPT)
+ 
+ #else
+ 
+ #define BTRFS_FEATURE_INCOMPAT_SUPP		\
+--- a/fs/btrfs/fscrypt.c
++++ b/fs/btrfs/fscrypt.c
+@@ -180,39 +180,28 @@
+ {
+ 	return inode->i_size == BTRFS_EMPTY_DIR_SIZE;
+ }
+ 
+-static struct block_device **btrfs_fscrypt_get_devices(struct super_block *sb,
+-						       unsigned int *num_devs)
++static unsigned int btrfs_fscrypt_get_devices(struct super_block *sb,
++			struct block_device *devs[FSCRYPT_MAX_DEVICES])
+ {
+ 	struct btrfs_fs_info *fs_info = btrfs_sb(sb);
+ 	struct btrfs_fs_devices *fs_devices = fs_info->fs_devices;
+-	int nr_devices = fs_devices->open_devices;
+-	struct block_device **devs;
+ 	struct btrfs_device *device;
+-	int i = 0;
+-
+-	devs = kmalloc_array(nr_devices, sizeof(*devs), GFP_NOFS | GFP_NOWAIT);
+-	if (!devs)
+-		return ERR_PTR(-ENOMEM);
++	unsigned int i = 0;
+ 
+ 	rcu_read_lock();
+ 	list_for_each_entry_rcu(device, &fs_devices->devices, dev_list) {
+ 		if (!test_bit(BTRFS_DEV_STATE_IN_FS_METADATA, &device->dev_state) ||
+-		    !device->bdev ||
+-		    test_bit(BTRFS_DEV_STATE_REPLACE_TGT, &device->dev_state))
++			!device->bdev ||
++			test_bit(BTRFS_DEV_STATE_REPLACE_TGT, &device->dev_state))
+ 			continue;
+-
++		if (WARN_ON_ONCE(i == FSCRYPT_MAX_DEVICES))
++			break;
+ 		devs[i++] = device->bdev;
+-
+-		if (i >= nr_devices)
+-			break;
+-
+ 	}
+ 	rcu_read_unlock();
+-
+-	*num_devs = i;
+-	return devs;
++	return i;
+ }
+ 
+ static blk_status_t btrfs_process_encrypted_bio(struct bio *orig_bio,
+ 						struct bio *enc_bio)
+@@ -406,8 +395,8 @@
+ 	.has_per_extent_encryption = 1,
+ 	.get_context = btrfs_fscrypt_get_context,
+ 	.set_context = btrfs_fscrypt_set_context,
+ 	.empty_dir = btrfs_fscrypt_empty_dir,
+-	.get_devices = btrfs_fscrypt_get_devices,
++	.get_devices_new = btrfs_fscrypt_get_devices,
+ 	.process_bio = btrfs_process_encrypted_bio,
+ 	.get_dummy_policy = btrfs_get_dummy_policy,
+ };
+--- a/fs/btrfs/inode.c
++++ b/fs/btrfs/inode.c
+@@ -1171,8 +1171,9 @@
+ 	file_extent.ram_bytes = async_extent->ram_size;
+ 	file_extent.num_bytes = async_extent->ram_size;
+ 	file_extent.offset = 0;
+ 	file_extent.compression = async_extent->compress_type;
++	file_extent.fscrypt_info = NULL;
+ 
+ 	em = btrfs_create_io_em(inode, start, &file_extent, BTRFS_ORDERED_COMPRESSED);
+ 	if (IS_ERR(em)) {
+ 		ret = PTR_ERR(em);
+@@ -1410,8 +1411,9 @@
+ 		file_extent.num_bytes = ins.offset;
+ 		file_extent.ram_bytes = ins.offset;
+ 		file_extent.offset = 0;
+ 		file_extent.compression = BTRFS_COMPRESS_NONE;
++		file_extent.fscrypt_info = NULL;
+ 
+ 		/*
+ 		 * Locked range will be released either during error clean up or
+ 		 * after the whole range is finished.
+@@ -1426,12 +1428,13 @@
+ 					    start + cur_alloc_size - 1, &cached);
+ 			ret = PTR_ERR(em);
+ 			goto out_reserve;
+ 		}
+-		btrfs_free_extent_map(em);
+-
++		file_extent.fscrypt_info = em->fscrypt_info;
++		file_extent.orig_offset = start;
+ 		ordered = btrfs_alloc_ordered_extent(inode, start, &file_extent,
+ 						     1U << BTRFS_ORDERED_REGULAR);
++		btrfs_free_extent_map(em);
+ 		if (IS_ERR(ordered)) {
+ 			btrfs_unlock_extent(&inode->io_tree, start,
+ 					    start + cur_alloc_size - 1, &cached);
+ 			ret = PTR_ERR(ordered);
+@@ -4441,10 +4444,10 @@
+ 	 * Besides that, doing it here would only cause extra unnecessary btree
+ 	 * operations on the log tree, increasing latency for applications.
+ 	 */
+ 	if (!rename_ctx) {
+-		btrfs_del_inode_ref_in_log(trans, root, name, inode, dir_ino);
+-		btrfs_del_dir_entries_in_log(trans, root, name, dir, index);
++		btrfs_del_inode_ref_in_log(trans, root, &name->disk_name, inode, dir_ino);
++		btrfs_del_dir_entries_in_log(trans, root, &name->disk_name, dir, index);
+ 	}
+ 
+ 	/*
+ 	 * If we have a pending delayed iput we could end up with the final iput
+--- a/fs/btrfs/super.c
++++ b/fs/btrfs/super.c
+@@ -765,9 +765,9 @@
+  */
+ void btrfs_set_free_space_cache_settings(struct btrfs_fs_info *fs_info,
+ 					 unsigned long long *mount_opt)
+ {
+-	if (fs_info->sectorsize < PAGE_SIZE && btrfs_test_opt(fs_info, SPACE_CACHE)) {
++	if (fs_info->sectorsize < PAGE_SIZE && btrfs_raw_test_opt(*mount_opt, SPACE_CACHE)) {
+ 		btrfs_info(fs_info,
+ 			   "forcing free space tree for sector size %u with page size %lu",
+ 			   fs_info->sectorsize, PAGE_SIZE);
+ 		btrfs_clear_opt(*mount_opt, SPACE_CACHE);
+--- a/fs/btrfs/tree-checker.c
++++ b/fs/btrfs/tree-checker.c
+@@ -185,8 +185,9 @@
+ 	       key->type == BTRFS_INODE_REF_KEY ||
+ 	       key->type == BTRFS_INODE_EXTREF_KEY ||
+ 	       key->type == BTRFS_DIR_INDEX_KEY ||
+ 	       key->type == BTRFS_DIR_ITEM_KEY ||
++	       key->type == BTRFS_FSCRYPT_CTX_KEY ||
+ 	       key->type == BTRFS_EXTENT_DATA_KEY);
+ 
+ 	/*
+ 	 * Only subvolume trees along with their reloc trees need this check.
+--- a/fs/crypto/hooks.c
++++ b/fs/crypto/hooks.c
+@@ -31,9 +31,9 @@
+ 		return err;
+ 
+ 	if (!fscrypt_has_permitted_context(dir, inode)) {
+ 		fscrypt_warn(inode,
+-			     "Inconsistent encryption context (parent directory: %llu)",
++			     "Inconsistent encryption context (parent directory: %lu)",
+ 			     dir->i_ino);
+ 		return -EPERM;
+ 	}
+ 	return 0;
+@@ -90,14 +90,9 @@
+ 	}
+ 	rcu_read_unlock();
+ 
+ 	dentry_parent = dget_parent(dentry);
+-	if (!fscrypt_has_permitted_context(d_inode(dentry_parent), inode)) {
+-		fscrypt_warn(inode,
+-			     "Inconsistent encryption context (parent directory: %lu)",
+-			     d_inode(dentry_parent)->i_ino);
+-		err = -EPERM;
+-	}
++	err = __fscrypt_file_open(d_inode(dentry_parent), inode);
+ 	dput(dentry_parent);
+ 	return err;
+ }
+ EXPORT_SYMBOL_GPL(fscrypt_file_open);
+--- a/fs/crypto/inline_crypt.c
++++ b/fs/crypto/inline_crypt.c
+@@ -87,9 +87,9 @@
+ 				   bool is_hw_wrapped_key)
+ {
+ 	const struct inode *inode = ci->ci_inode;
+ 	struct super_block *sb = inode->i_sb;
+-	struct blk_crypto_config crypto_cfg;
++	struct blk_crypto_config crypto_cfg = {};
+ 	struct block_device *devs[FSCRYPT_MAX_DEVICES];
+ 	unsigned int num_devs;
+ 	unsigned int i;
+ 
+@@ -125,8 +125,9 @@
+ 	 * On all the filesystem's block devices, blk-crypto must support the
+ 	 * crypto configuration that the file would use.
+ 	 */
+ 	crypto_cfg.crypto_mode = ci->ci_mode->blk_crypto_mode;
++	crypto_cfg.process_bio = sb->s_cop->process_bio;
+ 	crypto_cfg.data_unit_size = 1U << ci->ci_data_unit_bits;
+ 	crypto_cfg.dun_bytes = fscrypt_get_dun_bytes(ci);
+ 	crypto_cfg.key_type = is_hw_wrapped_key ?
+ 		BLK_CRYPTO_KEY_TYPE_HW_WRAPPED : BLK_CRYPTO_KEY_TYPE_RAW;
+@@ -457,8 +458,55 @@
+ }
+ EXPORT_SYMBOL_GPL(fscrypt_mergeable_bio_bh);
+ 
+ /**
++ * fscrypt_mergeable_extent_bio() - test whether data can be added to a bio
++ * @bio: the bio being built up
++ * @ei: the fscrypt_extent_info for this extent
++ * @pos: the next extent logical offset (in bytes) in the I/O
++ *
++ * When building a bio which may contain data which should undergo inline
++ * encryption (or decryption) via fscrypt, filesystems should call this function
++ * to ensure that the resulting bio contains only contiguous data unit numbers.
++ * This will return false if the next part of the I/O cannot be merged with the
++ * bio because either the encryption key would be different or the encryption
++ * data unit numbers would be discontiguous.
++ *
++ * fscrypt_set_bio_crypt_ctx_from_extent() must have already been called on the
++ * bio.
++ *
++ * This function isn't required in cases where crypto-mergeability is ensured in
++ * another way, such as I/O targeting only a single extent (thus a single key)
++ * combined with fscrypt_limit_io_blocks() to ensure DUN contiguity.
++ *
++ * Return: true iff the I/O is mergeable
++ */
++bool fscrypt_mergeable_extent_bio(struct bio *bio,
++				  const struct fscrypt_extent_info *ei,
++				  loff_t pos)
++{
++	const struct bio_crypt_ctx *bc = bio_crypt_ctx(bio);
++	u64 next_dun[BLK_CRYPTO_DUN_ARRAY_SIZE] = {};
++
++	if (!ei != !bc)
++		return false;
++	if (!bc)
++		return true;
++
++	/*
++	 * Comparing the key pointers is good enough, as all I/O for each key
++	 * uses the same pointer.  I.e., there's currently no need to support
++	 * merging requests where the keys are the same but the pointers differ.
++	 */
++	if (bc->bc_key != ei->prep_key.blk_key)
++		return false;
++
++	next_dun[0] = pos >> bc->bc_key->data_unit_size_bits;
++	return bio_crypt_dun_is_contiguous(bc, bio->bi_iter.bi_size, next_dun);
++}
++EXPORT_SYMBOL_GPL(fscrypt_mergeable_extent_bio);
++
++/**
+  * fscrypt_dio_supported() - check whether DIO (direct I/O) is supported on an
+  *			     inode, as far as encryption is concerned
+  * @inode: the inode in question
+  *
+--- a/fs/crypto/keyring.c
++++ b/fs/crypto/keyring.c
+@@ -105,8 +105,16 @@
+ 	 * ->mk_decrypted_inodes is empty.
+ 	 */
+ 	WARN_ON_ONCE(mk->mk_present);
+ 	WARN_ON_ONCE(!list_empty(&mk->mk_decrypted_inodes));
++
++	/* We can't wipe the master key secret until the last activeref is
++	 * dropped on the master key with per-extent encryption since the key
++	 * derivation continues to happen as long as there are active refs.
++	 * Wipe it here now that we're done using it.
++	 */
++	if (sb->s_cop->has_per_extent_encryption)
++		wipe_master_key_secret(&mk->mk_secret);
+ 
+ 	/*
+ 	 * Destroy any non-file-scoped subkeys.  Since ->mk_active_refs == 0,
+ 	 * they're no longer referenced by any inodes.  Nor can key setup run
+--- a/include/linux/fscrypt.h
++++ b/include/linux/fscrypt.h
+@@ -247,9 +247,9 @@
+ 	 * then it must implement this function.  Otherwise it's not needed.
+ 	 */
+ 	ANDROID_KABI_USE(1, unsigned int (*get_devices_new)(struct super_block *sb,
+ 							    struct block_device *devs[FSCRYPT_MAX_DEVICES]));
+-	ANDROID_KABI_RESERVE(2);
++	ANDROID_KABI_USE(2, blk_crypto_process_bio_t process_bio);
+ 	ANDROID_KABI_RESERVE(3);
+ 	ANDROID_KABI_RESERVE(4);
+ 
+ 	ANDROID_OEM_DATA_ARRAY(1, 4);

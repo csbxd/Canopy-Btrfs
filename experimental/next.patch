@@ -1,0 +1,118 @@
+--- a/drivers/md/dm-default-key.c
++++ b/drivers/md/dm-default-key.c
+@@ -253,9 +253,9 @@
+ 
+ 	err = blk_crypto_init_key(&dkc->key, key_bytes, key_size,
+ 				  dkc->key_type, cipher->mode_num,
+ 				  dun_bytes, dkc->sector_size,
+-				  BLK_CRYPTO_CFG_ALLOW_HW);
++				  BLK_CRYPTO_CFG_ALLOW_HW, NULL);
+ 	if (err) {
+ 		ti->error = "Error initializing blk-crypto key";
+ 		goto bad;
+ 	}
+--- a/drivers/md/dm-inlinecrypt.c
++++ b/drivers/md/dm-inlinecrypt.c
+@@ -407,9 +407,9 @@
+ 
+ 	err = blk_crypto_init_key(&ctx->key, key_bytes, ctx->key_size,
+ 				  ctx->key_type, cipher->mode_num,
+ 				  dun_bytes, ctx->sector_size,
+-				  BLK_CRYPTO_CFG_ALLOW_HW);
++				  BLK_CRYPTO_CFG_ALLOW_HW, NULL);
+ 	if (err) {
+ 		ti->error = "Error initializing blk-crypto key";
+ 		goto bad;
+ 	}
+--- a/fs/btrfs/inode.c
++++ b/fs/btrfs/inode.c
+@@ -1122,8 +1122,11 @@
+ 	/* Clear dirty, set writeback and unlock the pages. */
+ 	extent_clear_unlock_delalloc(inode, start, end,
+ 			NULL, &cached, EXTENT_LOCKED | EXTENT_DELALLOC,
+ 			PAGE_UNLOCK | PAGE_START_WRITEBACK);
++	/* Supply the same per-extent crypto context as encoded writes. */
++	fscrypt_set_bio_crypt_ctx_from_extent(&async_extent->cb->bbio.bio,
++					      ordered->fscrypt_info, 0, GFP_NOFS);
+ 	btrfs_submit_bbio(&async_extent->cb->bbio, 0);
+ 	async_extent->cb = NULL;
+ 
+ 	*alloc_hint = ins.objectid + ins.offset;
+@@ -9386,14 +9389,21 @@
+ 	if (ret < 0)
+ 		return ERR_PTR(ret);
+ 
+ 	if (trans) {
+-		ret = insert_reserved_file_extent(trans, inode,
++		ret = insert_reserved_file_extent(trans, inode, fscrypt_info,
+ 						  file_offset, &stack_fi,
+ 						  true, qgroup_released);
+ 		if (ret)
+ 			goto free_qgroup;
+ 		return trans;
++	}
++
++	fscrypt_context_size =
++		btrfs_fscrypt_context_for_new_extent(inode, fscrypt_info, fscrypt_ctx);
++	if (fscrypt_context_size < 0) {
++		ret = (int)fscrypt_context_size;
++		goto free_qgroup;
+ 	}
+ 
+ 	extent_info.disk_offset = start;
+ 	extent_info.disk_len = len;
+@@ -9495,9 +9505,9 @@
+ 		clear_offset += ins.offset;
+ 
+ 		last_alloc = ins.offset;
+ 		trans = insert_prealloc_file_extent(trans, BTRFS_I(inode),
+-						    &ins, cur_offset);
++						    &ins, fscrypt_info, cur_offset);
+ 		/*
+ 		 * Now that we inserted the prealloc extent we can finally
+ 		 * decrement the number of reservations in the block group.
+ 		 * If we did it before, we could race with relocation and have
+--- a/fs/btrfs/super.c
++++ b/fs/btrfs/super.c
+@@ -745,8 +745,14 @@
+ 
+ 	if (btrfs_check_mountopts_zoned(info, mount_opt))
+ 		ret = false;
+ 
++	if (btrfs_fs_incompat(info, RAID56) &&
++	    btrfs_raw_test_opt(*mount_opt, TEST_DUMMY_ENCRYPTION)) {
++		btrfs_err(info, "cannot use test_dummy_encryption with RAID5/6");
++		ret = false;
++	}
++
+ 	if (!test_bit(BTRFS_FS_STATE_REMOUNTING, &info->fs_state)) {
+ 		if (btrfs_raw_test_opt(*mount_opt, SPACE_CACHE)) {
+ 			btrfs_warn(info,
+ "space cache v1 is being deprecated and will be removed in a future release, please use -o space_cache=v2");
+@@ -792,22 +798,22 @@
+ 		btrfs_set_super_cache_generation(fs_info->super_copy, 0);
+ 		return;
+ 	}
+ 
+-	if (btrfs_test_opt(fs_info, SPACE_CACHE))
++	if (btrfs_raw_test_opt(*mount_opt, SPACE_CACHE))
+ 		return;
+ 
+-	if (btrfs_test_opt(fs_info, NOSPACECACHE))
++	if (btrfs_raw_test_opt(*mount_opt, NOSPACECACHE))
+ 		return;
+ 
+ 	/*
+ 	 * At this point we don't have explicit options set by the user, set
+ 	 * them ourselves based on the state of the file system.
+ 	 */
+ 	if (btrfs_fs_compat_ro(fs_info, FREE_SPACE_TREE))
+-		btrfs_set_opt(fs_info->mount_opt, FREE_SPACE_TREE);
++		btrfs_set_opt(*mount_opt, FREE_SPACE_TREE);
+ 	else if (btrfs_free_space_cache_v1_active(fs_info))
+-		btrfs_set_opt(fs_info->mount_opt, SPACE_CACHE);
++		btrfs_set_opt(*mount_opt, SPACE_CACHE);
+ }
+ 
+ static void set_device_specific_options(struct btrfs_fs_info *fs_info)
+ {

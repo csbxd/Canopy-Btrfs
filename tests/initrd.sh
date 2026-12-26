@@ -22,9 +22,12 @@ file /canopy-guest marker 0400 0 0
 file /init init 0755 0 0
 file /lab/volume.img volume 0600 0 0
 LIST
-if [[ "${4:-}" == layer ]];then
-    truncate -s 144M f2fs.raw
-    "${MKFS_F2FS:-make_f2fs}" -g android -b 4096 -w 4096 -t 0 -O encrypt,extra_attr,project_quota,verity,casefold -C utf8 -l SYNTHETIC f2fs.raw >&2
+if [[ "${4:-}" == layer || "${4:-}" == layer16 ]];then
+    size=144M
+    block=4096
+    if [[ "$4" == layer16 ]];then size=512M; block=16384;fi
+    truncate -s "$size" f2fs.raw
+    "${MKFS_F2FS:-make_f2fs}" -g android -b "$block" -w "$block" -t 0 -O encrypt,extra_attr,project_quota,verity,casefold -C utf8 -l SYNTHETIC f2fs.raw >&2
     echo 'file /lab/f2fs.raw f2fs.raw 0600 0 0' >>list
 fi
 if [[ "${4:-}" == native-v7 ]];then

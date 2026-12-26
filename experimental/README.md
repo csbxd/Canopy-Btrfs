@@ -17,3 +17,21 @@
 5. 在另一份空目录独立测试手机所用的 IV_INO_LBLK_64 标志。该标志被此开发系列拒绝，结果是 EINVAL。标准策略成功不意味着手机策略可用。硬件封装密钥、实际 UFS 加密硬件及 KeyMint 未在此验证。
 
 该方案仍不能直接替换 RMX3701 的 `userdata`。不要改掉现有加密参数来迁就实验分支。实验代码应只用于存储兼容性研究，禁止和手机当前挂载点或真实密钥混用。
+
+## 两个 Android 实验树
+
+| 参数 | 固定的 Android 内核基线 | 外部开发树 | 范围 |
+|---|---|---|---|
+| ack17 | [android17-6.18，6.18.39](https://android.googlesource.com/kernel/common/+/48a0ac47d03ce38abba8ab9322d634389ab8a71c/) | [v7，基于 Linux 7.1-rc3](https://github.com/dvacek/linux-btrfs/tree/e85358ef9fba88592cc92fd64e63e372decf6afc) | 回移到 ACK 6.18。适配单块读修复、写入校验位置、设备枚举与原有 DM 调用接口 |
+| next | [android-mainline，7.3.0](https://android.googlesource.com/kernel/common/+/2b61eb911346e930d0453e4b405b52f6c17df1f1/) | [fscrypt-v8-wip，基于 Linux 7.4-rc3](https://github.com/dvacek/linux-btrfs/tree/aa4702c499b90b6efd7ba6095a9fc54be54634ec) | 前瞻对照。WIP 表示开发者正在修改的版本，不属于正式 GKI |
+
+```bash
+experimental/ack.sh ack17 build/ack17-crypt
+experimental/ack.sh next build/next-crypt
+```
+
+为了便于核对，也可以指定第三个参数 `prepare-only`，只产生经哈希检查的源树。若已有源码压缩包和 Git 仓库，可以通过 `ACK_ARCHIVE` 和 `FSCRYPT_SERIES_REPO` 指向对应的固定版本。Rust 合并工具对上游 43 个提交的起止版本进行核对，生成临时合并结果，再应用本仓库的适配差异。每一份变更文件都必须匹配目标 SHA-256，验证通过之后才能应用和编译。不要把中间合并结果拿去构建。两个小补丁文件分别以合并后的中间树为基准，不能单独打到 ACK。
+
+这些移植修改跨越文件系统、fscrypt 和块层接口，包含不稳定的磁盘格式，与任何量产机的 KMI 兼容性均未承诺。仅允许对可信的单设备合成卷作实验。不要用于 RAID、真实备份、量产镜像、真实用户密钥或实际 OTA 数据。可复现源码不等于测试已通过。运行结果以 [experimental 证据目录](../evidence/experimental) 中对应的 JSON 为准。
+
+开发树的补丁归原作者所有并沿用 Linux 内核的许可。此处引用并锁定原始提交，仓库内维护差异和复现工具，未复制整个 Linux 仓库。应用使用的常规 LKL 代码与上述实验移植互相独立。

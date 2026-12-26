@@ -10,6 +10,12 @@ export ARCH=arm64 LLVM=1 LLVM_IAS=1 CROSS_COMPILE=aarch64-linux-gnu-
 export KBUILD_BUILD_USER=canopy KBUILD_BUILD_HOST=qemu
 export KCFLAGS="-D__ANDROID_COMMON_KERNEL__ ${EXTRA_KCFLAGS:-}"
 export LOCALVERSION=-canopy
+case "${CANOPY_EXPERIMENT:-}" in
+    "") ;;
+    ack17) export LOCALVERSION=-canopy-fscrypt-lab;;
+    next) export LOCALVERSION=-canopy-fscrypt-next;;
+    *) exit 2;;
+esac
 opts=(-C "$src" O="$out" HOSTCC=gcc HOSTCXX=g++ -j"${JOBS:-6}")
 if [[ ! -e "$out/.config" ]]; then
     make "${opts[@]}" gki_defconfig
@@ -28,6 +34,10 @@ if [[ ! -e "$out/.config" ]]; then
         "${conf[@]}" -d ARM64_4K_PAGES -e ARM64_16K_PAGES
     else
         "${conf[@]}" -d ARM64_16K_PAGES -e ARM64_4K_PAGES
+    fi
+    if [[ -n "${CANOPY_EXPERIMENT:-}" ]];then
+        test -f "$src/fs/btrfs/fscrypt.c"
+        "${conf[@]}" -e BTRFS_EXPERIMENTAL
     fi
     make "${opts[@]}" olddefconfig
 fi
