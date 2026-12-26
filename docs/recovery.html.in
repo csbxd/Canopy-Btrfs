@@ -1,0 +1,259 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light">
+<title>Canopy Recovery · userdata 中断恢复实测</title>
+<style>
+:root{--fg:#17342e;--muted:#526861;--line:#d9e4dc;--accent:#115b4a;--pale:#edf5ee;--warm:#a3461c;--gold:#f4aa67;--green:#3c8d76;--grey:#cfded5}
+*{box-sizing:border-box}
+body{margin:0;background:#f4f6f2;font:16px/1.66 system-ui,-apple-system,"Noto Sans CJK SC","Microsoft YaHei",sans-serif;color:var(--fg);font-variant-numeric:tabular-nums}
+main,header,footer{width:min(1100px,93%);margin:auto}
+header,nav,.flex,.links,.keys{display:flex;align-items:center;gap:13px;flex-wrap:wrap}
+header,.flex{justify-content:space-between}
+header{padding:18px 0}.brand{display:flex;align-items:center;gap:9px;font-size:21px;letter-spacing:-.5px;font-weight:770}.brand span{font-weight:550;color:var(--muted)}
+a{color:var(--accent);text-underline-offset:4px;overflow-wrap:anywhere}
+nav a{font-size:14px;text-decoration:none}
+svg{border-radius:11px;background:#14483d}
+h1,h2,h3,p{margin:0}
+h1,h2,h3{line-height:1.38;letter-spacing:-.5px}
+h1{font-size:clamp(26px,4.1vw,43px)}h2{font-size:clamp(21px,2.6vw,27px)}h3{font-size:18px}
+p,li{font-size:15px;color:#3f5d54}p{margin-top:10px}strong,b{font-weight:700}
+.hero{position:relative;overflow:hidden;border-radius:26px;background:linear-gradient(120deg,#0a3b31,#206654);color:white;padding:clamp(24px,4vw,46px)}
+.hero:after{content:"";position:absolute;width:480px;height:480px;right:-140px;top:-135px;border-radius:46%;transform:rotate(-26deg);background:repeating-radial-gradient(ellipse,#bbed9f20 1px 2px,transparent 3px 17px);pointer-events:none}
+.hero>*{position:relative;z-index:1}
+.hero p{color:#e4f6e9;max-width:750px;font-size:16px}
+.overline{font-size:12px;font-weight:700;color:#c6f791;letter-spacing:2px;margin-bottom:11px}
+.links{margin-top:20px;gap:10px}
+.links a{display:block;background:#c6ef99;color:#113c33;font-size:14px;font-weight:700;padding:9px 16px;border-radius:11px;text-decoration:none}
+.links a+a{background:#ffffff17;border:1px solid #ffffff42;color:#f7fff5}
+section{margin-top:20px;border-radius:20px;padding:clamp(17px,3vw,30px);background:white;scroll-margin-top:15px}
+.summary,.values,.split{display:grid;gap:13px;margin-top:16px;grid-template-columns:repeat(3,minmax(0,1fr))}
+.summary article{background:#e7f1e8;padding:16px 20px;border-radius:15px}
+.summary b,.values strong{color:var(--accent);display:block;font-size:24px;letter-spacing:-.6px}
+.summary span,.values span,.small,summary,.keys{color:var(--muted);font-size:13px}
+.values{background:var(--line);margin:14px 0;gap:1px;grid-template-columns:repeat(4,minmax(0,1fr));border-radius:12px;overflow:hidden}
+.values>div{padding:13px 15px;background:#f2f7f1;overflow-wrap:anywhere}.values strong{font-size:18px}
+.keys{margin:15px 0 2px;gap:7px 18px}
+.keys b{margin-left:auto;color:var(--accent)}.keys span:before{content:"";display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px;background:var(--swatch)}
+button,select{font:inherit;font-weight:600;color:var(--accent);background:#f6faf6;border:1px solid var(--line);border-radius:10px;cursor:pointer;font-size:14px;padding:8px 12px;max-width:100%}
+button:hover{border-color:var(--accent)}
+button:focus-visible,select:focus-visible,a:focus-visible,summary:focus-visible{outline:3px solid #efa357;outline-offset:3px}
+button[aria-pressed=true]{color:white;border-color:var(--accent);background:var(--accent)}
+#chart,.stages,.phone-grid{display:grid;gap:7px;margin-top:14px}
+#chart{grid-template-columns:repeat(12,minmax(0,1fr));background:linear-gradient(#eaf1eb 1px,transparent 1px) 0 0/100% 48px}
+#chart button{min-width:0;display:grid;align-content:end;gap:6px;background:transparent;border-color:transparent;padding:6px 3px 8px;color:var(--muted);font-size:12px}
+#chart button[aria-pressed=true]{background:#f3f7f1;border-color:var(--accent);color:var(--accent);font-weight:800}
+#chart button:hover{border-color:#7eaaa0}
+.column{height:140px;display:flex;flex-direction:column-reverse;justify-content:flex-start;width:66%;max-width:42px;margin:auto}
+.column i{display:block}.column i:last-child{border-radius:5px 5px 0 0}
+.note{padding:14px 17px;border-left:4px solid var(--green);background:#f1f7f0;margin:12px 0;color:#274e42;overflow-wrap:anywhere;font-size:15px}
+.note.caution{background:#fdf5eb;border-color:#de9152;color:#774120}
+.details{margin-top:12px}details{margin-top:10px}summary{cursor:pointer;font-weight:620;color:var(--accent)}
+pre{background:#102f27;color:#f1fff5;max-height:350px;padding:16px;overflow:auto;border-radius:11px;font:13px/1.6 monospace}
+code{font-family:ui-monospace,monospace;overflow-wrap:anywhere}
+.stages{grid-template-columns:repeat(7,minmax(0,1fr))}
+.phone-grid{grid-template-columns:repeat(4,minmax(0,1fr))}
+.stages button,.phone-grid button{padding:12px;text-align:left}
+.stages button span,.phone-grid button span{font-size:12px;display:block;font-weight:470}
+.stages button b,.phone-grid button b{display:block}
+.stages button.hit,.phone-grid button.hit{color:var(--warm);background:#fff7ef;border-color:#eed7bf}
+.stages button.hit[aria-pressed=true],.phone-grid button.hit[aria-pressed=true]{background:#954421;color:#fff}
+.scroller{overflow:auto;margin-top:17px;border:1px solid var(--line);border-radius:12px}
+table{width:100%;border-collapse:collapse;font-size:14px;min-width:610px;text-align:left}
+td,th{padding:10px 14px;border-bottom:1px solid var(--line)}
+thead{background:#edf5ee}tbody tr:last-child td{border-bottom:none}
+td.cut{color:var(--warm)}td.ok{color:var(--accent);font-weight:680}
+footer{padding:21px 0 42px;font-size:13px;color:var(--muted)}
+@media(max-width:800px){.stages{grid-template-columns:repeat(4,minmax(0,1fr))}nav{gap:10px}nav a{font-size:12px}.brand{font-size:19px}}
+@media(max-width:620px){body{font-size:14px}header{padding:13px 0;gap:10px}.hero{border-radius:17px}.hero p{font-size:14px}.summary{gap:6px}.summary article{padding:10px}.summary b{font-size:18px}.summary span{font-size:12px}.values{grid-template-columns:repeat(2,minmax(0,1fr))}.values strong{font-size:16px}.values>div{padding:9px 12px}section{border-radius:15px;margin-top:12px}#chart{gap:1px}#chart button{font-size:11px;min-width:0;padding:4px 0}.column{width:70%;height:110px}.stages,.phone-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}.stages button,.phone-grid button{padding:9px}p,li,.note{font-size:14px}.note{padding:11px}.keys{gap:6px 10px}.links a{padding:7px 11px}.overline{font-size:11px;letter-spacing:1.5px}}
+</style>
+</head>
+<body>
+<header><div class="brand"><svg width="36" height="36" viewBox="0 0 40 40" aria-hidden="true"><path d="M19 21Q6 21 7 9Q19 8 19 21" fill="#b7e995"/><path d="M22 25Q22 12 34 14Q34 26 22 25" fill="white"/><path d="M21 32V20M21 29L13 24" fill="none" stroke="#fff" stroke-width="2.5" stroke-linecap="round"/></svg>Canopy <span>Recovery</span></div>
+<nav><a href="#cycle">连续中断</a><a href="#trials">试用回退</a><a href="#phone">真机读盘</a><a href="#offline">离线工具</a></nav></header>
+<main>
+<div class="hero">
+<div class="overline">ANDROID 16　/　BTRFS　/　USERDATA</div>
+<h1>连续中断 12 次，最新提交还在吗？</h1>
+<p>一份虚拟 /data 在 6.6、6.12 和 6.18 三个定制内核之间轮换。连续重启后，256 行记录均与上一次提交一致。最终读回版本 13，初始快照仍为版本 1。</p>
+<div class="links"><a href="#cycle">逐次查看结果</a><a href="https://github.com/csbxd/Canopy-Btrfs/blob/main/docs/recovery.md">原理与复现</a></div>
+</div>
+<div class="summary">
+<article><b id="summary-cycle"></b><span>连续中断后读回最新提交</span></article>
+<article><b id="summary-trial"></b><span>试用失败后启动原卷</span></article>
+<article><b id="summary-phone"></b><span>RMX3701 独立镜像恢复</span></article>
+</div>
+<section id="cycle">
+<h2>写入尚未刷盘时结束虚拟机</h2>
+<p>点击柱子查看该次中断与下一次启动。柱高为未完成刷盘的字节数，按虚拟磁盘扇区统计。仅在独立的 userdata 上模拟缓存丢失。</p>
+<div class="keys"><span style="--swatch:var(--gold)">丢弃的变化扇区</span><span style="--swatch:var(--green)">先落盘的变化扇区</span><span style="--swatch:var(--grey)">内容未变</span><b id="peak"></b></div>
+<div id="chart"></div>
+<div id="result" aria-live="polite"></div>
+<p class="small">SQLite 使用 WAL 和 FULL 提交。另一笔把所有行改成版本 99 的写入尚未提交。每次重启都在写入新测试标记前运行完整性检查并逐行比对。</p>
+</section>
+<section id="trials">
+<div class="flex"><h2>旧快照启动失败，如何回到原卷？</h2><select id="kernel" aria-label="试用内核"></select></div>
+<p>原卷保持为默认入口。主机模拟引导器，在启动前消耗试用请求。两次中断都没有依赖失败的 Android 发回确认。橙色表示中断点。</p>
+<div class="stages" id="trial-steps"></div>
+<div id="trial-result" aria-live="polite"></div>
+</section>
+<section id="phone">
+<h2>让手机内核重新打开八份中断镜像</h2>
+<p>在八个阶段分别中断 QEMU，把磁盘副本交给 RMX3701 的 5.10.276 驱动。点选阶段，查看恢复前后的子卷。每份副本重复判定，检查是否发生多余的切换。</p>
+<div id="phone-buttons" class="phone-grid"></div>
+<div id="phone-result" aria-live="polite"></div>
+<p class="note caution">真机系统 /data 保留 F2FS。手机只挂载隔离的 512 MiB 镜像，未对手机断电或改写引导分区。屏幕修复模块的 13 个文件保持一致。</p>
+</section>
+<section id="offline">
+<div class="flex"><h2>离线控制器的 17 次启动</h2><select id="suite" aria-label="离线内核组合"><option value="0">九条 ACK 分支</option><option value="1">仅 5.10.276</option></select></div>
+<p>每组独立运行 Linux 和 Rust 程序，在 /data 挂载前决定使用的子卷。每轮结束后检查未挂载的文件系统。这里不运行 Android 框架。</p>
+<div class="scroller"><table><thead><tr><th>轮次</th><th>内核</th><th>启动前</th><th>结束时</th><th>选择或中断</th><th>离线检查</th></tr></thead><tbody id="audit"></tbody></table></div>
+<div id="guard-result" aria-live="polite"></div>
+<div class="links"><a href="https://github.com/csbxd/Canopy-Btrfs/blob/main/docs/offline-recovery.md" style="background:#e3f1e2">控制器使用说明</a></div>
+</section>
+<section id="mirror">
+<h2>主超级块损坏后能找回哪些版本？</h2>
+<p>这是单独制造损坏的测试。在已提交的测试盘副本中将主超级块清空。保留原件和损坏副本，先通过备用超级块只读提取，再对第三份文件执行恢复操作。</p>
+<div id="mirror-result"></div>
+</section>
+<section id="limits">
+<h2>恢复边界</h2>
+<p>普通异常重启应先保留当前已提交的数据。只有明确发起试用，才会选择历史快照的可写克隆。已接受的版本继续使用。未确认的试用会退回原卷。两个根都保留。</p>
+<p>新建的实验产品采用 <code>notreelog</code>，使 fsync 请求完整的 Btrfs 事务提交。仍保留写入屏障。频繁同步可能增加写入量与延迟。这个设置不能修复已经受损的旧卷。</p>
+<p>故障模型没有模拟真实控制器掉电、单扇区撕裂、整盘故障或 OTA。卷无法挂载、元数据损坏或存在硬件 I/O 错误时，应停止写入并保留原件，在独立副本上诊断。</p>
+<details><summary>其他九组 Android 单次中断记录</summary><div class="scroller"><table><thead><tr><th>内核</th><th>方式</th><th>丢弃字节</th><th>读回行数</th><th>完整性</th><th>结果</th></tr></thead><tbody id="single"></tbody></table></div></details>
+</section>
+</main>
+<footer>Canopy Recovery 0.1.0　·　离线交互报告　·　<a href="https://github.com/csbxd/Canopy-Btrfs">源码与完整实验记录</a></footer>
+<script type="application/json" id="data">@@DATA@@</script>
+<script>
+"use strict";
+const $=id=>document.getElementById(id);
+const data=JSON.parse($("data").textContent);
+const cuts=data.cycle.interruptions;
+const fmt=v=>v.toLocaleString("zh-CN");
+const kernel=v=>v.kernel.split("-")[0];
+const idx=i=>String(i+1).padStart(2,"0");
+const make=(tag,text,cls)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=text;if(cls)n.className=cls;return n};
+function facts(pairs){
+ const group=make("div",undefined,"values");
+ pairs.forEach(([title,value])=>{const box=make("div");box.append(make("span",title),make("strong",value));group.append(box)});
+ return group;
+}
+function raw(row,label){
+ const d=make("details");d.append(make("summary",label||"查看本轮实测记录"),make("pre",JSON.stringify(row,null,2)));return d;
+}
+function choose(group,button){
+ group.querySelectorAll("button").forEach(b=>b.setAttribute("aria-pressed",String(b===button)))
+}
+function row(parent,...labels){
+ const tr=make("tr");labels.forEach(value=>tr.append(make("td",value)));
+ tr.lastChild.classList.add("ok");parent.append(tr);
+}
+const next=i=>cuts[i+1]||data.cycle.runs[1];
+const verified=cuts.filter((c,i)=>{
+ const r=next(i).sqlite_recovery;
+ return r.integrity_check==="ok"&&r.verified_rows===256&&!r.saw_pending_generation&&r.committed_generation===c.wal.generation_after;
+}).length;
+const returns=data.trials.reduce((n,t)=>n+[4,6].filter(i=>t.runs[i].mount_options.includes("subvolid=256,")&&t.runs[i].wal.generation_after===2).length,0);
+$("summary-cycle").textContent=verified+" / "+cuts.length;
+$("summary-trial").textContent=returns+" / "+(2*data.trials.length);
+$("summary-phone").textContent=data.phone.results.filter(c=>c.offline_check&&c.same_after_retry).length+" / "+data.phone.results.length;
+const maxSize=Math.max(...cuts.map(r=>r.userdata_cache.pending_bytes));
+$("peak").textContent="峰值 "+fmt(maxSize/1024)+" KiB";
+const chart=$("chart");
+cuts.forEach((r,i)=>{
+ const c=r.userdata_cache;
+ const b=make("button"),col=make("div",undefined,"column");
+ for(const [key,color] of [["lost_sector_bytes","--gold"],["destaged_sector_bytes","--green"],["unchanged_sector_bytes","--grey"]]){
+  const segment=make("i");segment.style.height=(c[key]/maxSize*100)+"%";segment.style.background="var("+color+")";col.append(segment);
+ }
+ b.setAttribute("aria-label","第 "+(i+1)+" 次中断，待刷盘 "+fmt(c.pending_bytes)+" 字节");
+ b.append(col,make("span",idx(i)));
+ b.onclick=()=>{
+  choose(chart,b);
+  const recovery=next(i),db=recovery.sqlite_recovery;
+  const mode=c.model==="lose_unflushed"?"未刷盘内容全部丢弃":"部分变化区段先落盘";
+  const proof=make("div",undefined,"note");
+  proof.append(make("b","第 "+(i+1)+" 次  ·  "+kernel(r)+" → "+kernel(recovery)+"  ·  "+mode));
+  proof.append(make("p","结束客体前，已确认完成 "+c.flushes_completed+" 次 FLUSH。最后一批待刷盘 "+fmt(c.pending_bytes)+" 字节，其中变化扇区先写入 "+fmt(c.destaged_sector_bytes)+" 字节，丢弃 "+fmt(c.lost_sector_bytes)+" 字节。"));
+  $("result").replaceChildren(facts([["已提交","版本 "+r.wal.generation_after],["下次读回","版本 "+db.committed_generation],["逐行检查",db.verified_rows+" / 256"],["完整性",db.integrity_check]]),proof,raw({interruption:r,next_boot:db}));
+ };
+ chart.append(b);
+});
+chart.lastChild.click();
+const trialLabels=["建立快照","更新原卷","首次准备","早期中断","自动回退","桌面中断","再次回退"];
+const explain=[
+ "在原卷安装 Canopy 0.4.0，写入 Zstd 样本，数据库提交版本一。把整个子卷保存为只读快照 #257。",
+ "在原卷提交版本二。Canopy 改用 LZO。只读快照仍是版本一。",
+ "从快照创建可写克隆 #258，不改默认子卷。下一次启动只试用一次。",
+ "子卷 #258 已挂到 /data，并读到旧数据。桌面尚未就绪时中断虚拟机。一次性请求已消耗。",
+ "原卷 #256 可用。保留上次未完成启动的克隆，从快照创建另一份克隆 #259。",
+ "从 #259 启动，恢复 Zstd 及版本一。将克隆改为 Zlib 与版本三后再次中断。",
+ "原卷继续使用 LZO 和版本二。首次失败的克隆和第二次试用卷都保留，快照没有被改写。"
+];
+data.trials.forEach((set,i)=>{const o=make("option",kernel(set));o.value=i;$("kernel").append(o)});
+function trial(which){
+ const rows=data.trials[Number($("kernel").value)].runs, root=$("trial-steps");
+ root.replaceChildren();
+ rows.forEach((r,i)=>{
+  const id=r.mount_options.match(/subvolid=(\d+)/)[1],app=r.native_btrfs?.app;
+  const b=make("button",undefined,r.qemu_sigkill?"hit":"");
+  b.append(make("span",idx(i)+"　#"+id),make("b",trialLabels[i]));
+  b.onclick=()=>{
+   choose(root,b);
+   const proof=make("div",explain[i],"note");
+   const parent=[-1,0,1,-1,2,0,4][i];
+   if(parent>=0 && app){
+    const match=app.private_before_sha256===rows[parent].native_btrfs.app.private_after_sha256;
+    proof.append(make("p","打开应用前的 512 MiB 镜像与第 "+(parent+1)+" 轮停止应用后的摘要"+(match?"一致。":"不匹配。")));
+   }
+   $("trial-result").replaceChildren(facts([["实际挂载","#"+id],["系统桌面",r.boot_completed_observed?"已就绪":"还未就绪"],["应用压缩策略",app?.private_policy_after||"尚未打开"],["数据库",r.wal?"版本 "+r.wal.generation_after:"尚未打开"]]),proof,raw(r));
+  };
+  root.append(b);
+ });
+ root.children[which].click()
+}
+$("kernel").onchange=()=>trial(6);trial(6);
+const phase={switching:"正在交换",testing:"正在试用",reverting:"正在回退",returned:"已回原卷",accepted:"已接受",armed:"已准备",empty:"未请求"};
+const interruptions={"before-exchange":"交换前","exchange-before-sync":"交换后未同步","after-exchange":"交换已同步","before-revert":"回退交换前","after-revert":"回退交换后","before-trial-mount":"挂载试用卷前","trial-active":"试用卷活动中","accepted":"提交已落盘"};
+const phone=$("phone-buttons");
+data.phone.results.forEach((r,i)=>{
+ const b=make("button");
+ b.append(make("span",idx(i)+"  ·  "+r.producer),make("b",interruptions[r.fault]));
+ b.onclick=()=>{
+  choose(phone,b);
+  const action=r.phase_after==="accepted"?"提交记录已生效，保留新版。":r.active_before===r.active_after?"原卷已处于正确位置，不重复交换。":"交换已生效，按身份核对后将原卷切回。";
+  const proof=make("div",phase[r.phase_before]+" → "+phase[r.phase_after]+"。"+action,"note");
+  proof.append(make("p","挂载活动子卷后拒绝切换，原始快照仍是只读的版本一。回传副本通过文件系统只读检查。"));
+  $("phone-result").replaceChildren(facts([["恢复前","#"+r.active_before],["恢复后","#"+r.active_after],["活动卷","版本 "+r.active_version],["备用卷","版本 "+r.alternate_version]]),proof,raw(r));
+ };
+ phone.append(b)
+});
+phone.children[6].click();
+function offline(){
+ const i=Number($("suite").value),s=data.offline[i],n=data.failures[i],root=$("audit");
+ root.replaceChildren();
+ for(const [j,r] of s.runs.entries()){
+  const event=r.qemu_interrupted?interruptions[r.fault]:"子卷 #"+r.active_id+"  ·  版本 "+r.verified_version;
+  row(root,idx(j),kernel(r),phase[r.at_boot],phase[r.phase],event,r.offline_check?"通过":"失败");
+  if(r.qemu_interrupted)root.lastChild.children[4].className="cut";
+ }
+ const note=make("div",undefined,"note");
+ note.append(make("b","另做 9 次异常条件启动，保护原卷"));
+ note.append(make("p","试用确认文件写完但还没有改名时中断，重启仍退回原卷。工具还拒绝了 "+n.runs[6].negative_cases.malformed_records_refused+" 种异常记录、重复挂载、嵌套子卷以及可用空间仅剩 "+(n.runs[6].negative_cases.space_available_at_refusal/1048576).toFixed(1)+" MiB 时的新试用请求。只读挂载允许查询状态，拒绝切换。"));
+ $("guard-result").replaceChildren(note,raw(s,"17 轮恢复记录"),raw(n,"9 轮异常条件记录"));
+}
+$("suite").onchange=offline;offline();
+const m=data.mirror;
+$("mirror-result").append(facts([...m.extracted.map(x=>["子卷 #"+x.id,"版本 "+x.version]),["修复后启动","#"+m.boot.active_id]]),
+ make("div","三个版本分别逐字节核对 "+fmt(m.extracted[0].checked_bytes)+" 字节。修复副本开机后仍保留已接受版本和最初快照。原件与损坏副本均未改变。独立控制器不会自动修复超级块。","note"),raw(m));
+for(const t of data.single){
+ const r=t.recovery,c=t.boot.userdata_cache;
+ row($("single"),kernel(t),c?(c.model==="lose_unflushed"?"丢弃全部":"部分落盘"):"结束进程",c?fmt(c.lost_sector_bytes):"未建模",r.verified_rows,r.integrity_check,r.saw_pending_generation?"含未提交内容":"仅已提交");
+}
+</script>
+</body>
+</html>

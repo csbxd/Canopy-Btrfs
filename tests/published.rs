@@ -1656,3 +1656,33 @@ fn an_unpublished_acceptance_cannot_select_a_trial_and_low_space_preserves_the_r
         assert_eq!(runs[8]["phase"], "returned");
     }
 }
+
+#[test]
+fn recovery_from_the_secondary_superblock_is_verified_on_separate_files() {
+    let test = json("recovery/mirror.json");
+    for k in [
+        "fixture_only",
+        "source_unchanged",
+        "damaged_input_unchanged",
+        "secondary_check_passed",
+        "repair_on_third_file_only",
+        "both_copies_checked_after_repair",
+    ] {
+        assert_eq!(test[k], true);
+    }
+    assert_eq!(test["primary_available"], false);
+    assert_eq!(test["blanked_offset"], 65536);
+    assert_eq!(test["blanked_bytes"], 4096);
+    for (i, (id, version)) in [(256, 2), (257, 1), (263, 3)].into_iter().enumerate() {
+        let file = &test["extracted"][i];
+        assert_eq!(file["id"], id);
+        assert_eq!(file["version"], version);
+        assert_eq!(file["checked_bytes"], 851968);
+        assert_eq!(file["roles_verified"], 3);
+    }
+    assert_eq!(test["boot"]["phase"], "accepted");
+    assert_eq!(test["boot"]["active_id"], 263);
+    assert_eq!(test["boot"]["verified_version"], 3);
+    assert_eq!(test["boot"]["verified_snapshot_version"], 1);
+    assert_eq!(test["boot"]["offline_check"], true);
+}

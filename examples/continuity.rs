@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Boot one new, synthetic Btrfs disk with a series of ACK kernels. This
 //! program never accepts a disk path, device selector or arbitrary guest input.
+#[path = "continuity/mirror.rs"]
+mod mirror;
 use serde_json::{Value, json};
 use std::{
     env, fs,
@@ -283,7 +285,11 @@ fn main() -> Result<()> {
     let negative = args
         .first()
         .is_some_and(|v| v == Path::new("--offline-failures"));
-    let mode = negative
+    let mirrored = args
+        .first()
+        .is_some_and(|v| v == Path::new("--mirror-test"));
+    let mode = mirrored
+        || negative
         || args
             .first()
             .is_some_and(|v| v == Path::new("--offline-test"));
@@ -299,7 +305,7 @@ fn main() -> Result<()> {
     };
     need(
         matches!(args.len(), 3 | 11),
-        "continuity [--offline-test|--offline-failures] NEW_DIR INITRD ONE_KERNEL_OUTPUT or NEW_DIR INITRD NINE_KERNEL_OUTPUTS (oldest first)",
+        "continuity [--offline-test|--offline-failures|--mirror-test] NEW_DIR INITRD ONE_KERNEL_OUTPUT or NEW_DIR INITRD NINE_KERNEL_OUTPUTS (oldest first)",
     )?;
     let kernels = args[2..]
         .iter()
@@ -329,6 +335,9 @@ fn main() -> Result<()> {
             .unwrap_or("empty");
         need(row["at_boot"] == phase, "previous durable phase missing")?;
         rows.push(row);
+    }
+    if mirrored {
+        mirror::exercise(kernels.last().unwrap())?;
     }
     let report = json!({"offline_controller":mode,"fresh_image_bytes":512<<20,"same_userdata_image":true,"synthetic":true,
         "physical_device":false,"android_framework":false,"power_loss_simulated":false,

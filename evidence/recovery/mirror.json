@@ -1,0 +1,54 @@
+{
+  "blanked_bytes": 4096,
+  "blanked_offset": 65536,
+  "boot": {
+    "active_id": 263,
+    "at_boot": "accepted",
+    "automatic_rollback": false,
+    "branch": "android17-6.18",
+    "external_controller": true,
+    "image_sha256": "e6e1e82e9179d484ec125e529d98fe31b3ee8c5e3618e16ac3cd986ca5ea0c86",
+    "interrupt_requested": false,
+    "kernel": "6.18.39-4k-canopy",
+    "live_mount_refused": true,
+    "offline_check": true,
+    "phase": "accepted",
+    "qemu_interrupted": false,
+    "retained_roots": 6,
+    "root_before_recovery": null,
+    "snapshot_id": 257,
+    "snapshot_kept": true,
+    "snapshot_readonly": true,
+    "step": "guard-confirm",
+    "verified_snapshot_version": 1,
+    "verified_version": 3
+  },
+  "both_copies_checked_after_repair": true,
+  "damaged_input_unchanged": true,
+  "extracted": [
+    {
+      "checked_bytes": 851968,
+      "id": 256,
+      "roles_verified": 3,
+      "version": 2
+    },
+    {
+      "checked_bytes": 851968,
+      "id": 257,
+      "roles_verified": 3,
+      "version": 1
+    },
+    {
+      "checked_bytes": 851968,
+      "id": 263,
+      "roles_verified": 3,
+      "version": 3
+    }
+  ],
+  "fixture_only": true,
+  "primary_available": false,
+  "repair_on_third_file_only": true,
+  "secondary_check_passed": true,
+  "source_unchanged": true,
+  "super_recover_exit": 2
+}

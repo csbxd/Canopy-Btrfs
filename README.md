@@ -6,6 +6,17 @@ Canopy 是一款面向 ARM64 Android 10 及以上设备的开源应用。默认�
 
 [整卷接管研究](docs/userdata.md) · [下载 APK](https://github.com/csbxd/Canopy-Btrfs/releases/download/v0.4.0/Canopy-0.4.0-arm64-v8a.apk) · [完整源码与校验](https://github.com/csbxd/Canopy-Btrfs/releases/tag/v0.4.0) · [离线报告](https://github.com/csbxd/Canopy-Btrfs/releases/download/v0.4.0/Canopy-GKI.html) · [使用与构建](app/README.md) · [Android 设备测试](evidence/device/app.md) · [内核实验](kernel/README.md) · [应用 UID 回归测试](tests/android/README.md)
 
+### 整卷异常中断与恢复
+
+[下载独立恢复工具和报告](https://github.com/csbxd/Canopy-Btrfs/releases/tag/recovery-v0.1.0) · [Android 中断恢复实测](docs/recovery.md) · [挂载前控制器和复现步骤](docs/offline-recovery.md)
+
+- **连续中断 12 次**。Android 16 的同一份虚拟 Btrfs /data 在 6.6、6.12、6.18 内核间轮换。每次在 FLUSH 应答前丢弃全部或部分未刷盘写入。重启后，SQLite 始终读回上次已提交的 256 行，从版本二到版本十三。[完整记录](evidence/recovery/consecutive.json)
+- **试用中断自动切回**。三代内核分别在进入桌面之前和之后中断快照克隆。六次都重新从原卷启动，失败克隆仍然保留。单次选择由主机模拟引导器。
+- **RMX3701 交叉验证**。手机驱动在独立 loop 镜像上重新检查了八个中断点。七种未提交状态回到原卷，已确认的版本继续使用。系统 /data 保持 F2FS。[手机记录](evidence/device/rmx3701-recovery.json)
+- **Canopy Recovery 0.1.0** 面向独占的 ARM64 离线环境。Rust 程序只管理已部署的 Btrfs 布局，不能装进 App 在线切换 /data。另有备用超级块的副本救援实验。测试不涵盖真实设备掉电、存储介质损坏的全部情况或 OTA。
+
+在仓库目录执行 `cargo run --locked --example recovery_report -- Canopy-Recovery.html` 可生成自包含的交互报告，输出文件必须尚未创建。
+
 <p align="center">
   <img src="docs/screens/overview.png" width="31%" alt="卷概览与透明压缩">
   <img src="docs/screens/snapshots.png" width="31%" alt="只读快照与时间">
