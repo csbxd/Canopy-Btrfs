@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; form-action 'none'; base-uri 'none'; connect-src 'none'">
+<title>Canopy 原生恢复实验</title>
+<link rel="stylesheet" href="style.css">
+<script src="app.js" defer></script>
+</head>
+<body>
+<main>
+<header><div><div class="brand">CANOPY　/　RMX3701</div><h1>原生恢复实验</h1></div><button id="refresh" type="button" class="small">刷新</button></header>
+<section id="summary" aria-live="polite"><div class="eyebrow" id="label">BTRFS　/　内核驱动</div><h2 id="headline">正在读取机内记录</h2><p id="description">只读取本模块的实验目录。</p></section>
+<div id="facts" class="facts"></div>
+<p id="err" role="alert" hidden></p>
+<div id="buttons" hidden>
+  <button id="init" hidden>初始化独立实验卷</button>
+  <button id="trial" hidden>准备未确认试用</button>
+  <button id="ordinary" class="soft" hidden>准备普通写入</button>
+</div>
+<section class="panel"><h3>实验范围</h3><p>本机内核挂载独立 Btrfs 稀疏卷，开机阶段核对记录并选择活动子卷。卷的逻辑容量与本机型的 1 TB 版本一致，实际占用以分配量为准。</p><p>Android 的系统数据仍存放在 F2FS。实验不格式化分区，也不会主动关机或重启。</p></section>
+<footer>Canopy Native Lab · post-fs-data</footer>
+<dialog id="confirm">
+<h3 id="prompt"></h3><p id="detail"></p><p>只写本模块的合成数据。不会改变手机的系统挂载方式。</p>
+<button id="yes">确认继续</button><button id="no" class="soft">取消</button>
+</dialog>
+</main>
+</body>
+</html>

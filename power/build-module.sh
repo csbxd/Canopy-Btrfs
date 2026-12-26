@@ -14,11 +14,12 @@ LC_ALL=C readelf -h "$bin"|grep -F AArch64 >/dev/null
 work=$(mktemp -d)
 trap 'rm -r -- "$work"' EXIT
 cp "$src"/{action.sh,customize.sh,module.prop,post-fs-data.sh,skip_mount} "$work"
+cp -r -- "$src/webroot" "$work/"
 cd "$work"
 cp "$bin" controller
 cp "$seed" seed.sparse
 chmod 700 controller *.sh
-zip -q -X -9 lab.zip module.prop customize.sh action.sh post-fs-data.sh skip_mount controller seed.sparse
+zip -q -X -9 lab.zip module.prop customize.sh action.sh post-fs-data.sh skip_mount controller seed.sparse webroot/index.html webroot/app.js webroot/style.css
 set -C
 cat lab.zip >"$out"
 sha256sum "$out"
