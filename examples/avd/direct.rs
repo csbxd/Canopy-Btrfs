@@ -29,11 +29,16 @@ pub struct Product {
 impl Product {
     pub fn layered(obj: &std::ffi::OsStr) -> Result<Self> {
         let kernel = fs::canonicalize(obj)?;
+        let release = fs::read_to_string(kernel.join("include/config/kernel.release"))?;
         require(
-            virtual_kernel::supported(&fs::read_to_string(
-                kernel.join("include/config/kernel.release"),
-            )?),
-            "expected the same test kernel as the Btrfs direct mount",
+            virtual_kernel::supported(&release)
+                || matches!(
+                    release.trim(),
+                    "6.1.195-4k-canopy-lab-genksyms-android"
+                        | "5.15.227-4k-canopy-lab-genksyms-android"
+                        | "5.10.276-4k-canopy-lab-genksyms-android"
+                ),
+            "expected a virtual Android F2FS test kernel",
         )?;
         Ok(Self {
             kernel,

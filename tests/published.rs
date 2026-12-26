@@ -887,3 +887,101 @@ fn native_ack15_checks_actual_symbols_and_android_boot() {
         );
     }
 }
+
+fn check_legacy_f2fs(branch: &str, experiment: &str) -> Value {
+    let index = json("ack-audit.json");
+    let entry = index
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|e| e["branch"] == branch)
+        .unwrap();
+    let trial = json(&format!("android/{branch}-{experiment}.json"));
+    let build = &trial["build"];
+    let reference = json("android/desktop-f2fs-v2.json");
+    assert_eq!(build["branch"], branch);
+    assert_eq!(build["commit"], entry["commit"]);
+    assert_eq!(build["defconfig_sha256"], entry["config_sha256"]);
+    assert_eq!(build["kernel_sha256"], trial["kernel_sha256"]);
+    assert_eq!(trial["kernel_sha256"].as_str().unwrap().len(), 64);
+    assert_eq!(trial["sdk_archive_sha256"], reference["sdk_archive_sha256"]);
+    assert_eq!(trial["host_snapshot"], reference["host_snapshot"]);
+    assert_eq!(trial["metadata_in_snapshot"], false);
+    assert_eq!(trial["hardware_wrapped_key_tested"], false);
+    assert_eq!(trial["physical_hardware_tested"], false);
+    assert_eq!(trial["full_android_boot_required"], true);
+    let boots = trial["runs"].as_array().unwrap();
+    assert_eq!(boots.len(), 5);
+    for (i, boot) in boots.iter().enumerate() {
+        assert_eq!(
+            boot["kernel"],
+            format!(
+                "{}-4k-canopy-lab-genksyms-android",
+                entry["version"].as_str().unwrap()
+            )
+        );
+        assert_eq!(boot["fs"], "f2fs");
+        assert!(boot.get("native_btrfs").is_none());
+        assert!(
+            boot["mount_options"]
+                .as_str()
+                .unwrap()
+                .split(',')
+                .any(|s| s == "inlinecrypt")
+        );
+        for key in [
+            "name",
+            "before_sha256",
+            "after_sha256",
+            "framework",
+            "user0_de_policy",
+            "boot_completed_observed",
+            "ce_available_observed",
+            "clean_shutdown",
+            "selinux_enforcing",
+            "userdata_dm_mapping",
+            "metadata_encryption",
+            "fbe",
+            "file_context_verified",
+            "init_user0",
+        ] {
+            assert_eq!(boot[key], reference["runs"][i][key], "{branch} {key}");
+        }
+    }
+    trial
+}
+
+#[test]
+fn legacy_kernel_families_run_encrypted_f2fs_and_offline_clones() {
+    let mut hashes = BTreeSet::new();
+    for branch in ["android12-5.10", "android13-5.15", "android14-6.1"] {
+        let trial = check_legacy_f2fs(branch, "f2fs");
+        assert!(hashes.insert(trial["kernel_sha256"].as_str().unwrap().to_owned()));
+    }
+}
+
+#[test]
+fn background_users_across_native_products() {
+    let reference = json("android/users-btrfs.json");
+    for ack in ["ack15", "ack16"] {
+        let multi = json(&format!("android/{ack}-users.json"));
+        assert_eq!(
+            multi["kernel_sha256"],
+            json(&format!("android/{ack}-app.json"))["kernel_sha256"]
+        );
+        assert_eq!(multi["runs"].as_array().unwrap().len(), 5);
+        for (i, row) in multi["runs"].as_array().unwrap().iter().enumerate() {
+            for field in [
+                "background_user",
+                "framework",
+                "fs",
+                "clean_shutdown",
+                "fbe",
+                "selinux_enforcing",
+                "metadata_encryption",
+            ] {
+                assert_eq!(row[field], reference["runs"][i][field], "{ack} {field}");
+            }
+        }
+    }
+}

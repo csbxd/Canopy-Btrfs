@@ -212,3 +212,27 @@ cargo run --locked --example avd -- --roundtrip branch SDK.zip build/cross-ack \
   target/aarch64-unknown-linux-musl/release/canopy \
   build/ack16-native/obj build/desktop/obj
 ```
+
+## 旧版 ACK 上的 Android 16 分层对照
+
+内核分支的 Android 版本表示 ACK 世代。所有行都运行同一份 Android 16 SDK 用户空间，4 KiB 页，内层为 F2FS。内核从对应 ACK 的 gki_defconfig 和本项目的虚拟设备配置构建，未对其 Btrfs 加入实验性 fscrypt。外层的 Btrfs 在主机上，整个 userdata 是一个虚拟块设备文件。关机后做只读快照，启动克隆读回第一版，最后再从原盘读回第二版。每轮都核对 vold 设置的 DE 策略标志 0x0a、文件与元数据加密、SELinux Enforcing、Launcher3、用户 0 CE 和正常卸载。
+
+| ACK | 版本 | 对照实测 |
+|---|---|---|
+| Android 12 | 5.10.276 | [五次桌面启动](../../evidence/android/android12-5.10-f2fs.json) |
+| Android 13 | 5.15.227 | [五次桌面启动](../../evidence/android/android13-5.15-f2fs.json) |
+| Android 14 | 6.1.195 | [五次桌面启动](../../evidence/android/android14-6.1-f2fs.json) |
+| Android 15 | 6.6.165 | [五次桌面启动](../../evidence/android/ack15-f2fs.json) |
+| Android 16 | 6.12.122 | [五次桌面启动](../../evidence/android/ack16-f2fs.json) |
+| Android 17 | 6.18.39 | [五次桌面启动](../../evidence/android/desktop-f2fs-v2.json) |
+
+5.10.276 与 RMX3701 版本号相同，但该机还依赖厂商硬件封装。测试没有使用其内核、驱动、按键、存储或加密材料。6.6、6.12、6.18 还独立运行了 Btrfs 原生挂载下的后台用户实验，见 [6.6](../../evidence/android/ack15-users.json)、[6.12](../../evidence/android/ack16-users.json)和 [6.18](../../evidence/android/users-btrfs.json)。原先的前台切换失败记录仍单列。
+
+在前述 SDK、图形组件和构建工具就绪后，以下命令可复跑 5.10、5.15 和 6.1。5.10 使用 LLVM 12，另两代使用 LLVM 22。可用 LAYERED_ARCHIVE 指定从固定提交取得的可信内核源码归档。脚本只核对已登记的 gki_defconfig 摘要，不能验证任意第三方归档。
+
+```bash
+ref=android12-5.10
+experimental/android/layered.sh "$ref" "build/$ref"
+cargo run --locked --example avd -- --desktop f2fs SDK.zip "build/$ref-f2fs" "build/$ref/obj"
+jq -s '.[0]+{build:.[1]}' "build/$ref-f2fs/result.json" "build/$ref/build.json"
+```
