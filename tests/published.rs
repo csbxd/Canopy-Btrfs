@@ -954,7 +954,13 @@ fn check_legacy_f2fs(branch: &str, experiment: &str) -> Value {
 #[test]
 fn legacy_kernel_families_run_encrypted_f2fs_and_offline_clones() {
     let mut hashes = BTreeSet::new();
-    for branch in ["android12-5.10", "android13-5.15", "android14-6.1"] {
+    for branch in [
+        "android12-5.10",
+        "android13-5.10",
+        "android13-5.15",
+        "android14-5.15",
+        "android14-6.1",
+    ] {
         let trial = check_legacy_f2fs(branch, "f2fs");
         assert!(hashes.insert(trial["kernel_sha256"].as_str().unwrap().to_owned()));
     }

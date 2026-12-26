@@ -57,7 +57,9 @@ def main():
         "f2fs": [
             ("android12-5.10-f2fs-app", "5.10.276 · Android 12 ACK · 应用恢复"),
             ("android12-5.10-f2fs", "5.10.276 · Android 12 ACK"),
+            ("android13-5.10-f2fs", "5.10.276 · Android 13 ACK"),
             ("android13-5.15-f2fs", "5.15.227 · Android 13 ACK"),
+            ("android14-5.15-f2fs", "5.15.227 · Android 14 ACK"),
             ("android14-6.1-f2fs", "6.1.195 · Android 14 ACK"),
             ("ack15-f2fs", "6.6.165 · Android 15 ACK"),
             ("ack16-f2fs", "6.12.122 · Android 16 ACK"),

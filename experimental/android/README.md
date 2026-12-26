@@ -220,7 +220,9 @@ cargo run --locked --example avd -- --roundtrip branch SDK.zip build/cross-ack \
 | ACK | 版本 | 对照实测 |
 |---|---|---|
 | Android 12 | 5.10.276 | [五次桌面启动](../../evidence/android/android12-5.10-f2fs.json) |
+| Android 13 | 5.10.276 | [五次桌面启动](../../evidence/android/android13-5.10-f2fs.json) |
 | Android 13 | 5.15.227 | [五次桌面启动](../../evidence/android/android13-5.15-f2fs.json) |
+| Android 14 | 5.15.227 | [五次桌面启动](../../evidence/android/android14-5.15-f2fs.json) |
 | Android 14 | 6.1.195 | [五次桌面启动](../../evidence/android/android14-6.1-f2fs.json) |
 | Android 15 | 6.6.165 | [五次桌面启动](../../evidence/android/ack15-f2fs.json) |
 | Android 16 | 6.12.122 | [五次桌面启动](../../evidence/android/ack16-f2fs.json) |
