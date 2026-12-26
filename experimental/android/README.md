@@ -266,3 +266,18 @@ cargo run --locked --example avd -- --wal branch SDK.zip build/sqlite-wal \
 ```
 
 [SQLite 的 WAL 说明](https://sqlite.org/wal.html)解释了主文件和日志的关系。[缓存写回设置](https://sqlite.org/pragma.html#pragma_cache_spill)使本试验能够观察未提交时的文件变化。本例只证明同一子卷里的这一个数据库在上述时序下可恢复。多个数据库、外部附件以及其他应用的事务可能有不同的同步要求。五次都是正常关机，这组记录不用于推断断电恢复能力。
+
+## 在未提交事务期间中断虚拟机
+
+前三个参数和上面的 SQLite 试验相同。将 `--wal` 改为 `--wal-restart` 可以测试正常的 Btrfs 快速日志路径，改为 `--wal-full-commit` 则比较完整文件系统事务提交路径。每次都要使用新测试目录，主机只结束本次通过 Rust Child 创建的 QEMU 子进程。
+
+这一组在第一次快照和第二次正常启动之间另加一次启动。首先在原盘上把版本 2 写入 SQLite，使用 FULL 同步提交。随后在同一连接中把整表改为版本 99，不提交，确认有未提交的页面写到了日志里。另一条连接仍能读出版本 2。在此时结束 QEMU 进程，测试工具不额外请求客体 sync 或关机。重启时应在写入下一版本的测试标记之前重开数据库，检查全部 256 行为版本 2。最后还需验证快照克隆仍恢复版本 1、可独立写入版本 3、切回原卷仍是版本 2。
+
+这里有两种用途不同的日志。SQLite WAL 跟踪数据库的提交。Btrfs 的 tree log 让文件 fsync 可以在完整文件系统事务提交之前持久化变更。下文的 [notreelog 挂载选项](https://btrfs.readthedocs.io/en/latest/ch-mount-options.html)让 fsync 走完整提交路径，不使用跳过恢复的 nologreplay 选项。两路均保留 SHA-256 内容核对、文件系统校验、文件和元数据加密以及 SELinux Enforcing。
+
+| 6.18.39 初始实验内核 | 结果 |
+|---|---|
+| [正常 tree log](../../evidence/android/sqlite-restart-failed.json) | 重启时执行日志重放，SQLite 无法打开数据库，错误 14。另取测试盘副本，主文件和 WAL 可读，目录中列出了共享内存文件，打开它却返回 ENOENT，内核报告缺少对应的加密上下文 |
+| [完整提交对照](../../evidence/android/sqlite-full-commit.json) | 使用同一个内核镜像，新盘从一开始就采用 notreelog，重启后 256 行匹配，完整性检查通过，快照和原卷的恢复序列完成 |
+
+结果的 interrupted_boot 单列那一次非正常停止，runs 只记录其余五次正常启动。主机继续供电，QEMU 退出时宿主页面缓存仍在，因此只能称为客体突然中断。尚未验证真实断电、UFS 缓存、控制器写入顺序或 Android OTA 崩溃恢复。这是对实验性虚拟产品的测试，禁止用这些内核承载真实数据。

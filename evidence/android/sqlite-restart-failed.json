@@ -1,0 +1,60 @@
+{
+  "error_observed": "unable to open database file",
+  "interrupted_boot": {
+    "after_sha256": "f3cd8248b40248331c4431a3d60698e82b88dbb128df2e850f13bf674ac8f924",
+    "before_sha256": "f3cd8248b40248331c4431a3d60698e82b88dbb128df2e850f13bf674ac8f924",
+    "boot_completed_observed": true,
+    "ce_available_observed": true,
+    "clean_shutdown": false,
+    "fbe": true,
+    "file_context_verified": true,
+    "framework": {
+      "launcher": "com.android.launcher3",
+      "lock_credential": false,
+      "surfaceflinger": "running",
+      "user0": "RUNNING_UNLOCKED",
+      "zygote": "running"
+    },
+    "fs": "btrfs",
+    "guest_sync_after_commit_requested": false,
+    "init_user0": true,
+    "kernel": "6.18.39-4k-canopy-lab-dwarf-android",
+    "metadata_encryption": true,
+    "mount_options": "rw,seclabel,nosuid,nodev,noatime,compress=zstd:3,discard=async,space_cache=v2,subvolid=256,subvol=/@userdata",
+    "name": "interrupted",
+    "qemu_sigkill": true,
+    "selinux_enforcing": true,
+    "user0_de_policy": "v2 modes 1/4 flags 0x2",
+    "userdata_dm_mapping": true,
+    "wal": {
+      "committed_wal_bytes": 1198952,
+      "db_bytes": 1191936,
+      "generation_after": 2,
+      "journal_mode": "wal",
+      "open_transaction_wal_bytes": 2356672,
+      "reader_generation": 2,
+      "sqlite": "3.44.3",
+      "synchronous": "FULL",
+      "wal_sha256": "f566bb0234a68fc0ccc021a3d0db7d6256f9088a6ec5b99a2916b6fc0796eb27",
+      "writer_generation": 99
+    }
+  },
+  "kernel_sha256": "465ca4c46e0add4c22e0c5b6f61fd5c62fc0a351094fe68bdc022423e3140797",
+  "notreelog": false,
+  "physical_power_loss_tested": false,
+  "recovery_boot_context_errors": 2,
+  "sdk_archive_sha256": "c6194eb8ace128b174ea86b5fbc0c78204147123b3b5ce6d0e3d615a06ad31d1",
+  "separate_copy": {
+    "context_error_observed": true,
+    "database_readable": true,
+    "file": "sample.db-shm",
+    "listed": true,
+    "open_errno": 2,
+    "sqlite_open_error": 14,
+    "wal_readable": true
+  },
+  "sqlite_open_error": 14,
+  "sqlite_recovery_passed": false,
+  "tree_log_replay_observed": true,
+  "virtual_device": true
+}

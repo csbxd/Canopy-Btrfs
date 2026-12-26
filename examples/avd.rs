@@ -308,7 +308,10 @@ fn clean_log(text: &str) -> bool {
         && text
             .lines()
             .any(|l| l.contains("init: Umounted /dev/block/dm-") && l.contains(":/data opts "))
-        && !text.split_whitespace().any(|w| w == "BUG:")
+        && healthy_kernel(text)
+}
+fn healthy_kernel(text: &str) -> bool {
+    !text.split_whitespace().any(|w| w == "BUG:")
         && ![
             "Kernel panic",
             "BTRFS error",
@@ -319,6 +322,9 @@ fn clean_log(text: &str) -> bool {
             "WARNING: CPU:",
             "Oops:",
             "csum failed",
+            "getting encryption context",
+            "failed to decrypt",
+            "BTRFS warning",
             "Unable to handle kernel",
             "Failed to insmod",
             "modules from vendor dlkm weren't loaded correctly",
@@ -366,6 +372,11 @@ fn stage(
         if let Some(expected) = before {
             check_sample(&mut shell, expected)?;
         }
+        let recovery = if wal::interrupt_test() && name == "update" {
+            Some(wal::reopen(&mut shell)?)
+        } else {
+            None
+        };
         let after = match write {
             Some("one") => Some(FIRST),
             Some("two") => Some(SECOND),
@@ -420,7 +431,7 @@ fn stage(
         } else {
             None
         };
-        let native = if fs_type == "btrfs" {
+        let native = if fs_type == "btrfs" && name != "interrupted" {
             Some(direct::check(&mut shell, name, &kernel, fields[3])?)
         } else {
             None
@@ -447,6 +458,9 @@ fn stage(
         if let Some(observed) = users {
             row["background_user"] = observed;
         }
+        if let Some(test) = recovery {
+            row["sqlite_recovery"] = test;
+        }
         if let Some(test) = wal_record {
             row["wal"] = test;
         }
@@ -455,6 +469,9 @@ fn stage(
         }
         Ok(row)
     })();
+    if wal::interrupt_test() && name == "interrupted" && result.is_ok() {
+        return wal::interrupt(vm, shell, result?);
+    }
     let clean = shutdown(name, &mut vm, &mut shell);
     let mut row = result?;
     clean?;
@@ -468,6 +485,11 @@ fn stage(
 fn native_matrix() -> Result<Value> {
     let disk = "active/userdata.raw";
     let initial = stage("first", disk, "btrfs", None, Some("one"))?;
+    let extra = if wal::interrupt_test() {
+        Some(stage("interrupted", disk, "btrfs", Some(FIRST), None)?)
+    } else {
+        None
+    };
     let updated = stage("update", disk, "btrfs", Some(FIRST), Some("two"))?;
     let prepared = stage("prepare", disk, "btrfs", Some(SECOND), None)?;
     let trial = stage("trial", disk, "btrfs", Some(FIRST), Some("three"))?;
@@ -493,11 +515,29 @@ fn native_matrix() -> Result<Value> {
             && a["snapshot_id"] == c["snapshot_id"],
         "unexpected native snapshot boot order",
     )?;
-    Ok(
-        json!({"host_snapshot":false,"metadata_in_snapshot":false,"disk_files":1,
+    let mut report = json!({"host_snapshot":false,"metadata_in_snapshot":false,"disk_files":1,
         "sdk_archive_sha256":SDK,"hardware_wrapped_key_tested":false,
-        "full_android_boot_required":false,"virtual_device":true,"runs":[initial,updated,prepared,trial,original]}),
-    )
+        "full_android_boot_required":false,"virtual_device":true,"runs":[initial,updated,prepared,trial,original]});
+    if let Some(interrupted) = extra {
+        let full = Path::new("full-commit.enabled").is_file();
+        let replay = log("update")?.contains("start tree-log replay");
+        for boot in [&interrupted, &report["runs"][1]] {
+            let mut options = boot["mount_options"].as_str().unwrap_or("").split(',');
+            require(
+                options.any(|opt| opt == "notreelog") == full,
+                "unexpected tree log mount option",
+            )?;
+        }
+        require(
+            replay != full,
+            "tree log replay observation did not match the requested test",
+        )?;
+        report["tree_log_replay_observed"] = json!(replay);
+        report["notreelog"] = json!(full);
+        report["interrupted_boot"] = interrupted;
+        report["physical_power_loss_tested"] = json!(false);
+    }
+    Ok(report)
 }
 
 fn matrix(fs_type: &str) -> Result<Value> {
@@ -535,7 +575,9 @@ fn main() -> Result<()> {
     let roundtrip = args.first().is_some_and(|v| v == "--roundtrip");
     let app = roundtrip || args.first().is_some_and(|v| v == "--app");
     let users = args.first().is_some_and(|v| v == "--users");
-    let wal = args.first().is_some_and(|v| v == "--wal");
+    let whole_transaction = args.first().is_some_and(|v| v == "--wal-full-commit");
+    let cut = whole_transaction || args.first().is_some_and(|v| v == "--wal-restart");
+    let wal = cut || args.first().is_some_and(|v| v == "--wal");
     let full = app || users || wal || args.first().is_some_and(|v| v == "--desktop");
     if full {
         args.remove(0);
@@ -610,6 +652,18 @@ fn main() -> Result<()> {
     if users {
         fs::write("users.enabled", b"exercise secondary user")?;
     }
+    if whole_transaction {
+        fs::write(
+            "full-commit.enabled",
+            b"use full commits instead of fsync tree logs",
+        )?;
+    }
+    if cut {
+        fs::write(
+            "interrupt.enabled",
+            b"terminate our own disposable virtual machine during an open transaction",
+        )?;
+    }
     if let Some(apk) = layered_app {
         mkdir("seed")?;
         fs::copy(apk, "seed/Canopy.apk")?;
@@ -678,6 +732,8 @@ fn shutdown_requires_a_completed_unmount_and_no_kernel_failure() {
         "BUG: sample",
         "BTRFS: error",
         "BTRFS: Transaction aborted",
+        "fscrypt: Error -2 getting encryption context",
+        "BTRFS warning",
         "Failed to insmod",
         "WARNING: CPU: 0",
     ] {

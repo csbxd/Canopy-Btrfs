@@ -4,13 +4,15 @@
 use super::*;
 
 const DIR: &str = "/data/local/tmp/canopy-wal";
-const START: &str = r#"mkdir -m 700 /data/local/tmp/canopy-wal && cd /data/local/tmp/canopy-wal && (
+const CREATE: &str = "CREATE TABLE sample(i INTEGER PRIMARY KEY, gen INTEGER NOT NULL, body TEXT NOT NULL); WITH RECURSIVE n(i) AS (VALUES(1) UNION ALL SELECT i+1 FROM n WHERE i<256) INSERT INTO sample SELECT i,1,printf('%04096d',i+10000) FROM n;";
+const ALTER: &str = "UPDATE sample SET gen=2,body=printf('%04096d',i+20000);";
+const START: &str = r#"mkdir -m 700 @WORK@ && cd @WORK@ && (
   (
     {
       echo "PRAGMA journal_mode=WAL; PRAGMA synchronous=FULL; PRAGMA wal_autocheckpoint=0; PRAGMA cache_size=12; PRAGMA cache_spill=ON;";
-      echo "BEGIN IMMEDIATE; CREATE TABLE sample(i INTEGER PRIMARY KEY, gen INTEGER NOT NULL, body TEXT NOT NULL); WITH RECURSIVE n(i) AS (VALUES(1) UNION ALL SELECT i+1 FROM n WHERE i<256) INSERT INTO sample SELECT i,1,printf('%04096d',i+10000) FROM n; COMMIT;";
+      echo "BEGIN IMMEDIATE; @COMMIT@ COMMIT;";
       echo ".output committed";
-      echo "PRAGMA journal_mode; PRAGMA synchronous; PRAGMA wal_autocheckpoint; SELECT count(*) FROM sample WHERE gen=1;";
+      echo "PRAGMA journal_mode; PRAGMA synchronous; PRAGMA wal_autocheckpoint; SELECT count(*) FROM sample WHERE gen=@GEN@;";
       echo ".output stdout";
       i=0;
       while [ ! -f advance ] && [ "$i" -lt 300 ]; do i=$((i+1)); sleep 0.2; done;
@@ -21,7 +23,7 @@ const START: &str = r#"mkdir -m 700 /data/local/tmp/canopy-wal && cd /data/local
       i=0;
       while [ ! -f finish ] && [ "$i" -lt 300 ]; do i=$((i+1)); sleep 0.2; done;
       echo "ROLLBACK; PRAGMA wal_checkpoint(TRUNCATE);";
-    } | sqlite3 -batch -bail sample.db;
+    } | sqlite3 -batch -bail /data/local/tmp/canopy-wal/sample.db;
     echo "$?" > exited;
   ) </dev/null >writer.log 2>&1 &
   echo STARTED;
@@ -31,13 +33,13 @@ pub fn enabled() -> bool {
     Path::new("wal.enabled").exists()
 }
 
-fn wait(s: &mut UnixStream, file: &str, expected: &str) -> Result<()> {
+fn wait(s: &mut UnixStream, work: &str, file: &str, expected: &str) -> Result<()> {
     let mut observed = String::new();
     for _ in 0..60 {
         observed = guest(
             s,
             &format!(
-                "cd {DIR} && if [ -s {file} ];then cat {file};elif [ -e exited ];then echo EXIT;tail -3 writer.log;fi"
+                "cd {work} && if [ -s {file} ];then cat {file};elif [ -e exited ];then echo EXIT;tail -3 writer.log;fi"
             ),
         )?;
         if observed == expected {
@@ -82,46 +84,60 @@ fn check_rows(s: &mut UnixStream, generation: u32) -> Result<()> {
     )
 }
 
-fn signal(s: &mut UnixStream, file: &str) -> Result<()> {
+fn signal(s: &mut UnixStream, work: &str, file: &str) -> Result<()> {
     require(
-        exchange(s, &format!("touch {DIR}/{file} && echo OK"))? == "OK",
+        exchange(s, &format!("touch {work}/{file} && echo OK"))? == "OK",
         "failed to signal SQLite writer",
     )
 }
 
-fn keep_open(s: &mut UnixStream) -> Result<Value> {
+fn keep_open(s: &mut UnixStream, updating: bool) -> Result<Value> {
+    let work = if updating { SECOND } else { DIR };
+    let generation = if updating { 2 } else { 1 };
+    if updating {
+        check_rows(s, 1)?;
+    }
     // Submit one line so the console cannot split the command at a prompt.
-    let script = START.lines().map(str::trim).collect::<Vec<_>>().join(" ");
+    let script = START
+        .lines()
+        .map(str::trim)
+        .collect::<Vec<_>>()
+        .join(" ")
+        .replace("@WORK@", work)
+        .replace("@GEN@", &generation.to_string())
+        .replace("@COMMIT@", if updating { ALTER } else { CREATE });
     let reply = exchange(s, &script)?;
     require(reply == "STARTED", &format!("SQLite test: {reply}"))?;
-    wait(s, "committed", "wal\n2\n0\n256")?;
+    wait(s, work, "committed", "wal\n2\n0\n256")?;
     let db = db_size(s, "")?;
     let stable = db_size(s, "-wal")?;
     require(
-        db < 256 * 4096 && stable > 256 * 4096,
+        (updating || db < 256 * 4096) && stable > 256 * 4096,
         "data must still reside in the WAL",
     )?;
-    signal(s, "advance")?;
-    wait(s, "uncommitted", "256")?;
+    signal(s, work, "advance")?;
+    wait(s, work, "uncommitted", "256")?;
     let pending = db_size(s, "-wal")?;
     require(
         pending > stable + 256 * 1024,
         "expected an uncommitted cache spill",
     )?;
-    check_rows(s, 1)?;
+    check_rows(s, generation)?;
     let wal = digest(&guest(s, &format!("sha256sum {DIR}/sample.db-wal"))?)?;
     let version = guest(s, "sqlite3 --version </dev/null 2>&1 |cut -d' ' -f1")?;
     require(version.starts_with("3."), "missing SQLite 3")?;
     Ok(
         json!({"sqlite":version,"journal_mode":"wal","synchronous":"FULL",
     "db_bytes":db,"committed_wal_bytes":stable,"open_transaction_wal_bytes":pending,
-    "wal_sha256":wal,"writer_generation":99,"reader_generation":1,"generation_after":1}),
+    "wal_sha256":wal,"writer_generation":99,"reader_generation":generation,"generation_after":generation}),
     )
 }
 
 pub fn before(s: &mut UnixStream, stage: &str) -> Result<Value> {
     let (current, change) = match stage {
-        "first" => return keep_open(s),
+        "first" => return keep_open(s, false),
+        "interrupted" if interrupt_test() => return keep_open(s, true),
+        "update" if interrupt_test() => (2, None),
         "update" => (1, Some(2)),
         "prepare" | "verify" => (2, None),
         "trial" => (1, Some(3)),
@@ -175,8 +191,8 @@ pub fn after(s: &mut UnixStream, stage: &str, root: &str) -> Result<String> {
             .starts_with(&snapshot),
             "writer closed or snapshot differs",
         )?;
-        signal(s, "finish")?;
-        wait(s, "exited", "0")?;
+        signal(s, DIR, "finish")?;
+        wait(s, DIR, "exited", "0")?;
         check_rows(s, 1)?;
     }
     Ok(snapshot)
@@ -195,4 +211,66 @@ pub fn verify(rows: [&Value; 5]) -> Result<()> {
         )?;
     }
     Ok(())
+}
+
+// Handshake files for the second writer are separate. Both transactions are
+// applied to the same database, outside the initial read-only snapshot.
+const SECOND: &str = "/data/local/tmp/canopy-wal-second";
+
+pub fn interrupt_test() -> bool {
+    enabled() && Path::new("interrupt.enabled").is_file()
+}
+
+pub fn interrupt(mut vm: Vm, mut shell: UnixStream, mut record: Value) -> Result<Value> {
+    use std::os::unix::process::ExitStatusExt;
+    let dir = "interrupted";
+    require(
+        interrupt_test()
+            && record["name"] == dir
+            && record["fs"] == "btrfs"
+            && record["wal"]["reader_generation"] == 2
+            && record["wal"]["writer_generation"] == 99,
+        "unexpected interruption target",
+    )?;
+    let reply = exchange(
+        &mut shell,
+        &format!("cd {SECOND} && test ! -e finish && test ! -e exited && cat uncommitted"),
+    )?;
+    require(
+        reply == "256",
+        "the second write transaction must still be open",
+    )?;
+    // Only the child just created by boot(). No host disk or device, no
+    // external PID, no guest sync, filesystem unmount or shutdown request.
+    vm.0.kill()?;
+    let status = vm.0.wait()?;
+    let trace = log(dir)?;
+    require(
+        status.signal() == Some(9)
+            && has_init(&trace)
+            && healthy_kernel(&trace)
+            && !trace.contains("reboot: Power down")
+            && !trace.contains(":/data opts rw,"),
+        "unexpected QEMU termination or kernel diagnostics",
+    )?;
+    record["clean_shutdown"] = json!(false);
+    record["guest_sync_after_commit_requested"] = json!(false);
+    record["qemu_sigkill"] = json!(true);
+    fs::write(
+        format!("{dir}/result.json"),
+        serde_json::to_string_pretty(&record)?,
+    )?;
+    Ok(record)
+}
+
+pub fn reopen(s: &mut UnixStream) -> Result<Value> {
+    // SQLite might checkpoint on closing the last connection. Measure first,
+    // then check committed rows before the test harness writes its new marker.
+    let bytes = db_size(s, "-wal")?;
+    let wal = digest(&guest(s, &format!("sha256sum {DIR}/sample.db-wal"))?)?;
+    check_rows(s, 2)?;
+    Ok(
+        json!({"wal_bytes_before_open":bytes,"wal_sha256_before_open":wal,
+    "committed_generation":2,"verified_rows":256,"integrity_check":"ok","saw_pending_generation":false}),
+    )
 }

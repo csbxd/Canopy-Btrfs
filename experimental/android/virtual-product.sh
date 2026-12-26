@@ -64,7 +64,12 @@ cmp -n 97169408 -i "0:$(((4096+2904064)*512))" vendor.img "$out/system.img"
 # Write a new vendor image. No new SELinux permissions or changes to keys,
 # encryption options, existing system images or their signed system chain.
 debugfs -R 'cat etc/fstab.ranchu' vendor.img 2>/dev/null >original.fstab
-awk -v profile="$profile" 'BEGIN{replaced=0}
+commit_option=""
+if [[ -f "$out/full-commit.enabled" ]];then
+    [[ "$profile" = branch && -f "$out/interrupt.enabled" ]]
+    commit_option=",notreelog"
+fi
+awk -v profile="$profile" -v commit_option="$commit_option" 'BEGIN{replaced=0}
     $2=="/data" {
         if ($1!="/dev/block/vdc" || $3!="ext4" || $5!~/fileencryption=aes-256-xts:aes-256-cts,/ ||
             $5!~/keydirectory=\/metadata\/vold\/metadata_encryption,/) exit 1
@@ -72,7 +77,7 @@ awk -v profile="$profile" 'BEGIN{replaced=0}
             print "/dev/block/vdc /data f2fs noatime,nosuid,nodev,inlinecrypt wait,check,quota,fileencryption=aes-256-xts:aes-256-cts:v2+inlinecrypt_optimized,fsverity,keydirectory=/metadata/vold/metadata_encryption,latemount,checkpoint=fs"
         else {
             subvolume=(profile=="branch" ? "" : ",subvol=@userdata")
-            print "/dev/block/vdc /data btrfs noatime,nosuid,nodev,compress=zstd:3" subvolume " wait,fileencryption=aes-256-xts:aes-256-cts,fsverity,keydirectory=/metadata/vold/metadata_encryption,latemount"
+            print "/dev/block/vdc /data btrfs noatime,nosuid,nodev,compress=zstd:3" commit_option subvolume " wait,fileencryption=aes-256-xts:aes-256-cts,fsverity,keydirectory=/metadata/vold/metadata_encryption,latemount"
         }
         replaced++;next
     }

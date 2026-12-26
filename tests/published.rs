@@ -1088,3 +1088,85 @@ fn check_sqlite_snapshot(name: &str, comparison: &str) -> Value {
 fn a_live_sqlite_snapshot_recovers_only_committed_rows() {
     check_sqlite_snapshot("sqlite-wal", "desktop-app-v3");
 }
+
+fn check_wal_restart(result: &Value, expect_replay: bool) {
+    assert_eq!(result["tree_log_replay_observed"], expect_replay);
+    assert_eq!(result["notreelog"], !expect_replay);
+    assert_eq!(result["physical_power_loss_tested"], false);
+    assert_eq!(result["hardware_wrapped_key_tested"], false);
+    assert_eq!(result["metadata_in_snapshot"], false);
+    assert_eq!(result["host_snapshot"], false);
+    let interruption = &result["interrupted_boot"];
+    assert_eq!(interruption["qemu_sigkill"], true);
+    assert_eq!(interruption["guest_sync_after_commit_requested"], false);
+    assert_eq!(interruption["clean_shutdown"], false);
+    assert_eq!(interruption["wal"]["reader_generation"], 2);
+    assert_eq!(interruption["wal"]["writer_generation"], 99);
+    assert_eq!(interruption["wal"]["synchronous"], "FULL");
+    assert!(
+        interruption["wal"]["open_transaction_wal_bytes"]
+            .as_u64()
+            .unwrap()
+            > interruption["wal"]["committed_wal_bytes"].as_u64().unwrap() + 256 * 1024
+    );
+    let runs = result["runs"].as_array().unwrap();
+    assert_eq!(runs.len(), 5);
+    let digest = &runs[0]["wal"]["wal_sha256"];
+    assert_eq!(digest.as_str().unwrap().len(), 64);
+    for (i, pair) in [(1, 1), (2, 2), (2, 2), (1, 3), (2, 2)]
+        .into_iter()
+        .enumerate()
+    {
+        let boot = &runs[i];
+        assert_eq!(boot["clean_shutdown"], true);
+        assert_eq!(boot["wal"]["reader_generation"], pair.0);
+        assert_eq!(boot["wal"]["generation_after"], pair.1);
+        if i == 3 {
+            assert_eq!(boot["wal"]["wal_sha256"], *digest);
+        } else {
+            assert_eq!(boot["native_btrfs"]["snapshot_wal_sha256"], *digest);
+        }
+    }
+    for boot in runs.iter().chain([interruption]) {
+        assert_eq!(
+            boot["mount_options"]
+                .as_str()
+                .unwrap()
+                .split(',')
+                .any(|v| v == "notreelog"),
+            !expect_replay
+        );
+        assert_eq!(boot["kernel"], runs[0]["kernel"]);
+        assert_eq!(boot["fs"], "btrfs");
+        assert_eq!(boot["framework"]["user0"], "RUNNING_UNLOCKED");
+        for k in [
+            "selinux_enforcing",
+            "fbe",
+            "metadata_encryption",
+            "userdata_dm_mapping",
+            "boot_completed_observed",
+            "ce_available_observed",
+        ] {
+            assert_eq!(boot[k], true, "{k}");
+        }
+    }
+    let recovery = &runs[1]["sqlite_recovery"];
+    assert_eq!(recovery["integrity_check"], "ok");
+    assert_eq!(recovery["committed_generation"], 2);
+    assert_eq!(recovery["verified_rows"], 256);
+    assert_eq!(recovery["saw_pending_generation"], false);
+}
+
+#[test]
+fn distinguish_old_tree_log_failure_and_full_commit_control() {
+    let before = json("android/sqlite-restart-failed.json");
+    let full = json("android/sqlite-full-commit.json");
+    assert_eq!(before["kernel_sha256"], full["kernel_sha256"]);
+    assert_eq!(before["sdk_archive_sha256"], full["sdk_archive_sha256"]);
+    assert_eq!(before["tree_log_replay_observed"], true);
+    assert_eq!(before["sqlite_recovery_passed"], false);
+    assert_eq!(before["sqlite_open_error"], 14);
+    assert!(before["recovery_boot_context_errors"].as_u64().unwrap() > 0);
+    assert_eq!(before["separate_copy"]["open_errno"], 2);
+    check_wal_restart(&full, false);
+}

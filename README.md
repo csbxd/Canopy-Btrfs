@@ -18,6 +18,8 @@ Canopy 是一款 ARM64 Android 应用，也是一个可复现的存储实验项�
 
 **带未提交事务的数据库**　[SQLite 日志实验](evidence/android/sqlite-wal.json)在写连接保持打开、未提交页面已进入日志时，对整个 Btrfs 子卷拍快照。从克隆启动时，完整性检查通过，256 行均为已提交版本。主数据库、日志和相关文件位于同一子卷。
 
+**异常中断限制**　[旧实验内核的日志重放](evidence/android/sqlite-restart-failed.json)曾在虚拟机中断后遗漏一个文件的加密上下文，导致数据库无法打开。[同一内核的完整事务提交对照](evidence/android/sqlite-full-commit.json)通过了重启和快照恢复。正常关机的结果不能证明中断安全。
+
 [真机 0.3.0 回归](evidence/device/rmx3701-app-v3.json)和[四核并发写入测试](evidence/android/repeated-writes.json)分开记录。并发写回曾使第一版实验内核中止事务，加入文件级同步后复测了 32 轮。请使用当前的完整实验补丁。系统卷移植仍处于研究阶段。
 
 ## 管理范围
