@@ -5,14 +5,18 @@ path=${1:?output file required}
 size=${2:-512}
 sector=${3:-4096}
 [[ "$sector" = 4096 || "$sector" = 16384 ]]
-[[ "$size" = 256 || "$size" = 512 || "$size" = 1024 ]]
+case "$size" in
+  256|512|1024) length="${size}M" ;;
+  rmx3701-lab) [[ "$sector" = 4096 ]]; length=1004885045248 ;;
+  *) exit 1 ;;
+esac
 dir=$(dirname "$path")
 test -d "$dir"
 if [[ -e "$path" || -L "$path" ]]; then echo "Refusing to overwrite $path" >&2; exit 1; fi
 scratch=$(mktemp -d "$dir/.canopy.XXXXXX")
 trap 'rm -f "$scratch/filesystem"; rmdir "$scratch"' EXIT
 umask 077
-truncate -s "${size}M" "$scratch/filesystem"
+truncate -s "$length" "$scratch/filesystem"
 features=free-space-tree,no-holes
 # Newer btrfs-progs enables block-group-tree by default. Older ACK kernels do not support it.
 # Read the whole capability listing. grep -q in a pipe can leave the producer

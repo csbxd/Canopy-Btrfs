@@ -32,3 +32,6 @@ local.properties
 .gradle/
 .env*
 /target/
+
+*.sparse
+*.raw
