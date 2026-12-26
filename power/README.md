@@ -4,7 +4,7 @@
 
 **真实 Android `/data` 仍为 F2FS。** 两份独立 Btrfs 测试卷保存在手机内部闪存的普通文件中。各自的逻辑容量与本机 userdata 相同，为 1,004,885,045,248 字节，实际分配约 2 MiB。没有验证整机切断电源、近满盘或损坏 UFS。清空数据不能补齐原 ROM 所需的接口，实测未清空 userdata 或修改加密策略。
 
-[下载应用和模块](https://github.com/csbxd/Canopy-Btrfs/releases/tag/power-v0.1.0) · [真机结果](../evidence/device/rmx3701-autonomous.json) · [结果断言](../tests/autonomous.rs) · [整卷接管限制](../docs/userdata.md) · [此前的挂载前临时实验](../docs/rmx3701-startup.md)
+[下载应用和模块](https://github.com/csbxd/Canopy-Btrfs/releases/tag/power-v0.1.0) · [交互报告](https://github.com/csbxd/Canopy-Btrfs/releases/download/power-v0.1.0/Canopy-Power.html) · [真机结果](../evidence/device/rmx3701-autonomous.json) · [结果断言](../tests/autonomous.rs) · [整卷接管限制](../docs/userdata.md) · [此前的挂载前临时实验](../docs/rmx3701-startup.md)
 
 ## 手机上的两个入口
 
@@ -70,6 +70,7 @@
 ```bash
 power/all.sh build/power
 cargo test --locked --test autonomous
+cargo run --locked --example power_report -- build/Canopy-Power.html
 ```
 
 应用位于 `build/power/app/CanopyPower.apk`，模块位于 `build/power/kernel-lab.zip`。构建不连接设备。[单独的测试驱动](qa/)只用于前台操作及本应用视图验证，不能发出开机广播，不随 APK 安装。

@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light">
+<title>Canopy Power · RMX3701 机内自动恢复</title>
+<style>
+*{box-sizing:border-box}
+:root{--bg:#f5f6f1;--paper:#fff;--ink:#163a33;--teal:#0a6b58;--dim:#536d65;--line:#dae4df;--soft:#e4f2e9;--peach:#f5aa59;--mono:ui-monospace,Menlo,Consolas,monospace}
+body{margin:0;font:16px/1.6 system-ui,"Noto Sans CJK SC","Microsoft YaHei",sans-serif;background:var(--bg);color:var(--ink);font-variant-numeric:tabular-nums}
+main,header,footer{width:min(1124px,92vw);margin:auto}a{color:var(--teal);text-underline-offset:4px}h1,h2,h3,p,dl,dd{margin:0}h1,h2,h3{line-height:1.3;letter-spacing:-.5px}h1{font-size:clamp(28px,4.2vw,48px);letter-spacing:-1.4px;margin:13px 0 11px}h2{font-size:clamp(21px,2.3vw,26px)}h3{font-size:18px}header,footer,.spread,.brand,.pills,.row{display:flex;gap:12px;flex-wrap:wrap;align-items:center}header,footer,.spread{justify-content:space-between}header{border-bottom:1px solid var(--line);padding:17px 0}footer{border-top:1px solid var(--line);padding:18px 0 34px}header a,.small,footer{font-size:13px;color:var(--dim)}.brand{font-size:20px;letter-spacing:-.4px;font-weight:740;gap:9px}.brand span{color:var(--teal);font-weight:540}.lead{font-size:17px;color:var(--dim);max-width:880px}.lead strong{color:var(--ink)}.above,.monospace{font-family:var(--mono);font-weight:600}.above{font-size:13px;letter-spacing:.5px;color:var(--teal)}.intro{padding-top:33px}.pills{gap:7px}.pill{display:inline-block;padding:4px 10px;border-radius:20px;background:var(--soft);color:var(--teal);font-size:13px;font-weight:620}.hero{border:1px solid var(--line);border-radius:18px;background:white;margin-top:24px;display:grid;grid-template-columns:repeat(4,1fr);padding:21px 0}.hero>div{padding:0 22px;border-left:1px solid var(--line)}.hero>div:first-child{border-left:none}.hero strong{font-size:36px;line-height:1.3;letter-spacing:-1.25px;font-weight:715}.hero span{font-size:16px;color:var(--dim);padding-left:6px}dt{font-size:14px;color:var(--dim);margin-bottom:5px}section{margin-bottom:32px}.heading{margin:0 0 14px}.episodes{display:grid;grid-template-columns:repeat(4,1fr);gap:9px;margin-bottom:12px}button{font:inherit;color:inherit;cursor:pointer}.episodes button{text-align:left;display:flex;align-items:center;gap:13px;border:1px solid var(--line);border-radius:13px;padding:15px 17px;background:var(--paper);font-weight:600;font-size:15px}.episodes button:hover{border-color:#68ac98}.episodes button[aria-pressed=true]{background:var(--teal);color:white;border-color:var(--teal)}.episodes button i{font:600 13px var(--mono);color:var(--teal)}.episodes button[aria-pressed=true] i{color:#a4f2c9}button:focus-visible,summary:focus-visible,a:focus-visible{outline:3px solid #a8561d;outline-offset:2px}
+.cards{display:grid;grid-template-columns:1fr 1fr;gap:14px}.cards.single{grid-template-columns:1fr}.card{border-radius:18px;background:white;border:1px solid var(--line);padding:22px 23px;min-width:0}.cards article:first-child{background:#103f37;border-color:#103f37;color:#fbfffd}.cards article:first-child .small,.cards article:first-child p{color:#c4dfd6}.cards article:first-child .rule{border-color:#336058}.cards article:first-child .action{color:#9ee9c7}.action{font-size:13px;font-weight:740;color:var(--teal);letter-spacing:.5px}.result{font-size:24px;font-weight:715;letter-spacing:-.5px;line-height:1.32;margin:13px 0 9px}.card p{font-size:15px;color:var(--dim)}.rule{border-top:1px solid var(--line);padding-top:14px;margin-top:17px}.split3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px}.split3 strong{display:block;font:600 18px/1.55 var(--mono);letter-spacing:-.5px}.split3 .small{display:block;font-size:12px}.blocks{display:grid;grid-template-columns:repeat(32,1fr);gap:3px;margin:15px 0}.blocks i{height:6px;border-radius:2px;background:#40a18a}.cards article:first-child .blocks i{background:#84d9b9}.blocks i:last-child,.cards article:first-child .blocks i:last-child{background:transparent;border:1px dashed #d88038}.cards article:first-child .blocks i:last-child{border-color:#ffbf71}
+#timeline{margin-top:13px}.points{display:grid;grid-template-columns:repeat(3,1fr);margin:12px 0 16px;gap:11px}.points strong{font:650 21px/1.35 var(--mono);display:block}.points .small{font-size:13px}.native{color:var(--teal)}.rail{margin:24px 10px 20px;height:5px;position:relative;background:#d4e5dd;border-radius:6px}.points div:nth-child(2){text-align:center}.points div:last-child{text-align:right}.rail em{position:absolute;top:-9px;margin-left:-11px;width:23px;height:23px;color:white;font:700 12px/17px var(--mono);text-align:center;border-radius:50%;background:#42675e;border:3px solid #fff;box-shadow:0 0 0 1px #b4cdbf}.rail .start{left:0}.rail .end{left:100%}.rail .middle{background:var(--teal);box-shadow:0 0 0 3px #a0dbc5}.rail .span{position:absolute;background:#2a9576;height:100%}.caption{font-size:14px;color:var(--dim);margin:12px 0 0;line-height:1.73}.scrubs{display:grid;grid-template-columns:1fr 1fr;gap:14px}.scrubs dl{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:15px 0 12px}.scrubs dd{font:630 21px var(--mono)}.scrubs .row{border-top:1px solid var(--line);padding-top:13px;color:var(--teal);font-size:14px}details{border-top:1px solid var(--line);margin-top:12px;padding-top:11px}summary{cursor:pointer;font-size:14px;color:var(--teal)}pre{white-space:pre-wrap;overflow-wrap:anywhere;font:12px/1.6 var(--mono);color:var(--dim);max-height:350px;overflow:auto}#firmware p{margin-top:10px}.guide{margin-top:10px}.disc{color:#81451a;background:#fff1df}.label{font-weight:650;font-size:15px}.left{font-weight:680}.fit{overflow-wrap:anywhere}
+@media(max-width:850px){.hero>div{padding:0 15px}.hero strong{font-size:29px}.episodes button{font-size:14px;gap:7px;padding:14px 11px}.card{padding:18px}.split3 strong{font-size:16px}.points strong{font-size:18px}.scrubs dd{font-size:18px}}
+@media(max-width:710px){.intro{padding-top:22px}.hero{grid-template-columns:1fr 1fr;padding:0;margin-top:18px}.hero>div{padding:13px 14px}.hero>div:nth-child(3){border-left:none}.hero>div:nth-child(n+3){border-top:1px solid var(--line)}.hero strong{font-size:26px}.hero span{font-size:13px}.hero dt{font-size:13px}.episodes{grid-template-columns:1fr 1fr;gap:7px}.episodes button{min-height:48px;font-size:14px}.cards,.scrubs{grid-template-columns:1fr;gap:10px}.split3 .small{font-size:12px}.lead{font-size:15px}.card{border-radius:16px;padding:16px}.points strong{font-size:15px}.points .small{font-size:12px}.points{gap:5px}.heading{margin-bottom:11px}.result{font-size:21px}.card p{font-size:14px}.blocks{gap:3px}.blocks i{height:5px}.above{font-size:12px}header{padding:12px 0}.brand{font-size:18px}.small,.pill{font-size:12px}.pills{gap:6px}section{margin-bottom:24px}.caption{font-size:13px}}
+@media(max-width:365px){.card{padding:13px}.hero>div{padding:12px}.points strong{font-size:13px}.episodes button{font-size:12px;gap:6px;padding:10px}.result{font-size:20px}.split3 strong{font-size:14px}.blocks{gap:2px}header>a{display:none}}
+@media print{.episodes{display:none}.card{break-inside:avoid}.cards article,.blocks,.rail{-webkit-print-color-adjust:exact;print-color-adjust:exact}}
+</style>
+<header><div class="brand"><svg width="35" height="35" viewBox="0 0 36 36" aria-hidden="true"><rect width="36" height="36" rx="10" fill="#125044"/><path d="M18 28V14m0 7L9 15m9 10 9-7" fill="none" stroke="#ecfaf1" stroke-linecap="round" stroke-width="2.2"/><path d="M18 17q-7-6 0-12 7 6 0 12M8 12q8 0 8 7-7 0-8-7m12 9q1-8 9-7-1 7-9 7" fill="#a8e5c7"/></svg>Canopy <span>Power</span></div><a href="https://github.com/csbxd/Canopy-Btrfs/tree/power-v0.1.0/power">使用与复现 ↗</a></header>
+<main>
+<section class="intro"><div class="above">RMX3701　/　ANDROID 16　/　5.10.276</div>
+<h1>非正常重启后，手机自行恢复</h1>
+<p class="lead">原生内核和测试 App 都在手机上找回了各自的 Btrfs 测试卷。重启期间无需电脑转交磁盘。<strong>Android 的系统 /data 仍为 F2FS</strong>，本次没有迁移用户数据或切断电池供电。</p>
+<dl class="hero"><div><dt>真机非正常重启</dt><dd id="count"></dd></div><div><dt>机内自动核验</dt><dd id="handlers"></dd></div><div><dt>每轮读回记录</dt><dd id="records"></dd></div><div><dt>只读 Scrub</dt><dd id="scrub"></dd></div></dl>
+</section>
+<section>
+<div class="spread heading"><h2>选择一次重启</h2><span class="small">最后一次同时验证了两条路径</span></div>
+<nav class="episodes" id="rounds" aria-label="选择第几次重启"></nav>
+<div id="cards" class="cards" aria-live="polite"></div>
+<div class="card" id="timeline"></div>
+<p class="caption">每格代表一条 4 KiB 记录。先同步 256 条记录和目录，再用 257 条的未同步版本替换文件。虚线格表示额外那条没有保留，逐字节检查确认最终读到完整的旧版。未同步写入也可能在其他时刻提前落盘。</p>
+</section>
+<section>
+<div class="spread heading"><h2>重启后的只读校验</h2><span class="pill">未请求修复</span></div>
+<div class="scrubs" id="audits"></div>
+<p class="caption">两份测试卷都是手机闪存上的独立稀疏文件，逻辑容量均与这台手机的 userdata 一致。Scrub 检查已分配的区段，未做全盘填充测试。元数据和压缩数据的存储量与逐字节验证的逻辑长度不同。</p>
+</section>
+<section class="card" id="firmware">
+<div class="spread"><h2>当前设备状态</h2><span class="pill">屏幕修复 13 / 13</span></div>
+<p>已按机主授权将此前通过临时启动验证的内核写到 boot_a，完整回读 192 MiB 一致。原 ramdisk、B 槽和安全配置保持原样。屏幕修复服务已运行。无待处理任务时模块不挂载测试卷。</p>
+<p>电脑只用于开启测试和核对结果。重启时跳过 Android 的正常关机卸载，原生独立卷仍挂载。内核仍可以执行设备关停回调。物理断电和 Android 直接运行在 Btrfs 系统数据分区上的表现仍待验证。</p>
+<details><summary>显示本轮公开的完整观测数据</summary><pre id="source"></pre></details>
+</section>
+</main>
+<footer><span>Canopy Power 0.1.0 · GPL-2.0-only</span><div class="row"><a href="https://github.com/csbxd/Canopy-Btrfs/releases/tag/power-v0.1.0">发布附件</a><a href="https://github.com/csbxd/Canopy-Btrfs/blob/power-v0.1.0/evidence/device/rmx3701-autonomous.json">真机证据</a></div></footer>
+<script type="application/json" id="observations">@@OBSERVATIONS@@</script>
+<script>
+"use strict";
+const by=s=>document.getElementById(s),d=JSON.parse(by("observations").textContent);
+function make(tag,value,cls){const n=document.createElement(tag);if(value!==undefined)n.textContent=value;if(cls)n.className=cls;return n;}
+const number=x=>x.toLocaleString("zh-CN"),sec=u=>(u/1000000).toFixed(3)+" s";
+function metric(id,n,unit){by(id).replaceChildren(make("strong",n),make("span",unit));}
+metric("count",d.actual_abrupt_restarts,"次");metric("handlers",d.events.length,"次");metric("records",d.events[0].read_back_rows,"/ 256");metric("scrub",d.followup_scrubs.filter(i=>i.scrub.clean).length,"/ 2");
+const labels=["应用接手","普通写入","试用回退","双路验证"];
+function pair(parent,n,txt,cls){
+ const box=make("div",undefined,cls);box.append(make("strong",n),make("span",txt,"small"));parent.append(box);
+}
+function draw(e){
+ const n=make("article",undefined,"card"),upper=make("div",undefined,"spread");
+ const native=e.handler==="native Btrfs",rolled=e.action==="auto-return";
+ upper.append(make("span",native?"原生驱动 · post-fs-data":"应用内置 Linux · 开机广播","action"),make("span",number(e.duration_ms)+" ms","monospace"));
+ n.append(upper,make("div",rolled?"试用卷已自动回退":"原卷保持活动","result"));
+ const desc=rolled?"从子卷 "+e.active_before+" 回到 "+e.active_after+"，备用卷保留版本 "+e.alternate.version+"。":"未请求继续试用，保留子卷 "+e.active_after+" 的版本 "+e.version+"。";
+ n.append(make("p",desc+(e.fresh_kernel_witness?"本次原生写入标记核对通过。":"没有重复执行上次回退。")));
+ const blocks=make("div",undefined,"blocks");blocks.setAttribute("aria-hidden","true");
+ for(let i=0;i<e.visible_at_interruption;i++)blocks.append(make("i"));
+ n.append(blocks);
+ const metrics=make("div",undefined,"split3 rule");
+ pair(metrics,String(e.read_back_rows),"已同步记录");pair(metrics,"1 MiB","逐字节验证");pair(metrics,"#"+e.active_after,"活动子卷");n.append(metrics);
+ return n;
+}
+function show(n){
+ const rows=d.events.filter(e=>e.restart===n),cards=by("cards");
+ Array.from(by("rounds").children).forEach((b,i)=>b.setAttribute("aria-pressed",String(n===i+1)));
+ cards.className="cards"+(rows.length===1?" single":"");cards.replaceChildren(...rows.map(draw));
+ const panel=by("timeline"),k=rows[0].kernel_log_us;panel.replaceChildren();
+ if(k){
+   panel.append(make("h3","系统挂载到启动应用之间"));
+   const rail=make("div",undefined,"rail"),fraction=(k.btrfs_scan-k.system_f2fs)/(k.zygote-k.system_f2fs)*100;
+   const mid=make("em","2","middle"),span=make("b",undefined,"span");mid.style.left=fraction+"%";span.style.width=fraction+"%";
+   rail.append(span,make("em","1","start"),mid,make("em","3","end"));rail.setAttribute("aria-hidden","true");panel.append(rail);
+   const points=make("div",undefined,"points");pair(points,sec(k.system_f2fs),"1 · F2FS 挂好");pair(points,sec(k.btrfs_scan),"2 · 扫描 Btrfs","native");pair(points,sec(k.zygote),"3 · 启动 Zygote");panel.append(points);
+   panel.append(make("p","以上三点来自同一次内核启动日志。原生协调器先检查试用记录，再挂载核对选中的子卷，结束时释放 loop。"));
+ }else{
+   panel.append(make("h3","首次重启时的驱动切换"),make("p","临时内核在挂载状态下中断。重启后原来安装的内核没有 Btrfs，测试 App 使用内置 Linux 打开同一份文件并完成回退，之后才安装新的内核。","guide"));
+ }
+ for(const e of rows.filter(x=>x.handler==="app LKL")){
+  panel.append(make("p","开机广播在系统计时 "+(e.start_uptime_ms/1000).toFixed(3)+" 秒时触发应用处理，回调时 Android 已报告用户可用。应用和原生程序的计时区间不同。","guide"));
+ }
+}
+labels.forEach((text,i)=>{const b=make("button");b.append(make("i","0"+(i+1)),make("span",text));b.onclick=()=>show(i+1);by("rounds").append(b);});
+show(4);
+for(const a of d.followup_scrubs){
+ const box=make("article",undefined,"card"),title=make("div",undefined,"spread");
+ title.append(make("h3",a.scope==="native"?"原生模块卷":"应用测试卷"),make("span",a.scrub.clean?"通过":"检查异常","pill"));
+ const sizes=make("dl");
+ for(const [label,val] of [["数据区段",a.scrub.dataBytes],["元数据",a.scrub.treeBytes]]){
+   const item=make("div");item.append(make("dt",label),make("dd",(val/1024)+" KiB"));sizes.append(item)
+ }
+ const mark=make("div",undefined,"row");mark.append(make("span","读取错误 "+a.scrub.readErrors),make("span","校验错误 "+a.scrub.checksumErrors),make("span","不可修复 "+a.scrub.uncorrectable));
+ box.append(title,sizes,mark);by("audits").append(box);
+}
+by("source").textContent=JSON.stringify(d,null,2);
+</script>
+</html>
