@@ -5,6 +5,8 @@ src=$(realpath "${1:?path to lkl/linux}")
 out=$(realpath -m "${2:?output directory}")
 mkdir -p "$out"
 export ARCH=lkl
+# Keep uname metadata independent of the build account and machine.
+export KBUILD_BUILD_USER=canopy KBUILD_BUILD_HOST=android
 makeargs=(-C "$src" O="$out" -j"${LKL_JOBS:-4}" KCFLAGS="-ffixed-x18 -mno-outline-atomics")
 if [ ! -e "$out/.config" ]; then
     make "${makeargs[@]}" defconfig

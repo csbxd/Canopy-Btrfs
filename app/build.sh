@@ -29,5 +29,6 @@ done
    --ks-pass "file:$CANOPY_PASSWORD_FILE" --v4-signing-enabled false --out "$tmp/Canopy.apk" "$tmp/aligned.apk"
 "$tools/apksigner" verify --verbose --print-certs "$tmp/Canopy.apk"
 "$tools/zipalign" -c -P 16 4 "$tmp/Canopy.apk"
+python3 "$base/check-package.py" "$tmp/Canopy.apk"
 mv "$tmp/Canopy.apk" "$out/Canopy.apk"
 sha256sum "$out/Canopy.apk"

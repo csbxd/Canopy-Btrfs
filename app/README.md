@@ -54,3 +54,7 @@ app/all.sh build
 - 在文件详情选“更多操作”可以快速复制，或按当前策略重写已有文件。快速复制通过 reflink 实现。重写先保存快照，临时文件通过逐字节校验后才替换旧文件。
 - 浏览快照时点“恢复文件”只取回一个文件，其他目录项保持原样。
 - 点“设备”中的“扩容”可选择 1、2 或 4 GiB。仅对独立镜像开放，不能缩小。扩容不会预留对应的宿主空间。
+
+## 发布校验
+
+发布流程应设置通用的 LKL 构建标识，使用 Rust 路径重映射与 C 文件前缀映射，并使用 `app/check-package.py` 检查 APK 中解包后的文件。此检查会拒绝已知的本机路径、意外签名输入和额外原生程序。发布文件应以 [GitHub 上的校验清单](https://github.com/csbxd/Canopy-Btrfs/releases/download/v0.2.0/SHA256SUMS) 为准，签名证书摘要见[发布说明](https://github.com/csbxd/Canopy-Btrfs/releases/tag/v0.2.0)。

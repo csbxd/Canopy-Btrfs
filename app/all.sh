@@ -10,6 +10,18 @@ export LKL_SRC=${LKL_SRC:-$work/linux-lkl}
 export LKL_OUT=${LKL_OUT:-$work/lkl}
 export CARGO_TARGET_DIR=${CARGO_TARGET_DIR:-$work/target}
 export CANOPY_LKL_LIB="$work/lkl-android"
+# Remap both the application and third-party crate paths in Rust diagnostics.
+# Encode flags separately so a directory with spaces is one argument.
+if [[ -n "${CARGO_ENCODED_RUSTFLAGS:-}" ]];then
+    flags=$CARGO_ENCODED_RUSTFLAGS
+else
+    flags=${CARGO_TARGET_AARCH64_LINUX_ANDROID_RUSTFLAGS:-${RUSTFLAGS:-}}
+    flags=${flags// /$'\x1f'}
+fi
+for remap in "$HOME=/build-home" "${CARGO_HOME:-$HOME/.cargo}=/cargo" "$repo=/src" "$work=/build";do
+    flags="${flags:+$flags$'\x1f'}--remap-path-prefix=$remap"
+done
+export CARGO_ENCODED_RUSTFLAGS="$flags"
 mkdir -p "$work/arm64"
 case "$(uname -m)" in
   aarch64|arm64) host=linux-arm64;;
