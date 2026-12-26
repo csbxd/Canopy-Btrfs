@@ -22,7 +22,7 @@ import org.json.*;
 
 /** Platform UI only. The native process owns all Btrfs operations. */
 public final class MainActivity extends Activity {
-    private static final int MATCH = -1, WRAP = -2, OPEN = 41, SAVE = 42;
+    private static final int MATCH = -1, WRAP = -2, OPEN = 41, SAVE = 42, SEND = 43;
     private static final String CURRENT = "current";
     private static final String[] NAV = {"概览", "文件", "快照", "设备"};
     private static final String[] METHODS = {"zstd", "lzo", "zlib", "none"};
@@ -38,6 +38,7 @@ public final class MainActivity extends Activity {
     private int tab = 0, target = Storage.PRIVATE;
     private String view = CURRENT, error, exportName, exportView;
     private long exportSize;
+    private String[] pendingStream;
     private int exportTarget, importTarget;
     private int deferredPicker;
     private Uri deferredUri;
@@ -112,6 +113,7 @@ public final class MainActivity extends Activity {
         if (saved != null) {
             tab = saved.getInt("tab", 0);
             exportName = saved.getString("file");
+            pendingStream = saved.getStringArray("sendArgs");
             exportView = saved.getString("view");
             exportSize = saved.getLong("length");
             exportTarget = saved.getInt("volume");
@@ -138,6 +140,7 @@ public final class MainActivity extends Activity {
     protected void onSaveInstanceState(Bundle b) {
         b.putInt("tab", tab);
         b.putString("file", exportName);
+        b.putStringArray("sendArgs", pendingStream);
         b.putString("view", exportView);
         b.putLong("length", exportSize);
         b.putInt("volume", exportTarget);
@@ -873,6 +876,11 @@ public final class MainActivity extends Activity {
                     () -> compareVersions(snaps().optJSONObject(1), snaps().optJSONObject(0))));
         }
         add(body, actions, 16);
+        if (!live() && state.has("sentBytes")) {
+            String type = state.optBoolean("sentIncremental") ? "增量流" : "完整流";
+            add(body, text("已导出 " + type + "  ·  " + state.optString("sentProtocol")
+                    + "  ·  " + size(state.optLong("sentBytes")), 14, accent, true), 15);
+        }
         if (snaps().length() > 0) {
             LinearLayout list = panel(14);
             int count = 0;
@@ -1243,6 +1251,7 @@ public final class MainActivity extends Activity {
             actions.add("浏览只读文件");
             actions.add("与当前卷对比");
             if (snaps().length() > 1) actions.add("与另一份快照对比");
+            actions.add("导出 Btrfs 流");
             actions.add("恢复到此版本");
         }
         actions.add(kept ? "取消保留" : "标记保留");
@@ -1263,6 +1272,8 @@ public final class MainActivity extends Activity {
                             else if (op.equals("标记保留") || op.equals("取消保留"))
                                 commit("正在更新保留标记", kept ? "已取消保留" : "已标记保留",
                                         tab, "keep", key, uuid, kept ? "off" : "on");
+                            else if (op.equals("导出 Btrfs 流"))
+                                sendOptions(item);
                             else if (op.equals("恢复到此版本")) {
                                 confirm("恢复到「" + title + "」",
                                         "当前卷中的文件及压缩策略会切换到此版本。操作前会自动保留当前状态的"
@@ -1377,6 +1388,65 @@ public final class MainActivity extends Activity {
             message("未找到系统文件选择器");
         }
     }
+    private void sendOptions(JSONObject snap) {
+        if (live()) return;
+        ArrayList<JSONObject> bases = new ArrayList<>();
+        ArrayList<String> labels = new ArrayList<>();
+        labels.add("完整导出");
+        for (int i = 0; i < snaps().length(); i++) {
+            JSONObject item = snaps().optJSONObject(i);
+            if (item.optLong("subvol") < snap.optLong("subvol")) {
+                bases.add(item);
+                labels.add("增量  ·  基于 " + versionTitle(item));
+            }
+        }
+        new AlertDialog.Builder(this)
+                .setTitle("导出「" + versionTitle(snap) + "」")
+                .setItems(labels.toArray(new String[0]),
+                        (d, index) -> sendProtocol(snap, index == 0 ? null : bases.get(index - 1)))
+                .setNegativeButton("取消", null)
+                .show();
+    }
+
+    private void sendProtocol(JSONObject snap, JSONObject base) {
+        String note = base == null
+                ? "完整流包含这份快照中的所有文件。"
+                : "只导出相对于「" + versionTitle(base)
+                        + "」的变化。接收端需要事先收到并保留同一份只读基线。";
+        note += "\n\n使用 Linux 的 btrfs receive 接收。v1 兼容旧内核，v2 可保留压缩区段，需发送内核及接收工具支持。"
+                + "导出期间请保持应用在前台。";
+        new AlertDialog.Builder(this)
+                .setTitle("选择 Btrfs Send 协议")
+                .setMessage(note)
+                .setPositiveButton("压缩流 v2", (d, w) -> createStream(snap, base, "v2"))
+                .setNeutralButton("兼容 v1", (d, w) -> createStream(snap, base, "v1"))
+                .setNegativeButton("取消", null)
+                .show();
+    }
+
+    private void createStream(JSONObject snap, JSONObject base, String protocol) {
+        if (live()) return;
+        ArrayList<String> parts = new ArrayList<>(Arrays.asList(
+                "send", protocol, snap.optString("name"), snap.optString("uuid")));
+        String title = "Canopy-" + snap.optLong("subvol");
+        if (base != null) {
+            parts.add(base.optString("name"));
+            parts.add(base.optString("uuid"));
+            title += "-from-" + base.optLong("subvol");
+        }
+        exportTarget = target;
+        pendingStream = parts.toArray(new String[0]);
+        try {
+            startActivityForResult(new Intent(Intent.ACTION_CREATE_DOCUMENT)
+                    .addCategory(Intent.CATEGORY_OPENABLE)
+                    .setType("application/octet-stream")
+                    .putExtra(Intent.EXTRA_TITLE, title + "-" + protocol + ".btrfs")
+                    .addFlags(Intent.FLAG_GRANT_WRITE_URI_PERMISSION), SEND);
+        } catch (ActivityNotFoundException e) {
+            pendingStream = null;
+            message("未找到系统文件选择器");
+        }
+    }
     private void chooseExport(JSONObject f) {
         exportTarget = target;
         exportName = f.optString("name");
@@ -1397,7 +1467,10 @@ public final class MainActivity extends Activity {
     }
     protected void onActivityResult(int request, int result, Intent intent) {
         super.onActivityResult(request, result, intent);
-        if (result != RESULT_OK || intent == null || intent.getData() == null) return;
+        if (result != RESULT_OK || intent == null || intent.getData() == null) {
+            if (request == SEND) pendingStream = null;
+            return;
+        }
         Uri uri = intent.getData();
         if (!ContentResolver.SCHEME_CONTENT.equals(uri.getScheme())) {
             message("请通过系统文件选择器选择文件");
@@ -1413,11 +1486,24 @@ public final class MainActivity extends Activity {
     private void handleDocument(int request, Uri uri) {
         // Android may have reclaimed this activity while DocumentsUI was open.
         // Do not silently send a selected file to a different storage target.
-        if ((request == OPEN && importTarget != target) || (request == SAVE && exportTarget != target)) {
+        if ((request == OPEN && importTarget != target) || ((request == SAVE || request == SEND) && exportTarget != target)) {
             message("原卷已关闭，请重新选择存储卷和文件。");
             return;
         }
-        if (request == SAVE && exportName != null) {
+        if (request == SEND && pendingStream != null && !live()) {
+            final String[] command = pendingStream;
+            pendingStream = null;
+            final int t = target;
+            final JSONObject previous = state;
+            operate("正在导出 Btrfs 流", t, 2, () -> {
+                long sent = storage.sendSnapshot(t, uri, command);
+                JSONObject current = previous == null ? storage.doOp(t, "status") : previous;
+                current.put("sentBytes", sent);
+                current.put("sentProtocol", command[1]);
+                current.put("sentIncremental", command.length == 6);
+                return current;
+            }, "已导出 Btrfs 快照流");
+        } else if (request == SAVE && exportName != null) {
             final String name = exportName, v = exportView;
             final int t = exportTarget;
             final long len = exportSize;

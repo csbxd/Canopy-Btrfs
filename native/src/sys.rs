@@ -130,6 +130,13 @@ impl Fd {
             };
         call!(SYS_openat, dir, s.as_ptr(), flags, 0o600, 0, 0).map(|n| Self(n as i32))
     }
+    // The pipe must be created inside the same kernel that owns the
+    // snapshot FD. Never pass an Android/host fd to a guest ioctl.
+    pub fn pipe() -> Result<(Self, Self)> {
+        let mut pair = [-1i32; 2];
+        call!(SYS_pipe2, pair.as_mut_ptr(), libc::O_CLOEXEC, 0, 0, 0, 0)?;
+        Ok((Self(pair[0]), Self(pair[1])))
+    }
     pub fn root(path: &str) -> Result<Self> {
         let s = CString::new(path).map_err(|_| invalid("bad mount point"))?;
         Self::openat(libc::AT_FDCWD, &s, libc::O_RDONLY | libc::O_DIRECTORY)

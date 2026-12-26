@@ -128,6 +128,8 @@ mod compare;
 mod keep;
 #[path = "optimize.rs"]
 mod optimize;
+#[path = "send.rs"]
+mod send;
 
 fn bytes_match(mut a: Fd, mut b: Fd) -> Result<bool> {
     let mut left = a.stat()?.size;

@@ -108,6 +108,10 @@ fn op(volume: Volume, args: &[&str], input: &mut dyn Read) -> Result<Option<Valu
             v.cleanup_private()?;
             return Ok(Some(v.status(ACTIVE)?));
         }
+        ["send", version, key, uuid, parent @ ..] => {
+            volume.send_stream(version, key, uuid, parent, &mut io::stdout().lock())?;
+            return Ok(None);
+        }
         ["export", id, name] => {
             let mut input = volume.file(id, name)?;
             let mut out = io::stdout().lock();

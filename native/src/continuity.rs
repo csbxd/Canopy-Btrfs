@@ -15,6 +15,9 @@ use std::{
     path::Path,
 };
 
+#[path = "receive_test.rs"]
+mod receive_test;
+
 const DISK: &str = "/dev/vda";
 const TOP_DIR: &str = "/mnt/canopy";
 const SPARE: &str = "@trial";
@@ -43,7 +46,8 @@ fn validate_environment() -> Result<String> {
         stages.next().is_none()
             && matches!(
                 stage,
-                "first"
+                "receive"
+                    | "first"
                     | "update"
                     | "before"
                     | "after"
@@ -223,6 +227,9 @@ pub fn run() -> Result<Value> {
     fs::create_dir("/data")?;
     mount(DISK, TOP_DIR, "btrfs", "subvolid=5")?;
     let top = Fd::root(TOP_DIR)?;
+    if stage == "receive" {
+        return receive_test::check(top);
+    }
     let mut journal;
     let mut rolled_back = false;
     let mut changed = false;

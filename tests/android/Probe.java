@@ -5,6 +5,8 @@ package io.github.csbxd.canopy;
 import android.app.*;
 import android.content.*;
 import android.graphics.*;
+import android.database.Cursor;
+import android.net.Uri;
 import android.os.*;
 import android.view.*;
 import android.widget.*;
@@ -14,6 +16,29 @@ import org.json.*;
 
 public final class Probe extends Instrumentation {
     static final String PACKAGE = "io.github.csbxd.canopy.fixture";
+    // Fixture-only destination exercises the same content URI path as a
+    // document picker. It has no exported endpoint and accepts four names.
+    public static final class ArchiveTarget extends ContentProvider {
+        public boolean onCreate() { return true; }
+        public String getType(Uri uri) { return "application/octet-stream"; }
+        public Cursor query(Uri uri, String[] fields, String where, String[] args, String order) {
+            throw new UnsupportedOperationException();
+        }
+        public Uri insert(Uri uri, ContentValues values) { throw new UnsupportedOperationException(); }
+        public int update(Uri uri, ContentValues values, String where, String[] args) {
+            throw new UnsupportedOperationException();
+        }
+        public int delete(Uri uri, String where, String[] args) { throw new UnsupportedOperationException(); }
+        public ParcelFileDescriptor openFile(Uri uri, String mode) throws FileNotFoundException {
+            String path = uri.getPath();
+            if (!"wt".equals(mode) || path == null || !path.matches("/v[12]-(full|delta)[.]btrfs"))
+                throw new FileNotFoundException("unsupported fixture export");
+            File root = new File(getContext().getFilesDir(), "streams");
+            return ParcelFileDescriptor.open(new File(root, path.substring(1)),
+                    ParcelFileDescriptor.MODE_CREATE | ParcelFileDescriptor.MODE_TRUNCATE
+                            | ParcelFileDescriptor.MODE_WRITE_ONLY);
+        }
+    }
     private Activity a;
     private boolean explicitlyLaidOut;
 
@@ -116,6 +141,33 @@ public final class Probe extends Instrumentation {
         }
         image.get().recycle();
     }
+    private void testSend(Storage storage, JSONObject base, Bundle result) throws Exception {
+        String src = "构建日志.txt", copy = "日志副本.txt";
+        step(storage, "clone-file", src, copy);
+        JSONObject next = step(storage, "snapshot", "副本").getJSONArray("snapshots").getJSONObject(0);
+        File directory = new File(getTargetContext().getFilesDir(), "streams");
+        require(directory.mkdir(), "stream fixture directory");
+        for (String version : new String[] {"v1", "v2"}) {
+            for (boolean incremental : new boolean[] {false, true}) {
+                String type = version + (incremental ? "-delta" : "-full");
+                File output = new File(directory, type + ".btrfs");
+                String[] args = incremental
+                        ? new String[] {"send", version, next.getString("name"), next.getString("uuid"),
+                                base.getString("name"), base.getString("uuid")}
+                        : new String[] {"send", version, base.getString("name"), base.getString("uuid")};
+                Uri uri = Uri.parse("content://" + PACKAGE + ".archive/" + output.getName());
+                long count = storage.sendSnapshot(Storage.PRIVATE, uri, args);
+                require(output.length() == count && count > 17, "incomplete " + type);
+                result.putLong(type, count);
+            }
+        }
+        require(result.getLong("v2-full") < result.getLong("v1-full")
+                        && result.getLong("v2-delta") < result.getLong("v2-full"),
+                "expected compressed and incremental streams");
+        step(storage, "drop", next.getString("name"), next.getString("uuid"));
+        step(storage, "remove", copy);
+    }
+
     public void onStart() {
         Bundle result = new Bundle();
         int status = Activity.RESULT_CANCELED;
@@ -148,6 +200,7 @@ public final class Probe extends Instrumentation {
             } catch (IOException expected) {
                 require(expected.getMessage().contains("保留"), "wrong keep error");
             }
+            testSend(s, saved, result);
             step(s, "policy", "lzo");
             step(s, "sample", "内核测试记录.txt");
             step(s, "clone-file", "构建日志.txt", "日志副本.txt");
@@ -235,7 +288,7 @@ public final class Probe extends Instrumentation {
             await("透明压缩");
             result.putString("layout", explicitlyLaidOut ? "measured app view" : "display traversal");
             result.putString("canopy",
-                    "PASS: private UID, snapshot protection, two-way comparison, batch compression, "
+                    "PASS: private UID, snapshot protection, two-way comparison, native send v1/v2, batch compression, "
                     + "byte comparison, reflink, compression, restore, growth, "
                     + "device counters and scrub");
             status = Activity.RESULT_OK;

@@ -61,6 +61,28 @@ final class Storage {
         return b.toByteArray();
     }
     private byte[] call(int target, File input, File output, String... args) throws Exception {
+        return execute(target, input, output, null, args);
+    }
+    long streamTo(int target, OutputStream sink, String... command) throws Exception {
+        if (target == SYSTEM || sink == null || (command.length != 4 && command.length != 6)
+                || !command[0].equals("send")
+                || !(command[1].equals("v1") || command[1].equals("v2"))) {
+            throw new IOException("仅支持独立卷的只读快照。");
+        }
+        byte[] count = execute(target, null, null, sink, command);
+        return Long.parseLong(new String(count, StandardCharsets.US_ASCII));
+    }
+    long sendSnapshot(int target, Uri uri, String[] command) throws Exception {
+        if (target == SYSTEM || !ContentResolver.SCHEME_CONTENT.equals(uri.getScheme()))
+            throw new IOException("需要从系统选择器选择目标文件。");
+        try (OutputStream file = context.getContentResolver().openOutputStream(uri, "wt")) {
+            return streamTo(target, file, command);
+        } catch (IOException failure) {
+            throw new IOException(failure.getMessage() + " 导出未完成，请勿使用不完整的文件。", failure);
+        }
+    }
+    private byte[] execute(int target, File input, File output, OutputStream stream, String... args)
+            throws Exception {
         ProcessBuilder builder;
         JSONArray msg = new JSONArray();
         if (target == -1) {
@@ -96,7 +118,7 @@ final class Storage {
             deadline = timer.schedule(() -> {
                 expired.set(true);
                 p.destroyForcibly();
-            }, scan ? 480 : 120, TimeUnit.SECONDS);
+            }, stream != null ? 1800 : scan ? 480 : 120, TimeUnit.SECONDS);
             IOException sendError = null;
             try (OutputStream to = process.getOutputStream()) {
                 if (target != -1) {
@@ -110,7 +132,33 @@ final class Storage {
             }
             byte[] result;
             try (InputStream from = process.getInputStream()) {
-                result = output != null ? new byte[0] : bytes(from, 2L << 20);
+                if (stream == null) {
+                    result = output != null ? new byte[0] : bytes(from, 2L << 20);
+                } else {
+                    byte[] header = new byte[17];
+                    int length = 0;
+                    while (length < header.length) {
+                        int read = from.read(header, length, header.length - length);
+                        if (read == -1) break;
+                        length += read;
+                    }
+                    if (length == 0) {
+                        // Let the native error below explain an unsupported protocol.
+                        result = new byte[0];
+                    } else {
+                        int version = "v1".equals(args[1]) ? 1 : 2;
+                        if (length != 17 || !"btrfs-stream".equals(
+                                    new String(header, 0, 12, StandardCharsets.US_ASCII))
+                                || header[12] != 0 || header[13] != version || header[14] != 0
+                                || header[15] != 0 || header[16] != 0) {
+                            throw new IOException("快照流头部与所选协议不匹配。");
+                        }
+                        stream.write(header);
+                        long count = header.length + pump(from, stream, 32L << 30);
+                        stream.flush();
+                        result = Long.toString(count).getBytes(StandardCharsets.US_ASCII);
+                    }
+                }
             }
             int rc = process.waitFor();
             if (expired.get()) throw new IOException("操作超时，请刷新后核对卷状态。");
@@ -124,6 +172,7 @@ final class Storage {
                 throw new IOException(explain(rc, detail, target));
             }
             if (sendError != null) throw sendError;
+            if (stream != null && result.length == 0) throw new IOException("未收到快照流。");
             return result;
         } finally {
             if (deadline != null) deadline.cancel(false);
@@ -133,7 +182,10 @@ final class Storage {
     }
     private static String explain(int code, String detail, int t) {
         String text = detail;
-        if (detail.contains("volume changed since preview"))
+        if (detail.contains("Btrfs send") && (detail.contains("os error 22")
+                || detail.contains("os error 95") || detail.contains("os error 25")))
+            text = "内核未接受此发送参数。使用 v2 时可选择兼容模式 v1 重试。";
+        else if (detail.contains("volume changed since preview"))
             text = "卷内容或压缩策略已变化，请刷新后重新确认。";
         else if (detail.contains("without nested subvolumes"))
             text = "存在嵌套子卷或无法核实子卷边界，无法批量优化。";

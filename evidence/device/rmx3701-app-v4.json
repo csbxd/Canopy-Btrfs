@@ -1,0 +1,86 @@
+{
+  "version": "0.4.0",
+  "model": "RMX3701",
+  "apk_sha256": "cb3120ce894fe7a150f799a3d213a4b2c62d31f08885c1d3869ce4645babc4a3",
+  "workers_sha256": {
+    "vault": "190191e5564702875c0cf6f8e2f766d3fd05e5c361156afd5a0e1539fe4320be",
+    "kernel": "b829a2e166e33f2647b9a737fd2489d42eb56c33a18296dc20a66d8c3cb29325"
+  },
+  "installed_apk_sha256_verified": true,
+  "in_place_update_from": "0.3.0",
+  "cold_launch": "ok",
+  "system_data_fs": "f2fs",
+  "physical_userdata_migrated": false,
+  "screen_fix_v1_3_files_unchanged": 13,
+  "private_fixture": {
+    "passed": true,
+    "independent_app_uid": true,
+    "same_native_executables": true,
+    "layout": "measured app view",
+    "external_document_picker_automated": false,
+    "keep_rejected_drop": true,
+    "compare_swapped": true,
+    "pair_counts": {
+      "added": 1,
+      "modified": 0,
+      "removed": 0,
+      "same": 2,
+      "storage": 0
+    },
+    "batch": {
+      "policy": "zstd",
+      "changed": 2,
+      "before_references": 8519680,
+      "after_references": 393216,
+      "content_changes": 0
+    },
+    "scrub": {
+      "allocationErrors": 0,
+      "checksumErrors": 0,
+      "clean": true,
+      "corrected": 0,
+      "dataBytes": 9306112,
+      "discardedChecksums": 0,
+      "noChecksum": 0,
+      "readErrors": 0,
+      "repairRequested": false,
+      "superErrors": 0,
+      "treeBytes": 393216,
+      "uncorrectable": 0,
+      "unverified": 0,
+      "verifyErrors": 0
+    },
+    "health": {
+      "deviceErrors": {
+        "corruption": 0,
+        "flush": 0,
+        "generation": 0,
+        "read": 0,
+        "write": 0
+      },
+      "devices": 1,
+      "nestedSubvolumes": 0,
+      "nodeSize": 16384,
+      "sectorSize": 4096
+    },
+    "stream_destination": "fixture content provider",
+    "streams": {
+      "v1-delta": {
+        "bytes": 5534,
+        "sha256": "54347437434e0074ea25c9f08513744cdfa10f24d5312e44b400aa03b25f1af1"
+      },
+      "v1-full": {
+        "bytes": 4201135,
+        "sha256": "09f945cc5e53939818872a97b748eee3ca77d7d33ca9bff2fe57dbfbd48ddca4"
+      },
+      "v2-delta": {
+        "bytes": 5566,
+        "sha256": "ec98ac1f4f9b11726f8a7a5d80fd69dd45fd9ad9ed21ae0bd3abe215b9fd40e1"
+      },
+      "v2-full": {
+        "bytes": 135439,
+        "sha256": "4dc5d25fdf37704d55c4b519367171249c6a6d3638badba49fb13d89e96667e4"
+      }
+    }
+  }
+}

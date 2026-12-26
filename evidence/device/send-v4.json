@@ -1,0 +1,42 @@
+{
+  "kernel_sha256": "e6e1e82e9179d484ec125e529d98fe31b3ee8c5e3618e16ac3cd986ca5ea0c86",
+  "receiver": "btrfs-progs v7.3",
+  "runs": [
+    {
+      "base_files": 1,
+      "base_methods": 8,
+      "base_references": 131072,
+      "base_still_unchanged": true,
+      "both_read_only": true,
+      "contents_verified": true,
+      "copy_references": 131072,
+      "delta_files": 2,
+      "full_stream_bytes": 4201135,
+      "incremental_stream_bytes": 5534,
+      "original_names_restored": true,
+      "overwrite_refused": true,
+      "payload_bytes_per_file": 4194304,
+      "unpacked_bytes": 8388608,
+      "version": 1,
+      "offline_check": true
+    },
+    {
+      "base_files": 1,
+      "base_methods": 8,
+      "base_references": 131072,
+      "base_still_unchanged": true,
+      "both_read_only": true,
+      "contents_verified": true,
+      "copy_references": 131072,
+      "delta_files": 2,
+      "full_stream_bytes": 135439,
+      "incremental_stream_bytes": 5566,
+      "original_names_restored": true,
+      "overwrite_refused": true,
+      "payload_bytes_per_file": 4194304,
+      "unpacked_bytes": 8388608,
+      "version": 2,
+      "offline_check": true
+    }
+  ]
+}

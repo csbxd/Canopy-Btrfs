@@ -459,3 +459,71 @@ fn optimization_is_selective_checks_preview_and_retains_timestamps() {
         lab.check();
     }
 }
+
+#[test]
+fn streaming_a_snapshot_does_not_require_room_for_another_full_copy() {
+    let lab = Lab::new();
+    lab.run(&["sample", "file"]);
+    let state = lab.run(&["snapshot", "base"]);
+    let record = &state["snapshots"][0];
+    let key = record["name"].as_str().unwrap();
+    let uuid = record["uuid"].as_str().unwrap();
+    lab.run(&["clone-file", "file", "copy"]);
+    let added = lab.run(&["snapshot", "change"]);
+    let second = &added["snapshots"][0];
+    let name = second["name"].as_str().unwrap();
+    let id = second["uuid"].as_str().unwrap();
+    for (version, num) in [("v1", 1), ("v2", 2)] {
+        let full = lab.exec(&["send", version, key, uuid]).output().unwrap();
+        let delta = lab
+            .exec(&["send", version, name, id, key, uuid])
+            .output()
+            .unwrap();
+        for output in [&full, &delta] {
+            assert!(
+                output.status.success(),
+                "{}",
+                String::from_utf8_lossy(&output.stderr)
+            );
+            assert_eq!(&output.stdout[..13], b"btrfs-stream\0");
+            assert_eq!(&output.stdout[13..17], &[num, 0, 0, 0]);
+        }
+        assert!(delta.stdout.len() < full.stdout.len());
+        assert_eq!(full.stdout.len() > 4 << 20, num == 1);
+    }
+    for invalid in [
+        &["send", "v2", name, uuid][..],
+        &["send", "v1", key, uuid, name, id],
+        &["send", "v2", name, id, name, id],
+        &["send", "v0", key, uuid],
+        &["send", "v1", name, id, key, id],
+    ] {
+        let output = lab.exec(invalid).output().unwrap();
+        assert!(!output.status.success());
+        assert!(output.stdout.is_empty());
+    }
+    // An interrupted consumer must not strand the image lock.
+    let mut sender = lab
+        .exec(&["send", "v1", key, uuid])
+        .stdout(Stdio::piped())
+        .stderr(Stdio::null())
+        .spawn()
+        .unwrap();
+    drop(sender.stdout.take());
+    let start = std::time::Instant::now();
+    loop {
+        if let Some(status) = sender.try_wait().unwrap() {
+            assert!(!status.success());
+            break;
+        }
+        if start.elapsed().as_secs() > 12 {
+            let _ = sender.kill();
+            let _ = sender.wait();
+            panic!("blocked send worker");
+        }
+        std::thread::sleep(std::time::Duration::from_millis(20));
+    }
+    let final_state = lab.run(&["status"]);
+    assert_eq!(final_state["snapshots"], added["snapshots"]);
+    lab.check();
+}

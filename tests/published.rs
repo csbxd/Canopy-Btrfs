@@ -1230,3 +1230,65 @@ fn continuity_reopens_one_image_across_all_versioned_acks() {
     }
     assert_eq!(hashes.len(), 9);
 }
+
+#[test]
+fn phone_v4_streams_round_trip_on_independent_filesystems() {
+    let release = json("device/rmx3701-app-v4.json");
+    assert_eq!(release["version"], "0.4.0");
+    assert_eq!(release["installed_apk_sha256_verified"], true);
+    assert_eq!(release["in_place_update_from"], "0.3.0");
+    assert_eq!(release["system_data_fs"], "f2fs");
+    assert_eq!(release["physical_userdata_migrated"], false);
+    assert_eq!(release["screen_fix_v1_3_files_unchanged"], 13);
+    let qa = &release["private_fixture"];
+    for field in [
+        "passed",
+        "keep_rejected_drop",
+        "compare_swapped",
+        "same_native_executables",
+        "independent_app_uid",
+    ] {
+        assert_eq!(qa[field], true);
+    }
+    assert_eq!(qa["batch"]["content_changes"], 0);
+    assert_eq!(qa["batch"]["changed"], 2);
+    assert_eq!(qa["batch"]["before_references"], 8_519_680);
+    assert_eq!(qa["batch"]["after_references"], 393_216);
+    assert_eq!(qa["pair_counts"]["added"], 1);
+    assert_eq!(qa["pair_counts"]["same"], 2);
+    assert_eq!(qa["scrub"]["clean"], true);
+    let receive = json("device/send-v4.json");
+    assert_eq!(
+        receive["kernel_sha256"],
+        json("continuity/nine-ack.json")["runs"][11]["image_sha256"]
+    );
+    let rows = receive["runs"].as_array().unwrap();
+    assert_eq!(rows.len(), 2);
+    for (i, row) in rows.iter().enumerate() {
+        assert_eq!(row["version"], i + 1);
+        for key in [
+            "both_read_only",
+            "base_still_unchanged",
+            "contents_verified",
+            "offline_check",
+            "overwrite_refused",
+            "original_names_restored",
+        ] {
+            assert_eq!(row[key], true);
+        }
+        assert_eq!(row["unpacked_bytes"], 8 << 20);
+        assert_eq!(row["payload_bytes_per_file"], 4 << 20);
+        for (part, field) in [
+            ("full", "full_stream_bytes"),
+            ("delta", "incremental_stream_bytes"),
+        ] {
+            let stream = &qa["streams"][format!("v{}-{part}", i + 1)];
+            assert_eq!(row[field], stream["bytes"]);
+            assert_eq!(stream["sha256"].as_str().unwrap().len(), 64);
+        }
+    }
+    assert!(
+        rows[1]["full_stream_bytes"].as_u64().unwrap()
+            < rows[0]["full_stream_bytes"].as_u64().unwrap()
+    );
+}
