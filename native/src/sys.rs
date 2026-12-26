@@ -93,6 +93,7 @@ pub struct Metadata {
     pub ino: u64,
     pub size: u64,
     pub modified: i64,
+    pub modified_nanos: u32,
 }
 impl Metadata {
     pub fn regular(&self) -> bool {
@@ -183,6 +184,17 @@ impl Fd {
     pub fn sync_fs(&self) -> Result<()> {
         call!(SYS_syncfs, self.0, 0, 0, 0, 0, 0).map(drop)
     }
+    pub fn set_modified(&self, from: &Metadata) -> Result<()> {
+        // Linux futimens uses utimensat(fd, NULL, times, 0).
+        // Two 64-bit timespec values. Leave the access timestamp alone.
+        let times = [
+            0i64,
+            libc::UTIME_OMIT,
+            from.modified,
+            i64::from(from.modified_nanos),
+        ];
+        call!(SYS_utimensat, self.0, 0, times.as_ptr(), 0, 0, 0).map(drop)
+    }
     pub fn sync_file(&self) -> Result<()> {
         call!(SYS_fsync, self.0, 0, 0, 0, 0, 0).map(drop)
     }
@@ -207,6 +219,7 @@ impl Fd {
             ino: st[4],
             size: st[5],
             modified: st[14] as i64,
+            modified_nanos: st[15] as u32,
         })
     }
     pub fn space(&self) -> Result<Space> {

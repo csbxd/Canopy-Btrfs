@@ -307,3 +307,155 @@ fn compare_two_historical_snapshots_and_keep_one_by_identity() {
     );
     lab.check();
 }
+
+fn optimize_command(lab: &Lab, state: &Value) -> Command {
+    lab.exec(&[
+        "optimize",
+        state["uuid"].as_str().unwrap(),
+        &state["generation"].as_u64().unwrap().to_string(),
+        state["policy"].as_str().unwrap(),
+    ])
+}
+
+#[test]
+fn interrupted_optimization_exposes_all_or_none_of_the_new_files() {
+    for phase in [
+        "optimize_backup",
+        "optimize_partial",
+        "optimize_staged",
+        "optimize_exchange",
+        "optimize_commit",
+    ] {
+        let lab = Lab::new();
+        lab.run(&["policy", "none"]);
+        let data = b"Opening a reflink should return exactly these bytes.\n".repeat(42000);
+        lab.write(&data, None);
+        lab.run(&["clone-file", "file", "copy"]);
+        let start = lab.run(&["policy", "zstd"]);
+        assert_eq!(start["optimizationPlan"]["eligible"], 2);
+        let bytes = start["stored"].as_u64().unwrap();
+        let cut = optimize_command(&lab, &start)
+            .env("CANOPY_TEST_STOP", phase)
+            .output()
+            .unwrap();
+        assert_eq!(
+            cut.status.code(),
+            Some(86),
+            "{phase}: {}",
+            String::from_utf8_lossy(&cut.stderr)
+        );
+        let after = lab.run(&["status"]);
+        assert_eq!(after["snapshots"].as_array().unwrap().len(), 1);
+        let old = &after["snapshots"][0];
+        assert_eq!(old["label"], "批量压缩前");
+        assert_eq!(lab.read(old["name"].as_str().unwrap()), data);
+        assert_eq!(lab.read("current"), data);
+        let copy = lab.exec(&["export", "current", "copy"]).output().unwrap();
+        assert!(copy.status.success() && copy.stdout == data);
+        let raw = after["stored"] == bytes;
+        let files = after["files"].as_array().unwrap();
+        assert_eq!(files.len(), 2);
+        assert!(
+            files
+                .iter()
+                .all(|f| f["methods"] == if raw { 1 } else { 8 })
+        );
+        match phase {
+            "optimize_commit" => assert!(!raw),
+            "optimize_exchange" => {}
+            _ => assert!(raw),
+        }
+        if raw {
+            assert!(
+                optimize_command(&lab, &after)
+                    .output()
+                    .unwrap()
+                    .status
+                    .success()
+            );
+        }
+        assert_eq!(lab.run(&["status"])["optimizationPlan"]["eligible"], 0);
+        lab.check();
+    }
+}
+
+#[test]
+fn optimization_is_selective_checks_preview_and_retains_timestamps() {
+    for (method, mask) in [("zstd", 8), ("lzo", 4), ("zlib", 2)] {
+        let lab = Lab::new();
+        lab.run(&["policy", "none"]);
+        let data = b"Canopy repeated content\n".repeat(65536);
+        lab.write(&data, None);
+        // An inline file that is too small for the target codec to improve.
+        let mut job = lab
+            .exec(&["put", "tiny"])
+            .stdin(Stdio::piped())
+            .stdout(Stdio::null())
+            .spawn()
+            .unwrap();
+        job.stdin.take().unwrap().write_all(b"x").unwrap();
+        assert!(job.wait().unwrap().success());
+        let stale = lab.run(&["policy", method]);
+        let before = lab.run(&["sample", "already-compressed"]);
+        assert_eq!(before["optimizationPlan"]["eligible"], 2);
+        assert_eq!(before["optimizationPlan"]["largest"], data.len());
+        assert!(
+            !optimize_command(&lab, &stale)
+                .output()
+                .unwrap()
+                .status
+                .success()
+        );
+        let run = optimize_command(&lab, &before).output().unwrap();
+        assert!(
+            run.status.success(),
+            "{}",
+            String::from_utf8_lossy(&run.stderr)
+        );
+        let after: Value = serde_json::from_slice(&run.stdout).unwrap();
+        let summary = &after["optimization"];
+        assert_eq!(summary["changed"], 1);
+        assert_eq!(summary["changes"][0]["name"], "file");
+        assert_eq!(summary["unchanged"], 2);
+        assert_eq!(summary["attempted"], 2);
+        assert_eq!(summary["beforeStored"], before["stored"]);
+        assert_eq!(summary["afterStored"], after["stored"]);
+        assert!(summary["reducedReferences"].as_u64().unwrap() > 0);
+        assert_eq!(after["snapshots"].as_array().unwrap().len(), 1);
+        assert_ne!(before["uuid"], after["uuid"]);
+        for old in before["files"].as_array().unwrap() {
+            let matching = after["files"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .find(|row| row["name"] == old["name"])
+                .unwrap();
+            if old["name"] == "file" {
+                assert_eq!(matching["methods"], mask);
+                assert_eq!(matching["modified"], old["modified"]);
+            } else {
+                assert_eq!(matching, old);
+            }
+        }
+        let second = optimize_command(&lab, &after).output().unwrap();
+        assert!(
+            second.status.success(),
+            "{}",
+            String::from_utf8_lossy(&second.stderr)
+        );
+        let no_gain: Value = serde_json::from_slice(&second.stdout).unwrap();
+        assert_eq!(no_gain["uuid"], after["uuid"]);
+        assert_eq!(no_gain["optimization"]["changed"], 0);
+        assert_eq!(no_gain["optimization"]["backup"], Value::Null);
+        assert_eq!(no_gain["snapshots"], after["snapshots"]);
+        let snapshot = &after["snapshots"][0];
+        let restored = lab.run(&[
+            "restore",
+            snapshot["name"].as_str().unwrap(),
+            snapshot["uuid"].as_str().unwrap(),
+        ]);
+        assert_eq!(restored["stored"], before["stored"]);
+        assert_eq!(lab.read("current"), data);
+        lab.check();
+    }
+}

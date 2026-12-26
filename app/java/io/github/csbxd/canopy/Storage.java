@@ -133,7 +133,11 @@ final class Storage {
     }
     private static String explain(int code, String detail, int t) {
         String text = detail;
-        if (detail.contains("snapshot marked to keep"))
+        if (detail.contains("volume changed since preview"))
+            text = "卷内容或压缩策略已变化，请刷新后重新确认。";
+        else if (detail.contains("without nested subvolumes"))
+            text = "存在嵌套子卷或无法核实子卷边界，无法批量优化。";
+        else if (detail.contains("snapshot marked to keep"))
             text = "该快照已标记保留。请先取消保留，再删除。";
         else if (detail.contains("os error 2)"))
             text = "目标已不存在，请刷新后重试。";

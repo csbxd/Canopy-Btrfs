@@ -45,6 +45,9 @@ fn op(volume: Volume, args: &[&str], input: &mut dyn Read) -> Result<Option<Valu
     match args {
         ["status"] | ["init"] => return Ok(Some(volume.status(ACTIVE)?)),
         ["status", id] => return Ok(Some(volume.status(id)?)),
+        ["optimize", uuid, generation, policy] => {
+            return volume.optimize(uuid, generation, policy).map(Some);
+        }
         ["scrub"] => return volume.scrub().map(Some),
         ["compare", key, uuid] => return volume.compare(key, uuid, None).map(Some),
         ["compare-pair", left, left_uuid, right, right_uuid] => {

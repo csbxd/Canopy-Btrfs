@@ -126,6 +126,8 @@ pub fn layout(top: &Fd) -> Result<()> {
 mod compare;
 #[path = "keep.rs"]
 mod keep;
+#[path = "optimize.rs"]
+mod optimize;
 
 fn bytes_match(mut a: Fd, mut b: Fd) -> Result<bool> {
     let mut left = a.stat()?.size;
@@ -478,10 +480,22 @@ impl Volume {
     pub fn status(&self, view: &str) -> Result<Value> {
         let info = self.data.info()?;
         let space = self.data.space()?;
+        let policy = self
+            .data
+            .read_property()?
+            .unwrap_or_else(|| "none".to_owned());
+        let mut eligible = 0u64;
+        let mut candidate_bytes = 0u64;
+        let mut largest = 0u64;
         let mut usage = Usage::default();
         let mut files = Vec::new();
         if !self.live {
             for (name, u, modified) in self.files(&self.view(view)?)? {
+                if view == ACTIVE && optimize::eligible(&policy, &u) {
+                    eligible += 1;
+                    candidate_bytes += u.logical;
+                    largest = largest.max(u.logical);
+                }
                 usage.add(&u);
                 files.push(
                     json!({"name":name,"bytes":u.logical,"stored":u.stored,"encoded":u.encoded,
@@ -504,7 +518,8 @@ impl Volume {
         Ok(
             json!({"engine":if self.live{"userdata"}else if cfg!(feature="lkl"){"lkl"}else{"kernel"},
           "fs":"btrfs","source":info.id,"view":view,"uuid":hex(&info.uuid),"generation":info.generation,
-          "policy":self.data.read_property()?.as_deref().unwrap_or("none"),"available":space.available,
+          "policy":policy,"available":space.available,
+          "optimizationPlan":{"eligible":eligible,"logical":candidate_bytes,"largest":largest},
           "total":space.total,"bytes":usage.logical,"stored":usage.stored,"encoded":usage.encoded,
           "files":files,"snapshots":snaps,"health":self.data.health().ok()}),
         )

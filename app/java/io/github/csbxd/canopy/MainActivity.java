@@ -482,6 +482,7 @@ public final class MainActivity extends Activity {
                 add(comp, r, 10);
                 add(comp, text(size(logical) + "  →  " + size(stored), 21, ink, true), 4);
                 add(comp, text("逻辑大小 → 引用区段，不含元数据和快照", 11, muted, false), 5);
+                optimizationControls(comp);
             } else {
                 TextView sample = link("写入 4 MiB 文本，测试压缩", this::sample);
                 sample.setGravity(Gravity.START | Gravity.CENTER_VERTICAL);
@@ -506,6 +507,65 @@ public final class MainActivity extends Activity {
             for (int i = 0; i < Math.min(2, snaps().length()); i++) snapshotRow(p, i);
         }
     }
+    private void optimizationControls(LinearLayout area) {
+        JSONObject result = state.optJSONObject("optimization");
+        JSONObject plan = state.optJSONObject("optimizationPlan");
+        if (result != null) {
+            rule(area, 12);
+            int changed = result.optInt("changed");
+            add(area, text(changed > 0 ? "已优化 " + changed + " 个文件" : "已保留所有原文件",
+                    15, accent, true), 12);
+            if (changed > 0) {
+                add(area, text("本次引用区段减少 " + size(result.optLong("reducedReferences"))
+                        + "。原数据仍由压缩前快照保留。", 12, muted, false), 5);
+                LinearLayout actions = box(true);
+                flex(actions, link("查看明细", () -> optimizationDetails(result)));
+                flex(actions, link("对比压缩前后",
+                        () -> compareSnapshot(snapshotByName(result.optString("backup")))));
+                add(area, actions, 4);
+            } else {
+                add(area, text("试写后没有更小的文件。当前卷未切换。", 12, muted, false), 5);
+            }
+        } else if (plan != null && plan.optInt("eligible") > 0) {
+            add(area, button("批量优化压缩  ·  " + plan.optInt("eligible") + " 个候选",
+                    Art.ZIP, false, () -> startOptimization(plan)), 13);
+        }
+    }
+    private void optimizationDetails(JSONObject result) {
+        StringBuilder text = new StringBuilder();
+        text.append("已检查 ").append(result.optInt("attempted")).append(" 个候选文件，")
+                .append("共 ").append(result.optInt("unchanged")).append(" 个文件沿用原区段。");
+        JSONArray changes = result.optJSONArray("changes");
+        for (int i = 0; i < changes.length(); i++) {
+            JSONObject entry = changes.optJSONObject(i);
+            text.append("\n\n").append(entry.optString("name")).append("\n")
+                    .append(size(entry.optLong("before"))).append(" → ")
+                    .append(size(entry.optLong("after")));
+        }
+        text.append("\n\n以上是文件引用的区段大小。共享区段可能重复计数，不代表手机实际释放的空间。");
+        new AlertDialog.Builder(this).setTitle("压缩明细").setMessage(text.toString())
+                .setPositiveButton("知道了", null).show();
+    }
+    private void startOptimization(JSONObject plan) {
+        if (live() || history() || plan.optInt("eligible") == 0) return;
+        String policy = state.optString("policy");
+        String id = state.optString("uuid");
+        String generation = state.optString("generation");
+        if (snaps().length() >= 128) {
+            message("需要一个快照名额，请先检查旧快照");
+            return;
+        }
+        if (state.optLong("available") < plan.optLong("largest") + (24L << 20)) {
+            message("暂存最大文件的空间不足，请先扩容或清理文件");
+            return;
+        }
+        String note = "在可写克隆里用 " + pretty(policy) + " 试写 " + plan.optInt("eligible")
+                + " 个文件，共 " + size(plan.optLong("logical")) + "。只用逐字节校验一致、引用区段更少的版本替换原文件。"
+                + "\n\n有改动时会保留一份整卷快照。新旧区段会同时占用空间，操作期间请保持应用在前台。";
+        confirm("批量优化压缩", note, "开始优化", false,
+                () -> commit("正在试写并校验文件", null, 0, "optimize", id, generation, policy));
+    }
+
     private void compareSnapshot(JSONObject snap) {
         if (live() || snap == null) return;
         int t = target;
@@ -630,7 +690,7 @@ public final class MainActivity extends Activity {
         LinearLayout r = box(true);
         fit(r, iconButton(Art.BACK, "返回快照", () -> select(2)));
         fit(r, badge("只读对比"));
-        flex(r, new View(this));
+        add(r, new View(this), 0, 1, 1, 0);
         fit(r, link("浏览左侧快照", () -> load(1, view)));
         add(body, r, 0);
         heading("快照对比", "点按版本可切换。新增和删除均从左向右计算。");
@@ -773,6 +833,7 @@ public final class MainActivity extends Activity {
     private String method(JSONObject f) {
         int m = f.optInt("methods");
         if (f.optLong("encoded") == 0) return "未压缩";
+        if (Integer.bitCount(m & 14) > 1) return "混合";
         if ((m & 8) != 0) return "Zstd";
         if ((m & 4) != 0) return "LZO";
         if ((m & 2) != 0) return "Zlib";
