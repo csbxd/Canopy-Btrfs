@@ -81,3 +81,25 @@ cargo run --locked --example avd -- f2fs SDK.zip build/avd-f2fs build/android/ob
 `experimental/android/kernel.sh build/source-review prepare-only` 可只核对源码。沿用[首轮和保留接口移植](../README.md)的固定提交，在其上额外校验文件系统变更的摘要。新增测试路径没有重新认证 Android KMI。
 
 [八组独立测试记录](../../evidence/android/extent-edits.json)分别覆盖截断后重写、开头覆盖、中间覆盖、追加、整文件重写、组合操作、超过 300 个区段的缩短以及不压缩的对齐 O_DIRECT 请求。每次都重新生成空白卷，核对写入后以及卸载重挂后的字节。重挂后还要从只读快照和可写克隆读回同一份数据。
+
+## 同一块磁盘上的原生分支启动
+
+[第二组直挂实验](../../evidence/android/avd36-branch.json)完全在同一份 userdata 内完成恢复。五轮均复用相同的元数据盘和 userdata 文件，不创建主机快照，不交换虚拟磁盘。前述构建命令执行后可用下列命令复跑。
+
+```bash
+cargo run --locked --example avd -- branch SDK.zip build/avd-branch \
+  build/android/obj Canopy-0.2.0-arm64-v8a.apk \
+  build/edits/target/aarch64-unknown-linux-musl/release/canopy
+```
+
+| 启动 | /data 实际子卷 | 文件验证和选择 |
+|---|---|---|
+| 初次 | 256，原卷 | 写入版本一，管理程序建立只读快照 257 |
+| 更新 | 256 | 读回版本一，写入版本二 |
+| 准备 | 256 | 读回版本二。用 257 创建可写克隆 258，选为下次启动的默认卷 |
+| 试用 | 258，恢复分支 | 读回版本一，写入版本三。核实原卷和快照未变，再选回 256 |
+| 复核 | 256 | 原卷仍为版本二，快照为版本一，可写分支为版本三 |
+
+子卷号是本次观测值。程序按实际 ID、文件系统标识和父子 UUID 关系核验。测试产品的 fstab 在本模式不写死 subvol 参数，初次格式化预设 `@userdata` 为默认子卷。修改默认子卷不会换掉运行中的挂载，生效点是下次挂载。试用阶段还会核对 APK 管理程序是否拒绝把临时克隆当作正常的活动根。
+
+[选卷逻辑](../../native/src/avd_branch.rs)仅编入未启用 embedded 的 guest 构建。它限定测试内核、虚拟机启动标记、2 GiB 虚拟盘映射、预置测试文件和快照关系。没有从用户接收任意路径、设备名或子卷 ID 的接口。它保留三个子卷，未实现生产所需的开机失败自动回退、元数据版本协调或系统更新联动。使用此模式时，测试目录的 active 是唯一需要删除的主机子卷。

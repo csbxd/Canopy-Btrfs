@@ -61,14 +61,14 @@ impl Product {
             helpers: Some((apk, meter)),
         })
     }
-    pub fn prepare(&self) -> Result<()> {
+    pub fn prepare(&self, branch: bool) -> Result<()> {
         let script =
             Path::new(env!("CARGO_MANIFEST_DIR")).join("experimental/android/virtual-product.sh");
         let log = fs::File::create_new("product.log")?;
         let status = Command::new("bash")
             .arg(script)
             .arg(&self.kernel)
-            .arg(self.name())
+            .arg(if branch { "branch" } else { self.name() })
             .stdin(Stdio::null())
             .stdout(log.try_clone()?)
             .stderr(log)
@@ -118,11 +118,14 @@ impl Product {
         for name in ["seed/manager", "seed/meter"] {
             fs::set_permissions(name, fs::Permissions::from_mode(0o700))?;
         }
-        make_volume()
+        if branch {
+            fs::write("seed/virtual-branch", b"Canopy disposable AVD 36\n")?;
+        }
+        make_volume(branch)
     }
 }
 
-fn make_volume() -> Result<()> {
+fn make_volume(branch: bool) -> Result<()> {
     let volume = "active/userdata.raw";
     fs::File::create_new(volume)?.set_len(2 << 30)?;
     run(
@@ -143,7 +146,11 @@ fn make_volume() -> Result<()> {
             "-r",
             "seed",
             "-u",
-            "rw:@userdata",
+            if branch {
+                "default:@userdata"
+            } else {
+                "rw:@userdata"
+            },
             volume,
         ],
     )?;
@@ -156,7 +163,7 @@ fn make_volume() -> Result<()> {
 pub fn negative_control() -> Result<Value> {
     mkdir("seed")?;
     mkdir("seed/@userdata")?;
-    make_volume()?;
+    make_volume(false)?;
     let vol = "active/userdata.raw";
     let before = sha(Path::new(vol))?;
     let result = boot("negative", vol);
@@ -233,9 +240,14 @@ fn identity(row: &Value) -> Result<(&str, &str)> {
     Ok((key, uuid))
 }
 pub fn check(s: &mut UnixStream, stage: &str, kernel: &str, options: &str) -> Result<Value> {
+    let mounted = if stage == "trial" {
+        "subvol=/@canopy-trial"
+    } else {
+        "subvol=/@userdata"
+    };
     require(
         kernel.ends_with(VIRTUAL_RELEASE)
-            && options.split(',').any(|opt| opt == "subvol=/@userdata")
+            && options.split(',').any(|opt| opt == mounted)
             && options
                 .split(',')
                 .any(|opt| opt.starts_with("compress=zstd")),
@@ -267,6 +279,34 @@ pub fn check(s: &mut UnixStream, stage: &str, kernel: &str, options: &str) -> Re
             admin(s, "/mnt/canopy/manager data policy zstd")?;
             admin(s, "/mnt/canopy/manager data snapshot CanopyAVD")?;
         }
+        let selection = match stage {
+            "prepare" | "trial" | "verify" => {
+                let step = if stage == "trial" { "return" } else { stage };
+                let r: Value = serde_json::from_str(&admin(
+                    s,
+                    &format!("/mnt/canopy/meter avd-branch {step}"),
+                )?)?;
+                require(
+                    r["stage"] == step && r["versions_checked"] == true,
+                    "branch selection failed",
+                )?;
+                Some(r)
+            }
+            _ => None,
+        };
+        if stage == "trial" {
+            let sample: Value = serde_json::from_str(&admin(s, "/mnt/canopy/meter avd-measure")?)?;
+            check_usage(&sample)?;
+            let refusal = admin(s, "/mnt/canopy/manager data status 2>&1 || echo REJECTED")?;
+            require(
+                refusal.contains("mount identity mismatch") && refusal.ends_with("REJECTED"),
+                "manager should reject an alternate active subvolume",
+            )?;
+            return Ok(
+                json!({"selection":selection,"sample":sample,"alternate_mount_refused":true,
+                "read_only":true, "snapshot_sample_sha256":FIRST}),
+            );
+        }
         let status = manager(s, "status")?;
         require(status["policy"] == "zstd", "missing compression property")?;
         let (key, uuid) = identity(&status)?;
@@ -284,13 +324,7 @@ pub fn check(s: &mut UnixStream, stage: &str, kernel: &str, options: &str) -> Re
             "native snapshot content mismatch",
         )?;
         let usage: Value = serde_json::from_str(&admin(s, "/mnt/canopy/meter avd-measure")?)?;
-        require(
-            usage["encoded"] == 4194304
-                && usage["methods"] == 8
-                && usage["encrypted_extents"] == usage["extents"]
-                && usage["policy_version"] == 2,
-            "missing encryption or Zstd on the synthetic file",
-        )?;
+        check_usage(&usage)?;
         if stage == "final" {
             admin(s, &format!("/mnt/canopy/manager data drop {key} {uuid}"))?;
             require(
@@ -298,11 +332,13 @@ pub fn check(s: &mut UnixStream, stage: &str, kernel: &str, options: &str) -> Re
                 "test snapshot not deleted",
             )?;
         }
-        Ok(
-            json!({"manager_sha256":MANAGER,"snapshot_sample_sha256":FIRST,
+        let mut result = json!({"manager_sha256":MANAGER,"snapshot_sample_sha256":FIRST,
             "snapshot_corpus_sha256":ZEROES,"read_only":true,"dropped":stage=="final",
-            "policy":"zstd","sample":usage}),
-        )
+            "policy":"zstd","sample":usage});
+        if let Some(record) = selection {
+            result["selection"] = record;
+        }
+        Ok(result)
     })();
     let release = admin(s, "umount /mnt/canopy && rmdir /mnt/canopy");
     let report = checked?;
@@ -316,4 +352,14 @@ fn reject_invalid_snapshot_identifiers() {
         let data = json!({"snapshots":[{"label":"CanopyAVD","name":invalid,"readOnly":true,"uuid":"0".repeat(32)}]});
         assert!(identity(&data).is_err());
     }
+}
+
+fn check_usage(usage: &Value) -> Result<()> {
+    require(
+        usage["encoded"] == 4194304
+            && usage["methods"] == 8
+            && usage["encrypted_extents"] == usage["extents"]
+            && usage["policy_version"] == 2,
+        "missing encryption or Zstd on the synthetic file",
+    )
 }

@@ -334,3 +334,61 @@ fn every_edit_has_an_independent_remount_check() {
     }
     assert!(expected.is_empty());
 }
+
+#[test]
+fn native_branch_boot_does_not_restore_an_external_disk() {
+    let result = json("android/avd36-branch.json");
+    assert_eq!(result["host_snapshot"], false);
+    assert_eq!(result["disk_files"], 1);
+    assert_eq!(result["metadata_in_snapshot"], false);
+    assert_eq!(result["hardware_wrapped_key_tested"], false);
+    let rows = result["runs"].as_array().unwrap();
+    assert_eq!(rows.len(), 5);
+    let old = &rows[0]["after_sha256"];
+    let current = &rows[1]["after_sha256"];
+    let trial = &rows[3]["after_sha256"];
+    assert_ne!(old, current);
+    assert_ne!(trial, old);
+    assert_ne!(trial, current);
+    assert_eq!(&rows[1]["before_sha256"], old);
+    assert_eq!(&rows[2]["before_sha256"], current);
+    assert_eq!(&rows[3]["before_sha256"], old);
+    assert_eq!(&rows[4]["before_sha256"], current);
+    let selected = |i: usize| &rows[i]["native_btrfs"]["selection"];
+    assert_eq!(selected(2)["next_id"], selected(3)["active_id"]);
+    assert_eq!(selected(3)["next_id"], selected(4)["active_id"]);
+    assert_eq!(selected(2)["active_id"], selected(4)["active_id"]);
+    assert_ne!(selected(2)["active_id"], selected(3)["active_id"]);
+    assert_eq!(rows[3]["native_btrfs"]["alternate_mount_refused"], true);
+    for (i, r) in rows.iter().enumerate() {
+        assert_eq!(r["fs"], "btrfs");
+        for flag in [
+            "fbe",
+            "metadata_encryption",
+            "init_user0",
+            "selinux_enforcing",
+            "clean_shutdown",
+        ] {
+            assert_eq!(r[flag], true, "{flag}");
+        }
+        assert_eq!(&r["native_btrfs"]["snapshot_sample_sha256"], old);
+        let target = if i == 3 {
+            "subvol=/@canopy-trial"
+        } else {
+            "subvol=/@userdata"
+        };
+        assert!(
+            r["mount_options"]
+                .as_str()
+                .unwrap()
+                .split(',')
+                .any(|v| v == target)
+        );
+        if i >= 2 {
+            assert_eq!(selected(i)["parent_uuids_verified"], true);
+            assert_eq!(selected(i)["snapshot_read_only"], true);
+            assert_eq!(selected(i)["versions_checked"], true);
+            assert_eq!(selected(i)["snapshot_id"], selected(2)["snapshot_id"]);
+        }
+    }
+}

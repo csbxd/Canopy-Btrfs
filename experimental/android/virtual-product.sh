@@ -7,7 +7,7 @@ umask 077
 here=$(cd "$(dirname "$0")" && pwd)
 obj=$(realpath "${1:?pass a dw-android build directory}")
 profile=${2:-btrfs}
-case "$profile" in btrfs|f2fs) ;; *) exit 2;; esac
+case "$profile" in btrfs|branch|f2fs) ;; *) exit 2;; esac
 out=$(pwd)
 [[ -f arm64-v8a/ramdisk.img && -f system.img && ! -L system.img && ! -e kernel && ! -e product ]]
 [[ $(stat -c %s system.img) = 1898971136 ]]
@@ -52,8 +52,10 @@ awk -v profile="$profile" 'BEGIN{replaced=0}
             $5!~/keydirectory=\/metadata\/vold\/metadata_encryption,/) exit 1
         if (profile=="f2fs")
             print "/dev/block/vdc /data f2fs noatime,nosuid,nodev,inlinecrypt wait,check,quota,fileencryption=aes-256-xts:aes-256-cts:v2+inlinecrypt_optimized,fsverity,keydirectory=/metadata/vold/metadata_encryption,latemount,checkpoint=fs"
-        else
-            print "/dev/block/vdc /data btrfs noatime,nosuid,nodev,compress=zstd:3,subvol=@userdata wait,fileencryption=aes-256-xts:aes-256-cts,fsverity,keydirectory=/metadata/vold/metadata_encryption,latemount"
+        else {
+            subvolume=(profile=="branch" ? "" : ",subvol=@userdata")
+            print "/dev/block/vdc /data btrfs noatime,nosuid,nodev,compress=zstd:3" subvolume " wait,fileencryption=aes-256-xts:aes-256-cts,fsverity,keydirectory=/metadata/vold/metadata_encryption,latemount"
+        }
         replaced++;next
     }
     {print}

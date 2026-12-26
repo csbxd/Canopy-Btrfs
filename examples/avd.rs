@@ -17,6 +17,7 @@ const SDK: &str = "c6194eb8ace128b174ea86b5fbc0c78204147123b3b5ce6d0e3d615a06ad3
 const CFG: &str = include_str!("../experimental/android/ranchu.cfg");
 const SAMPLE: &str = "/data/local/tmp/canopy-state";
 const FIRST: &str = "f3cd8248b40248331c4431a3d60698e82b88dbb128df2e850f13bf674ac8f924";
+const THIRD: &str = "d3173e2d5d141c795dd17ab81ce37eda8963263f14deda8871f44ca023a6dee3";
 const SECOND: &str = "2718c06b11beaf360c2d525ed325c9edb411035c57c11e1416dc198479b5b4d0";
 
 fn require(ok: bool, what: &str) -> Result<()> {
@@ -318,6 +319,7 @@ fn stage(
         let after = match write {
             Some("one") => Some(FIRST),
             Some("two") => Some(SECOND),
+            Some("three") => Some(THIRD),
             Some(_) => return Err(io::Error::other("unknown test version")),
             None => before,
         };
@@ -380,6 +382,32 @@ fn stage(
     )?;
     Ok(row)
 }
+fn native_matrix() -> Result<Value> {
+    let disk = "active/userdata.raw";
+    let initial = stage("first", disk, "btrfs", None, Some("one"))?;
+    let updated = stage("update", disk, "btrfs", Some(FIRST), Some("two"))?;
+    let prepared = stage("prepare", disk, "btrfs", Some(SECOND), None)?;
+    let trial = stage("trial", disk, "btrfs", Some(FIRST), Some("three"))?;
+    let original = stage("verify", disk, "btrfs", Some(SECOND), None)?;
+    let a = &prepared["native_btrfs"]["selection"];
+    let b = &trial["native_btrfs"]["selection"];
+    let c = &original["native_btrfs"]["selection"];
+    require(
+        a["next_id"].is_u64()
+            && a["next_id"] == b["active_id"]
+            && b["next_id"] == c["active_id"]
+            && a["active_id"] == c["active_id"]
+            && a["active_id"] != b["active_id"]
+            && a["snapshot_id"] == c["snapshot_id"],
+        "unexpected native snapshot boot order",
+    )?;
+    Ok(
+        json!({"host_snapshot":false,"metadata_in_snapshot":false,"disk_files":1,
+        "sdk_archive_sha256":SDK,"hardware_wrapped_key_tested":false,
+        "full_android_boot_required":false,"virtual_device":true,"runs":[initial,updated,prepared,trial,original]}),
+    )
+}
+
 fn matrix(fs_type: &str) -> Result<Value> {
     let active = "active/userdata.raw";
     let initial = stage("first", active, fs_type, None, Some("one"))?;
@@ -414,14 +442,18 @@ fn main() -> Result<()> {
         [profile, archive, output, kernel] if profile == "f2fs" => {
             (archive, output, Some(direct::Product::layered(kernel)?))
         }
-        [profile, archive, output, kernel, apk, meter] if profile == "btrfs" => (
-            archive,
-            output,
-            Some(direct::Product::new(kernel, apk, meter)?),
-        ),
+        [profile, archive, output, kernel, apk, meter]
+            if profile == "btrfs" || profile == "branch" =>
+        {
+            (
+                archive,
+                output,
+                Some(direct::Product::new(kernel, apk, meter)?),
+            )
+        }
         _ => {
             return Err(io::Error::other(
-                "avd ext4|reject SDK.zip NEW_DIRECTORY, avd f2fs SDK.zip NEW_DIRECTORY KERNEL_OUT, or avd btrfs SDK.zip NEW_DIRECTORY KERNEL_OUT Canopy.apk GUEST_BIN",
+                "avd ext4|reject SDK.zip NEW_DIRECTORY, avd f2fs SDK.zip NEW_DIRECTORY KERNEL_OUT, or avd btrfs|branch SDK.zip NEW_DIRECTORY KERNEL_OUT Canopy.apk GUEST_BIN",
             ));
         }
     };
@@ -440,8 +472,13 @@ fn main() -> Result<()> {
         &["property", "set", "active", "compression", "zstd"],
     )?;
     let result = if let Some(product) = product {
-        product.prepare()?;
-        matrix(product.name())?
+        let branch = args[0] == "branch";
+        product.prepare(branch)?;
+        if branch {
+            native_matrix()?
+        } else {
+            matrix(product.name())?
+        }
     } else {
         stock_images()?;
         if args[0] == "reject" {

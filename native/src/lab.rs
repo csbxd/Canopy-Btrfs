@@ -34,7 +34,7 @@ pub fn android_sample() -> Result<Value> {
     }
     let data = Fd::root("/data")?;
     let active = data.info()?;
-    if active.name != crate::btrfs::DATA || active.read_only {
+    if !matches!(active.name.as_str(), crate::btrfs::DATA | "@canopy-trial") || active.read_only {
         return err(libc::EXDEV);
     }
     let sample = data.dir("local")?.dir("tmp")?.reader("canopy-corpus")?;

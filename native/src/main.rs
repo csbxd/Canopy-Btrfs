@@ -1,4 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
+#[cfg(all(feature = "guest", not(feature = "lkl"), not(feature = "embedded")))]
+mod avd_branch;
 mod btrfs;
 #[cfg(not(feature = "lkl"))]
 mod lab;
@@ -119,6 +121,10 @@ fn run(args: &[&str], _input: &mut dyn Read) -> Result<Option<Value>> {
 }
 #[cfg(not(feature = "lkl"))]
 fn run(args: &[&str], _input: &mut dyn Read) -> Result<Option<Value>> {
+    #[cfg(all(feature = "guest", not(feature = "embedded")))]
+    if let ["avd-branch", stage @ ("prepare" | "return" | "verify")] = args {
+        return avd_branch::check(stage).map(Some);
+    }
     #[cfg(feature = "guest")]
     if args == ["avd-measure"] {
         return lab::android_sample().map(Some);
