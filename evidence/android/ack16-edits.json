@@ -1,0 +1,293 @@
+{
+  "kernel_image_sha256": "8780126e7936028187ed383efd69473350a30bfba7afb3c601de716227c43b84",
+  "cases": [
+    {
+      "additional_controls": {
+        "reflink_errno": null,
+        "reflink_same_policy": true,
+        "verity_enable_measure_reopen": true,
+        "verity_errno": null
+      },
+      "android_iv_ino_lblk_64_accepted": false,
+      "android_iv_ino_lblk_64_errno": 22,
+      "dm_default_key_tested": true,
+      "edit_case": "all",
+      "encrypted_file": {
+        "encoded": 4194304,
+        "encrypted_extents": 32,
+        "extents": 32,
+        "logical": 4194304,
+        "methods": 8,
+        "referenced": 131072
+      },
+      "experimental_fscrypt": true,
+      "fs": "btrfs",
+      "hardware_inline_tested": false,
+      "kernel": "6.12.122-4k-canopy-lab-dwarf-android",
+      "key_lifecycle_verified": true,
+      "mount": "/data",
+      "read_only_errno": 30,
+      "snapshot_after_remount": true,
+      "standard_v2_roundtrip": true,
+      "two_synthetic_keys": true,
+      "wrapped_key_tested": false,
+      "writable_clone": true
+    },
+    {
+      "additional_controls": {
+        "reflink_errno": null,
+        "reflink_same_policy": true,
+        "verity_enable_measure_reopen": true,
+        "verity_errno": null
+      },
+      "android_iv_ino_lblk_64_accepted": false,
+      "android_iv_ino_lblk_64_errno": 22,
+      "dm_default_key_tested": true,
+      "edit_case": "append",
+      "encrypted_file": {
+        "encoded": 4194304,
+        "encrypted_extents": 32,
+        "extents": 32,
+        "logical": 4194304,
+        "methods": 8,
+        "referenced": 131072
+      },
+      "experimental_fscrypt": true,
+      "fs": "btrfs",
+      "hardware_inline_tested": false,
+      "kernel": "6.12.122-4k-canopy-lab-dwarf-android",
+      "key_lifecycle_verified": true,
+      "mount": "/data",
+      "read_only_errno": 30,
+      "snapshot_after_remount": true,
+      "standard_v2_roundtrip": true,
+      "two_synthetic_keys": true,
+      "wrapped_key_tested": false,
+      "writable_clone": true
+    },
+    {
+      "additional_controls": {
+        "reflink_errno": null,
+        "reflink_same_policy": true,
+        "verity_enable_measure_reopen": true,
+        "verity_errno": null
+      },
+      "android_iv_ino_lblk_64_accepted": false,
+      "android_iv_ino_lblk_64_errno": 22,
+      "dm_default_key_tested": true,
+      "edit_case": "bulk",
+      "encrypted_file": {
+        "encoded": 4194304,
+        "encrypted_extents": 32,
+        "extents": 32,
+        "logical": 4194304,
+        "methods": 8,
+        "referenced": 131072
+      },
+      "experimental_fscrypt": true,
+      "fs": "btrfs",
+      "hardware_inline_tested": false,
+      "kernel": "6.12.122-4k-canopy-lab-dwarf-android",
+      "key_lifecycle_verified": true,
+      "mount": "/data",
+      "read_only_errno": 30,
+      "snapshot_after_remount": true,
+      "standard_v2_roundtrip": true,
+      "two_synthetic_keys": true,
+      "wrapped_key_tested": false,
+      "writable_clone": true
+    },
+    {
+      "additional_controls": {
+        "reflink_errno": null,
+        "reflink_same_policy": true,
+        "verity_enable_measure_reopen": true,
+        "verity_errno": null
+      },
+      "android_iv_ino_lblk_64_accepted": false,
+      "android_iv_ino_lblk_64_errno": 22,
+      "dm_default_key_tested": true,
+      "edit_case": "direct",
+      "encrypted_file": {
+        "encoded": 4194304,
+        "encrypted_extents": 32,
+        "extents": 32,
+        "logical": 4194304,
+        "methods": 8,
+        "referenced": 131072
+      },
+      "experimental_fscrypt": true,
+      "fs": "btrfs",
+      "hardware_inline_tested": false,
+      "kernel": "6.12.122-4k-canopy-lab-dwarf-android",
+      "key_lifecycle_verified": true,
+      "mount": "/data",
+      "read_only_errno": 30,
+      "snapshot_after_remount": true,
+      "standard_v2_roundtrip": true,
+      "two_synthetic_keys": true,
+      "wrapped_key_tested": false,
+      "writable_clone": true
+    },
+    {
+      "additional_controls": {
+        "reflink_errno": null,
+        "reflink_same_policy": true,
+        "verity_enable_measure_reopen": true,
+        "verity_errno": null
+      },
+      "android_iv_ino_lblk_64_accepted": false,
+      "android_iv_ino_lblk_64_errno": 22,
+      "dm_default_key_tested": true,
+      "edit_case": "full",
+      "encrypted_file": {
+        "encoded": 4194304,
+        "encrypted_extents": 32,
+        "extents": 32,
+        "logical": 4194304,
+        "methods": 8,
+        "referenced": 131072
+      },
+      "experimental_fscrypt": true,
+      "fs": "btrfs",
+      "hardware_inline_tested": false,
+      "kernel": "6.12.122-4k-canopy-lab-dwarf-android",
+      "key_lifecycle_verified": true,
+      "mount": "/data",
+      "read_only_errno": 30,
+      "snapshot_after_remount": true,
+      "standard_v2_roundtrip": true,
+      "two_synthetic_keys": true,
+      "wrapped_key_tested": false,
+      "writable_clone": true
+    },
+    {
+      "additional_controls": {
+        "reflink_errno": null,
+        "reflink_same_policy": true,
+        "verity_enable_measure_reopen": true,
+        "verity_errno": null
+      },
+      "android_iv_ino_lblk_64_accepted": false,
+      "android_iv_ino_lblk_64_errno": 22,
+      "dm_default_key_tested": true,
+      "edit_case": "middle",
+      "encrypted_file": {
+        "encoded": 4194304,
+        "encrypted_extents": 32,
+        "extents": 32,
+        "logical": 4194304,
+        "methods": 8,
+        "referenced": 131072
+      },
+      "experimental_fscrypt": true,
+      "fs": "btrfs",
+      "hardware_inline_tested": false,
+      "kernel": "6.12.122-4k-canopy-lab-dwarf-android",
+      "key_lifecycle_verified": true,
+      "mount": "/data",
+      "read_only_errno": 30,
+      "snapshot_after_remount": true,
+      "standard_v2_roundtrip": true,
+      "two_synthetic_keys": true,
+      "wrapped_key_tested": false,
+      "writable_clone": true
+    },
+    {
+      "additional_controls": {
+        "reflink_errno": null,
+        "reflink_same_policy": true,
+        "verity_enable_measure_reopen": true,
+        "verity_errno": null
+      },
+      "android_iv_ino_lblk_64_accepted": false,
+      "android_iv_ino_lblk_64_errno": 22,
+      "dm_default_key_tested": true,
+      "edit_case": "start",
+      "encrypted_file": {
+        "encoded": 4194304,
+        "encrypted_extents": 32,
+        "extents": 32,
+        "logical": 4194304,
+        "methods": 8,
+        "referenced": 131072
+      },
+      "experimental_fscrypt": true,
+      "fs": "btrfs",
+      "hardware_inline_tested": false,
+      "kernel": "6.12.122-4k-canopy-lab-dwarf-android",
+      "key_lifecycle_verified": true,
+      "mount": "/data",
+      "read_only_errno": 30,
+      "snapshot_after_remount": true,
+      "standard_v2_roundtrip": true,
+      "two_synthetic_keys": true,
+      "wrapped_key_tested": false,
+      "writable_clone": true
+    },
+    {
+      "additional_controls": {
+        "reflink_errno": null,
+        "reflink_same_policy": true,
+        "verity_enable_measure_reopen": true,
+        "verity_errno": null
+      },
+      "android_iv_ino_lblk_64_accepted": false,
+      "android_iv_ino_lblk_64_errno": 22,
+      "dm_default_key_tested": true,
+      "edit_case": "stripes",
+      "encrypted_file": {
+        "encoded": 4194304,
+        "encrypted_extents": 32,
+        "extents": 32,
+        "logical": 4194304,
+        "methods": 8,
+        "referenced": 131072
+      },
+      "experimental_fscrypt": true,
+      "fs": "btrfs",
+      "hardware_inline_tested": false,
+      "kernel": "6.12.122-4k-canopy-lab-dwarf-android",
+      "key_lifecycle_verified": true,
+      "mount": "/data",
+      "read_only_errno": 30,
+      "snapshot_after_remount": true,
+      "standard_v2_roundtrip": true,
+      "two_synthetic_keys": true,
+      "wrapped_key_tested": false,
+      "writable_clone": true
+    },
+    {
+      "additional_controls": {
+        "reflink_errno": null,
+        "reflink_same_policy": true,
+        "verity_enable_measure_reopen": true,
+        "verity_errno": null
+      },
+      "android_iv_ino_lblk_64_accepted": false,
+      "android_iv_ino_lblk_64_errno": 22,
+      "dm_default_key_tested": true,
+      "edit_case": "truncate",
+      "encrypted_file": {
+        "encoded": 4194304,
+        "encrypted_extents": 32,
+        "extents": 32,
+        "logical": 4194304,
+        "methods": 8,
+        "referenced": 131072
+      },
+      "experimental_fscrypt": true,
+      "fs": "btrfs",
+      "hardware_inline_tested": false,
+      "kernel": "6.12.122-4k-canopy-lab-dwarf-android",
+      "key_lifecycle_verified": true,
+      "mount": "/data",
+      "read_only_errno": 30,
+      "snapshot_after_remount": true,
+      "standard_v2_roundtrip": true,
+      "two_synthetic_keys": true,
+      "wrapped_key_tested": false,
+      "writable_clone": true
+    }
+  ]
+}

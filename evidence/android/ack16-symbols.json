@@ -1,0 +1,352 @@
+{
+  "added": [
+    "__fscrypt_file_open",
+    "fscrypt_context_for_new_extent",
+    "fscrypt_get_extent_info",
+    "fscrypt_load_extent_info",
+    "fscrypt_mergeable_extent_bio",
+    "fscrypt_prepare_new_extent",
+    "fscrypt_put_extent_info",
+    "fscrypt_set_bio_crypt_ctx_from_extent"
+  ],
+  "added_count": 8,
+  "arm64_lists_union": {
+    "changed": 0,
+    "in_baseline": 10345,
+    "listed": 10783,
+    "missing": 0
+  },
+  "baseline_exports": 18357,
+  "baseline_zero_crc": [],
+  "candidate_exports": 18365,
+  "candidate_zero_crc": [],
+  "changed": [
+    "_RNvMNtCsjA221YspZ9B_6kernel6deviceNtB2_6Device10get_device",
+    "_RNvMNtCsjA221YspZ9B_6kernel8seq_fileNtB2_7SeqFile11call_printf",
+    "_RNvMNtNtCsjA221YspZ9B_6kernel3net7netlinkNtB2_13NetlinkSkBuff11genlmsg_put",
+    "_RNvMNtNtCsjA221YspZ9B_6kernel4sync4pollNtB2_9PollTable13register_wait",
+    "_RNvMs0_NtCsjA221YspZ9B_6kernel4pageNtB5_4Page13fill_zero_raw",
+    "_RNvMs0_NtCsjA221YspZ9B_6kernel4pageNtB5_4Page24copy_from_user_slice_raw",
+    "_RNvMs0_NtCsjA221YspZ9B_6kernel4pageNtB5_4Page3nid",
+    "_RNvMs0_NtCsjA221YspZ9B_6kernel4pageNtB5_4Page8read_raw",
+    "_RNvMs0_NtCsjA221YspZ9B_6kernel4pageNtB5_4Page9write_raw",
+    "_RNvMs1_NtCsjA221YspZ9B_6kernel4taskNtB5_4Task10get_pid_ns",
+    "_RNvMs1_NtCsjA221YspZ9B_6kernel4taskNtB5_4Task10tgid_nr_ns",
+    "_RNvMs1_NtCsjA221YspZ9B_6kernel4taskNtB5_4Task11rlimit_nice",
+    "_RNvMs1_NtCsjA221YspZ9B_6kernel4taskNtB5_4Task13rlimit_rtprio",
+    "_RNvMs1_NtCsjA221YspZ9B_6kernel4taskNtB5_4Task13set_user_nice",
+    "_RNvMs1_NtCsjA221YspZ9B_6kernel4taskNtB5_4Task14signal_pending",
+    "_RNvMs1_NtCsjA221YspZ9B_6kernel4taskNtB5_4Task22has_capability_noaudit",
+    "_RNvMs1_NtCsjA221YspZ9B_6kernel4taskNtB5_4Task26sched_setscheduler_nocheck",
+    "_RNvMs1_NtCsjA221YspZ9B_6kernel4taskNtB5_4Task3uid",
+    "_RNvMs1_NtCsjA221YspZ9B_6kernel4taskNtB5_4Task4euid",
+    "_RNvMs1_NtCsjA221YspZ9B_6kernel4taskNtB5_4Task7current",
+    "_RNvMs1_NtCsjA221YspZ9B_6kernel4taskNtB5_4Task7wake_up",
+    "_RNvMs3_NtNtCsjA221YspZ9B_6kernel7dma_buf3bufNtB5_6DmaBuf13exporter_name",
+    "_RNvMs3_NtNtCsjA221YspZ9B_6kernel7dma_buf3bufNtB5_6DmaBuf3get",
+    "_RNvMs3_NtNtCsjA221YspZ9B_6kernel7dma_buf3bufNtB5_6DmaBuf4vmap",
+    "_RNvMs3_NtNtCsjA221YspZ9B_6kernel7dma_buf3bufNtB5_6DmaBuf6attach",
+    "_RNvMs3_NtNtCsjA221YspZ9B_6kernel7dma_buf3bufNtB5_6DmaBuf7into_fd",
+    "_RNvMs4_NtNtCsjA221YspZ9B_6kernel3net7netlinkNtB5_6Family13has_listeners",
+    "_RNvMs4_NtNtCsjA221YspZ9B_6kernel3net7netlinkNtB5_6Family9const_new",
+    "_RNvMs6_NtNtCsjA221YspZ9B_6kernel7dma_buf3bufNtB5_16DmaBufAttachment3map",
+    "_RNvMs7_NtNtCsjA221YspZ9B_6kernel3net7netlinkNtB5_6Family8register",
+    "_RNvNtCsjA221YspZ9B_6kernel12module_param12PARAM_OPS_I8",
+    "_RNvNtCsjA221YspZ9B_6kernel12module_param12PARAM_OPS_U8",
+    "_RNvNtCsjA221YspZ9B_6kernel12module_param13PARAM_OPS_I16",
+    "_RNvNtCsjA221YspZ9B_6kernel12module_param13PARAM_OPS_I32",
+    "_RNvNtCsjA221YspZ9B_6kernel12module_param13PARAM_OPS_I64",
+    "_RNvNtCsjA221YspZ9B_6kernel12module_param13PARAM_OPS_U16",
+    "_RNvNtCsjA221YspZ9B_6kernel12module_param13PARAM_OPS_U32",
+    "_RNvNtCsjA221YspZ9B_6kernel12module_param13PARAM_OPS_U64",
+    "_RNvNtCsjA221YspZ9B_6kernel12module_param15PARAM_OPS_ISIZE",
+    "_RNvNtCsjA221YspZ9B_6kernel12module_param15PARAM_OPS_USIZE",
+    "_RNvNvNtNtCsjA221YspZ9B_6kernel5kunit5tests1__16KUNIT_TEST_SUITE",
+    "_RNvNvNtNtCsjA221YspZ9B_6kernel5kunit5tests1__22KUNIT_TEST_SUITE_ENTRY",
+    "_RNvNvNtNtNtCsjA221YspZ9B_6kernel3net7netlink5tests1__16KUNIT_TEST_SUITE",
+    "_RNvNvNtNtNtCsjA221YspZ9B_6kernel3net7netlink5tests1__22KUNIT_TEST_SUITE_ENTRY",
+    "_RNvNvNtNtNtCsjA221YspZ9B_6kernel5alloc4kvec5tests1__16KUNIT_TEST_SUITE",
+    "_RNvNvNtNtNtCsjA221YspZ9B_6kernel5alloc4kvec5tests1__22KUNIT_TEST_SUITE_ENTRY",
+    "_RNvNvNtNtNtNtCsjA221YspZ9B_6kernel4sync4lock8spinlock5tests1__16KUNIT_TEST_SUITE",
+    "_RNvNvNtNtNtNtCsjA221YspZ9B_6kernel4sync4lock8spinlock5tests1__22KUNIT_TEST_SUITE_ENTRY",
+    "_RNvXs0_NtNtCsjA221YspZ9B_6kernel7dma_buf3bufNtB5_6DmaBufNtNtB9_5types16AlwaysRefCounted7dec_ref",
+    "_RNvXs0_NtNtCsjA221YspZ9B_6kernel7dma_buf3bufNtB5_6DmaBufNtNtB9_5types16AlwaysRefCounted7inc_ref",
+    "_RNvXs1_NtCsjA221YspZ9B_6kernel6deviceNtB5_6DeviceNtNtB7_5types16AlwaysRefCounted7dec_ref",
+    "_RNvXs1_NtCsjA221YspZ9B_6kernel6deviceNtB5_6DeviceNtNtB7_5types16AlwaysRefCounted7inc_ref",
+    "_RNvXs3_NtCsjA221YspZ9B_6kernel4taskNtB5_4TaskNtNtB7_5types16AlwaysRefCounted7dec_ref",
+    "_RNvXs3_NtCsjA221YspZ9B_6kernel4taskNtB5_4TaskNtNtB7_5types16AlwaysRefCounted7inc_ref",
+    "_RNvXs7_NtNtCsjA221YspZ9B_6kernel7dma_buf3bufNtB5_16DmaBufAttachmentNtNtNtCshaSCRHzbIRB_4core3ops4drop4Drop4drop",
+    "_RNvXs8_NtNtCsjA221YspZ9B_6kernel3net7netlinkNtB5_12RegistrationNtNtNtCshaSCRHzbIRB_4core3ops4drop4Drop4drop",
+    "_RNvXsa_NtNtCsjA221YspZ9B_6kernel7dma_buf3bufNtB5_13DmaBufMappingNtNtNtCshaSCRHzbIRB_4core3ops4drop4Drop4drop"
+  ],
+  "changed_count": 57,
+  "list_overlaps": {
+    "allwinner": {
+      "changed": 0,
+      "in_baseline": 87,
+      "listed": 95,
+      "missing": 0
+    },
+    "amlogic": {
+      "changed": 0,
+      "in_baseline": 3208,
+      "listed": 3257,
+      "missing": 0
+    },
+    "asr": {
+      "changed": 0,
+      "in_baseline": 51,
+      "listed": 51,
+      "missing": 0
+    },
+    "base": {
+      "changed": 0,
+      "in_baseline": 3,
+      "listed": 3,
+      "missing": 0
+    },
+    "bcmstb": {
+      "changed": 0,
+      "in_baseline": 1290,
+      "listed": 1293,
+      "missing": 0
+    },
+    "cix": {
+      "changed": 0,
+      "in_baseline": 2084,
+      "listed": 2098,
+      "missing": 0
+    },
+    "db845c": {
+      "changed": 0,
+      "in_baseline": 2025,
+      "listed": 2065,
+      "missing": 0
+    },
+    "desktop": {
+      "changed": 0,
+      "in_baseline": 2580,
+      "listed": 2629,
+      "missing": 0
+    },
+    "exynos": {
+      "changed": 0,
+      "in_baseline": 2372,
+      "listed": 2386,
+      "missing": 0
+    },
+    "exynosauto": {
+      "changed": 0,
+      "in_baseline": 1664,
+      "listed": 1664,
+      "missing": 0
+    },
+    "fips140": {
+      "changed": 0,
+      "in_baseline": 151,
+      "listed": 151,
+      "missing": 0
+    },
+    "galaxy": {
+      "changed": 0,
+      "in_baseline": 272,
+      "listed": 289,
+      "missing": 0
+    },
+    "honor": {
+      "changed": 0,
+      "in_baseline": 556,
+      "listed": 583,
+      "missing": 0
+    },
+    "imx": {
+      "changed": 0,
+      "in_baseline": 3052,
+      "listed": 3094,
+      "missing": 0
+    },
+    "kunit": {
+      "changed": 0,
+      "in_baseline": 2,
+      "listed": 38,
+      "missing": 0
+    },
+    "lenovo": {
+      "changed": 0,
+      "in_baseline": 2088,
+      "listed": 2098,
+      "missing": 0
+    },
+    "meizu": {
+      "changed": 0,
+      "in_baseline": 0,
+      "listed": 0,
+      "missing": 0
+    },
+    "moto": {
+      "changed": 0,
+      "in_baseline": 622,
+      "listed": 622,
+      "missing": 0
+    },
+    "mtk": {
+      "changed": 0,
+      "in_baseline": 3881,
+      "listed": 3886,
+      "missing": 0
+    },
+    "mtktv": {
+      "changed": 0,
+      "in_baseline": 2025,
+      "listed": 2074,
+      "missing": 0
+    },
+    "nvidia": {
+      "changed": 0,
+      "in_baseline": 4572,
+      "listed": 4644,
+      "missing": 0
+    },
+    "oplus": {
+      "changed": 0,
+      "in_baseline": 675,
+      "listed": 675,
+      "missing": 0
+    },
+    "paragon": {
+      "changed": 0,
+      "in_baseline": 20,
+      "listed": 20,
+      "missing": 0
+    },
+    "pixel": {
+      "changed": 0,
+      "in_baseline": 3572,
+      "listed": 3626,
+      "missing": 0
+    },
+    "pixel_watch": {
+      "changed": 0,
+      "in_baseline": 2670,
+      "listed": 2677,
+      "missing": 0
+    },
+    "qcom": {
+      "changed": 0,
+      "in_baseline": 3951,
+      "listed": 4212,
+      "missing": 0
+    },
+    "rockchip": {
+      "changed": 0,
+      "in_baseline": 2774,
+      "listed": 2826,
+      "missing": 0
+    },
+    "rtkstb": {
+      "changed": 0,
+      "in_baseline": 1696,
+      "listed": 1705,
+      "missing": 0
+    },
+    "rtktv": {
+      "changed": 0,
+      "in_baseline": 28,
+      "listed": 28,
+      "missing": 0
+    },
+    "sony": {
+      "changed": 0,
+      "in_baseline": 5,
+      "listed": 5,
+      "missing": 0
+    },
+    "syna": {
+      "changed": 0,
+      "in_baseline": 1369,
+      "listed": 1383,
+      "missing": 0
+    },
+    "tcl": {
+      "changed": 0,
+      "in_baseline": 6,
+      "listed": 6,
+      "missing": 0
+    },
+    "telechips": {
+      "changed": 0,
+      "in_baseline": 1624,
+      "listed": 1653,
+      "missing": 0
+    },
+    "transsion": {
+      "changed": 0,
+      "in_baseline": 85,
+      "listed": 85,
+      "missing": 0
+    },
+    "trusty": {
+      "changed": 0,
+      "in_baseline": 275,
+      "listed": 275,
+      "missing": 0
+    },
+    "tuxera": {
+      "changed": 0,
+      "in_baseline": 57,
+      "listed": 57,
+      "missing": 0
+    },
+    "type_visibility": {
+      "changed": 0,
+      "in_baseline": 23,
+      "listed": 23,
+      "missing": 0
+    },
+    "unisoc": {
+      "changed": 0,
+      "in_baseline": 379,
+      "listed": 379,
+      "missing": 0
+    },
+    "virtual_device": {
+      "changed": 0,
+      "in_baseline": 1371,
+      "listed": 1435,
+      "missing": 0
+    },
+    "vivo": {
+      "changed": 0,
+      "in_baseline": 446,
+      "listed": 446,
+      "missing": 0
+    },
+    "wonder": {
+      "changed": 0,
+      "in_baseline": 323,
+      "listed": 332,
+      "missing": 0
+    },
+    "xiaomi": {
+      "changed": 0,
+      "in_baseline": 629,
+      "listed": 629,
+      "missing": 0
+    },
+    "xiaomi_wear": {
+      "changed": 0,
+      "in_baseline": 135,
+      "listed": 135,
+      "missing": 0
+    },
+    "zte": {
+      "changed": 0,
+      "in_baseline": 8,
+      "listed": 8,
+      "missing": 0
+    }
+  },
+  "matching_nonzero_records": 18300,
+  "missing": [],
+  "missing_count": 0
+}

@@ -689,3 +689,112 @@ fn android16_f2fs_control_has_matching_userspace_and_kernel_generation() {
         }
     }
 }
+
+fn check_android_branch_evidence(name: &str, kernel: &str, ctrl: &str) {
+    let d = json(&format!("android/{name}-app.json"));
+    let control = json(&format!("android/{ctrl}-f2fs.json"));
+    let reference = json("android/desktop-app-v3.json");
+    assert_ne!(d["kernel_sha256"], control["kernel_sha256"]);
+    assert_eq!(d["sdk_archive_sha256"], control["sdk_archive_sha256"]);
+    assert_eq!(d["hardware_wrapped_key_tested"], false);
+    assert_eq!(d["host_snapshot"], false);
+    assert_eq!(d["disk_files"], 1);
+    let runs = d["runs"].as_array().unwrap();
+    assert_eq!(runs.len(), 5);
+    for (i, run) in runs.iter().enumerate() {
+        let r = &reference["runs"][i];
+        assert!(run["kernel"].as_str().unwrap().starts_with(kernel));
+        assert_eq!(run["fs"], "btrfs");
+        for k in [
+            "name",
+            "before_sha256",
+            "after_sha256",
+            "user0_de_policy",
+            "boot_completed_observed",
+            "ce_available_observed",
+            "framework",
+            "clean_shutdown",
+            "init_user0",
+            "selinux_enforcing",
+            "fbe",
+            "userdata_dm_mapping",
+            "metadata_encryption",
+        ] {
+            assert_eq!(run[k], r[k], "{k}");
+        }
+        let n = &run["native_btrfs"];
+        let old = &r["native_btrfs"];
+        for k in [
+            "sample",
+            "read_only",
+            "snapshot_sample_sha256",
+            "selection",
+            "alternate_mount_refused",
+            "manager_sha256",
+        ] {
+            assert_eq!(n[k], old[k], "{k}");
+        }
+        for k in [
+            "apk_sha256",
+            "private_policy_before",
+            "private_policy_after",
+            "started",
+        ] {
+            assert_eq!(n["app"][k], old["app"][k], "{k}");
+        }
+    }
+    for (i, j) in [(0, 1), (1, 2), (0, 3), (2, 4)] {
+        let after = &runs[i]["native_btrfs"]["app"]["private_after_sha256"];
+        assert_eq!(after.as_str().unwrap().len(), 64);
+        assert_eq!(
+            *after,
+            runs[j]["native_btrfs"]["app"]["private_before_sha256"]
+        );
+    }
+    let edits = json(&format!("android/{name}-edits.json"));
+    let repeated = json(&format!("android/{name}-repeated.json"));
+    assert_eq!(repeated["boots"], 32);
+    assert_eq!(repeated["vcpus"], 4);
+    assert_eq!(repeated["kernel_image_sha256"], d["kernel_sha256"]);
+    assert_eq!(edits["kernel_image_sha256"], d["kernel_sha256"]);
+    let list = edits["cases"].as_array().unwrap();
+    assert_eq!(list.len(), 9);
+    let mut covered = BTreeSet::new();
+    for row in list {
+        assert!(covered.insert(row["edit_case"].as_str().unwrap()));
+        assert_eq!(row["snapshot_after_remount"], true);
+        assert_eq!(row["key_lifecycle_verified"], true);
+        assert_eq!(row["read_only_errno"], 30);
+        assert_eq!(row["android_iv_ino_lblk_64_accepted"], false);
+        assert_eq!(row["wrapped_key_tested"], false);
+    }
+}
+
+#[test]
+fn native_ack16_matches_the_android_storage_checks() {
+    check_android_branch_evidence("ack16", "6.12.122-", "ack16");
+    let exports = json("android/ack16-symbols.json");
+    assert_eq!(exports["matching_nonzero_records"], 18300);
+    assert_eq!(exports["changed_count"], 57);
+    assert!(
+        exports["changed"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .all(|s| s.as_str().unwrap().starts_with("_R"))
+    );
+    assert_eq!(exports["missing_count"], 0);
+    assert_eq!(exports["added_count"], 8);
+    for n in ["missing", "changed"] {
+        assert_eq!(exports["arm64_lists_union"][n], 0);
+    }
+    let layout = json("android/ack16-layout.json");
+    assert_eq!(layout.as_object().unwrap().len(), 5);
+    for row in layout.as_object().unwrap().values() {
+        assert_eq!(row["before_bytes"], row["after_bytes"]);
+        assert_eq!(
+            row["offset_or_bitfield_changes"].as_object().unwrap().len(),
+            0
+        );
+    }
+}

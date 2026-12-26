@@ -137,6 +137,10 @@ RMX3701 使用 4 KiB 内存页。镜像的 Btrfs sectorsize、Btrfs nodesize、�
 - 文件区段和附属元数据的并发更新曾使早期构建中止事务。绑定更新后重测了[九种写入模式](../evidence/android/extent-edits-v2.json)及[32 轮四核并发写回](../evidence/android/repeated-writes.json)。直接 I/O 请求在加密文件上使用缓冲回退。测试使用软件图形组件，虚拟无线电和蓝牙服务也有重启，当前没有做生产级可靠性或性能评估。
 - 真机[卷状态与对比测试](../evidence/device/rmx3701-app-v3.json)仅限两个独立卷。另在 [13 个基线构建](../evidence/volume-health.json)上均识别出一个快照外的直接嵌套子卷。6.6 的两种页配置有启动阶段 debugfs 警告，没有通过严格无警告检查。
 
+### 同代 ACK 6.12.122 复核
+
+沿用相同 Android 16 SDK 36 用户空间，更换为该代的 [ACK 6.12.122 适配](../experimental/android/ack16/README.md)。[原生五轮](../evidence/android/ack16-app.json)与[内层 F2FS 五轮](../evidence/android/ack16-f2fs.json)也都启动至桌面并解锁。换到原生可写克隆后，已安装的 0.3.0 恢复旧压缩属性，切回原卷后仍保留更新状态，私有镜像摘要均匹配。相同的虚拟机和合成数据便于比较内核行为，不能替代真实机型验证。
+
 ### 实验移植与厂商模块接口
 
 在 Android 17 的 6.18.39 上，首轮移植会改变公共结构和函数。第二轮使用 ACK 提供的预留字段，并把块加密实现所需的头文件依赖收窄到具体源文件。两种工具对公共类型的处理不同，必须分别比较。
