@@ -90,26 +90,41 @@ footer{padding:24px 0 42px;font-size:13px;color:var(--muted)}
 .cycle button code{overflow-wrap:anywhere;font-size:12px;color:inherit;background:none;padding:0}
 #boot-case{font-size:15px;overflow-wrap:anywhere}#boot-case p{margin:6px 0}#boot-case summary{cursor:pointer}
 @media(max-width:780px){.cycle{grid-template-columns:1fr;gap:6px}.cycle button{display:flex;align-items:center;justify-content:space-between;gap:4px;padding:11px}.cycle button strong{font-size:14px}.cycle button code{font-size:11px}}
+.facts{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:1px;border-radius:13px;background:var(--line);overflow:hidden;margin:11px 0 16px}
+.facts>div{background:#f5f8f3;padding:12px 16px;display:grid;gap:3px}
+.facts span,.checksum span{color:var(--muted);font-size:13px}
+.facts strong{font-size:16px}
+.checksum{display:flex;gap:12px;align-items:center;flex-wrap:wrap;padding:9px 0}.checksum code{font-size:13px;overflow-wrap:anywhere}
+#boot-case .callout{margin-top:15px}#boot-case>a{font-size:14px;font-weight:650}
+#boot-case details{margin:10px 0}#boot-case pre{max-height:350px}
+@media(max-width:720px){.facts{grid-template-columns:1fr 1fr}.facts>div{padding:10px}.facts strong{font-size:14px}.checksum{gap:6px}.controls button{padding:7px 10px}}
 @media print{body{background:#fff}header nav,.actions,.controls,details{display:none}section{margin:12px 0;padding:0}main,header,footer{width:100%}.hero{background:#fff;color:#172e29;padding:17px 0}.eyebrow,.hero p{color:#24604c}.hero:after{display:none}article h2{break-after:avoid}.overflow{overflow:visible}table,#matrix{font-size:10px;min-width:0}#matrix button{font-size:10px}tr{break-inside:avoid}.grid{break-inside:avoid}.screens{max-width:620px}pre{white-space:pre-wrap;background:#eef4ee;color:#203b32}}
 </style>
 </head>
 <body>
 <header>
 <div class="brand"><svg viewBox="0 0 64 64" width="40" height="40" aria-hidden="true"><path d="M30 30C15 30 11 24 11 12Q30 12 30 30" fill="#c7f499"/><path d="M33 39Q32 14 54 14Q54 36 33 39" fill="#f8ffed"/><path d="M32 53V31M32 46L15 36M32 51L48 43" fill="none" stroke="#fff" stroke-linecap="round" stroke-width="4"/><circle cx="15" cy="36" r="4" fill="#c7f499"/><circle cx="48" cy="43" r="4" fill="#c7f499"/></svg>Canopy</div>
-<nav><a href="#matrix-section">版本矩阵</a><a href="#android">冷启动</a><a href="#bytes">透明压缩</a><a href="#crypt">加密测试</a><a href="#rom">移植报告</a></nav>
+<nav><a href="#android">快照启动</a><a href="#matrix-section">版本矩阵</a><a href="#app">App</a><a href="#bytes">透明压缩</a><a href="#crypt">加密测试</a><a href="#rom">移植报告</a></nav>
 </header>
 <main>
 <div class="hero">
 <div class="eyebrow">ANDROID  /  GKI  /  BTRFS</div>
-<h1>Android GKI 上的 Btrfs<br>整卷挂载与加密验证</h1>
-<p>RMX3701 已用临时内核验证 Btrfs，系统仍运行在原有的加密 F2FS 上。Canopy 默认使用免 Root 私有卷。实验内核支持的标准加密策略与该机的硬件要求仍有差距。</p>
-<div class="actions"><a href="https://github.com/csbxd/Canopy-Btrfs/releases/tag/v0.2.0">获取 Android 应用</a><a href="https://github.com/csbxd/Canopy-Btrfs">查看完整源码</a></div>
+<h1>从 Btrfs 快照启动 Android<br>应用数据会回到哪一步？</h1>
+<p>在 Android 16 虚拟机上，整个 /data 使用 Btrfs。恢复分支读回了旧的 Zstd 设置，原卷仍保留 LZO。RMX3701 真机只测试了独立 Btrfs 卷，系统继续使用加密 F2FS。</p>
+<div class="actions"><a href="https://github.com/csbxd/Canopy-Btrfs/releases/tag/v0.3.0">下载 Canopy 0.3.0</a><a href="https://github.com/csbxd/Canopy-Btrfs">查看完整源码</a></div>
 </div>
 <div class="grid">
-<div class="cell"><b>真机 · 5.10.276</b><span>只从内存启动一次。活动 boot 分区摘要不变，屏幕修复正常，SELinux 保持 Enforcing。</span></div>
+<div class="cell"><b>RMX3701 · 5.10.276</b><span>临时内核能挂载 Btrfs。App 保留数据升级，屏幕修复模块文件未改变，SELinux 保持 Enforcing。</span></div>
 <div class="cell"><b id="case-count">ARM64 客体</b><span>独立测试子卷直挂与 F2FS 镜像。测量文件系统能力，客体运行 Linux 测试程序，不包含完整 Android 框架。</span></div>
-<div class="cell"><b>RMX3701 的 /data · F2FS</b><span>普通应用只接触主动导入的文件。管理系统卷需要预装 Btrfs 与专用管理挂载点。</span></div>
+<div class="cell"><b>并发写回 · 32 轮</b><span>修复文件区段更新冲突后，四核客体重复运行 32 轮。每轮比较重挂载后的活动卷、只读快照和可写克隆。</span></div>
 </div>
+<section id="android">
+<div class="row"><h2 id="boot-heading">五次冷启动</h2><div class="controls" id="avd-controls"></div></div>
+<p id="boot-intro"></p>
+<div class="cycle" id="boot-path"></div>
+<div id="boot-case" aria-live="polite"></div>
+<div class="legend"><span>元数据盘始终独立。虚拟用户未设锁屏密码。未验证手机的硬件封装密钥与 OTA。</span><a href="https://github.com/csbxd/Canopy-Btrfs/tree/main/experimental/android">复现实验</a></div>
+</section>
 <section id="matrix-section">
 <div class="row"><h2>各分支能做到什么</h2><div class="controls" id="page-controls"><button data-page="0" aria-pressed="true">全部</button><button data-page="4096" aria-pressed="false">4 KiB 页</button><button data-page="16384" aria-pressed="false">16 KiB 页</button></div></div>
 <p>这些是从各分支 gki_defconfig 衍生、启用 Btrfs 的测试内核。下表不含外部 fscrypt 移植。选择分支名可查看原始返回码和源码链接。</p>
@@ -120,13 +135,6 @@ footer{padding:24px 0 42px;font-size:13px;color:var(--muted)}
 <div class="callout">16 KiB 页的 6.6 和 6.12 可以读写 4 KiB 扇区，但内核明确标为实验性。反向将 16 KiB 扇区镜像交给 4 KiB 页的 5.10 或 6.18 时，两者都拒绝挂载。遇到这种错误不要直接格式化。</div>
 <div class="legend"><span>ENOTTY 表示该文件系统没有实现此次策略查询接口。</span><span>DM 重建额外测试 dm-default-key 映射。加密测试使用合成密钥，不涉及真实 KeyMint。</span></div>
 </section>
-<section id="android">
-<div class="row"><h2>从快照恢复后能读到哪个版本</h2><div class="controls" id="avd-controls"></div></div>
-<p id="boot-intro"></p>
-<div class="cycle" id="boot-path"></div>
-<div id="boot-case" aria-live="polite"></div>
-<div class="legend"><span>仅在虚拟机关机后创建外层快照。元数据盘始终独立。</span><a href="https://github.com/csbxd/Canopy-Btrfs/tree/main/experimental/android">复现实验</a></div>
-</section>
 <section id="bytes">
 <div class="row"><h2>压缩效果取决于内容</h2><div class="controls" id="data-controls"><button data-file="corpus.txt" aria-pressed="true">变化日志</button><button data-file="corpus.gz" aria-pressed="false">已压缩的 gzip 包</button></div></div>
 <p id="corpus-intro"></p><div id="bars"></div><p id="corpus-detail" aria-live="polite" class="callout"></p>
@@ -136,12 +144,12 @@ footer{padding:24px 0 42px;font-size:13px;color:var(--muted)}
 <h2>实验内核中的加密与快照</h2>
 <p>在 Btrfs 上启用标准 fscrypt v2，写入 4 MiB Zstd 样本，创建快照和可写克隆。完全卸载，再挂载后分别装载两把临时密钥，核对当前、快照、克隆三个版本。</p>
 <div class="overflow"><table><thead><tr><th>客体内核</th><th>双密钥</th><th>已加密区段</th><th>区段占用</th><th>重挂读回</th><th>Reflink</th><th>加密文件 fs-verity</th><th>IV_INO_LBLK_64</th></tr></thead><tbody id="experiments"></tbody></table></div>
-<p class="callout"><strong>不可直接迁移手机。</strong> 设备所需的优化标志返回 EINVAL。所有测试都没有验证真实硬件封装密钥、UFS 密钥槽或 Android 凭据解锁，不能据此更改手机加密参数。</p>
+<p class="callout"><strong>不可直接迁移手机。</strong> 设备所需的优化标志返回 EINVAL。尚未验证真实硬件封装密钥、UFS 密钥槽或锁屏密码变化，不能据此更改手机加密参数。</p>
 </section>
 <section id="app">
-<h2>同一个应用，三种存储范围</h2>
+<h2>Canopy 0.3.0 · 三种存储范围</h2>
 <p>默认私有卷只操作导入的副本。授权 Root 后可使用设备内核上的独立实验卷。系统卷入口在 F2FS 上拒绝操作，已配置的 Btrfs 系统卷也不开放在线整卷恢复。</p>
-<div class="screens"><img src="@@OVERVIEW@@" alt="应用私有卷概览与压缩策略"><img src="@@FILES@@" alt="文件的实际压缩和区段引用"><img src="@@SNAPSHOTS@@" alt="可浏览的只读快照"></div>
+<p id="scan"></p><div class="screens"><img src="@@OVERVIEW@@" alt="应用私有卷概览与压缩策略"><img src="@@SNAPSHOTS@@" alt="可浏览的只读快照"><img src="@@COMPARE@@" alt="按文件名配对、按字节对比的快照差异"></div>
 <div class="legend"><span>界面取自 RMX3701 上独立的测试包，仅包含合成数据。</span><a href="https://github.com/csbxd/Canopy-Btrfs/blob/main/app/README.md">使用与构建</a></div>
 </section>
 <section id="rom"><article>@@ARTICLE@@</article></section>
@@ -162,6 +170,11 @@ function activate(row,tr){
  const pane=$("#case"),d=row.direct,c=d.capabilities;
  pane.replaceChildren(node("strong",d.kernel+"   ·   "+(d.page_size/1024)+" KiB"));
  pane.append(node("p","只读写入 errno "+d.readonly_errno+"，策略查询 errno "+c.fscrypt_policy_errno+"，fs-verity errno "+(c.fsverity_errno??"无")+"，项目 ID 设置 errno "+(c.fssetxattr_errno??"无")+"，casefold 设置 errno "+(c.casefold_errno??"无")+"。"+(d.live_delete_by_id?"按子卷 ID 删除可用。":"系统卷禁止按名称回退删除。")));
+ const report=data.health.find(x=>x.branch===row.ref);
+ if(report){
+  pane.append(node("p","直接嵌套子卷 "+report.health.nestedSubvolumes+" 个，未进入父快照。扇区 "+bytes(report.health.sectorSize)+"，节点 "+bytes(report.health.nodeSize)+"。"+(report.strict_pass?"此轮未记录 CPU 警告。":"启动时出现 "+report.warning_count+" 次 debugfs 内核警告。虽然存储检查已完成，严格无警告检查未通过。"),report.strict_pass?"muted":"no"));
+  pane.append(link(base+"volume-health.json","设备计数与警告"))
+ }
  const branch=row.ref.replace(/-16k$/,"");
  pane.append(link("https://android.googlesource.com/kernel/common/+/"+data.refs[branch]+"/arch/arm64/configs/gki_defconfig","锁定的内核源码"));
  pane.append(link(base+"qemu/"+row.ref+".json","直接挂载记录"));
@@ -214,37 +227,73 @@ data.experiment.forEach(r=>{
  val(tr,r.additional_controls.verity_enable_measure_reopen,"通过","EOPNOTSUPP");
  val(tr,r.android_iv_ino_lblk_64_accepted,"支持","EINVAL");$("#experiments").append(tr);
 });
-function android(mode) {
+const profiles={
+  btrfs:["原生子卷","desktop-app-v3","Android 16 直接挂载 Btrfs。选一个启动步骤，查看卷内的测试文件和已安装的 Canopy 0.3.0。整个过程只使用一份 userdata。"],
+  f2fs:["分层 F2FS","desktop-f2fs-v2","相同的 6.18.39 测试内核。Android 看到加密 F2FS。只有在关机后，主机才对外层 Btrfs 上的整份虚拟盘做只读快照和克隆。"],
+  users:["后台用户","users-btrfs","第二用户在后台运行。每一次桌面启动都在用户 0 保持前台的情况下，启动用户 10，停止并重新解锁，再读取 vold 的四项目录策略。"],
+  ext4:["SDK 原盘","avd36-ext4","原始 AOSP SDK 的内核和 ext4 配置。使用主机 Btrfs 保存关机后的整盘恢复点。只测试设备加密存储初始化。"],
+  rejected:["失败对照","avd36-rejected","保留 SDK 原有的 ext4 配置，把一份新建的 Btrfs 子卷作为 userdata 提供给它，并使用全新元数据盘。"]
+};
+function smallFact(root,heading,value){
+ const item=node("div");item.append(node("span",heading),node("strong",value));root.append(item)
+}
+function android(mode){
  const panel=$("#boot-case"),path=$("#boot-path"),test=data.android[mode],intro=$("#boot-intro");
- path.replaceChildren();panel.replaceChildren();path.hidden=mode==="rejected";
+ $("#boot-heading").textContent=mode==="rejected"?"挂载失败对照":"五次冷启动";
+ path.replaceChildren();panel.replaceChildren();path.hidden=mode==="rejected";intro.textContent=profiles[mode][2];
+ const target=base+"android/"+profiles[mode][1]+".json";
  if(mode==="rejected"){
-  intro.textContent="保持原始 SDK 的 ext4 配置，给测试设备提供新建的 Btrfs 子卷和新元数据盘。"
-  panel.append(node("p","系统未能按 ext4 挂载，用户 0 初始化失败。错误原因为 "+test.reason+"。测试盘前后摘要"+(test.test_disk_unchanged?"一致":"发生改变")+"，只读检查"+(test.offline_check_passed?"通过":"未通过")+"。这个结果不能保证手机的失败处理也会保留数据。","callout"));
-  panel.append(link(base+"android/avd36-rejected.json","失败对照记录"));return;
+  panel.append(node("p","原有 ext4 探测失败，用户 0 无法初始化。原因是 "+test.reason+"。本轮虚拟盘摘要"+(test.test_disk_unchanged?"未改变":"已改变")+"，只读检查"+(test.offline_check_passed?"通过":"未通过")+"。厂商 ROM 可能触发格式化，不能用这次结果推断真机安全。","callout"));
+  panel.append(link(target,"失败对照记录"));return
  }
- const direct=mode==="btrfs";
- intro.textContent=direct?"实验内核在 Android 16 中将 Btrfs 活动子卷直接挂到 /data。外层磁盘快照与内层子卷快照分别验证。":"Android 16 虚拟设备运行自己的 init 和 vold。外层 Btrfs 子卷保存完整虚拟磁盘，Android 内部使用加密 ext4。选择任一步查看实测值。";
- const summary=["首次写入","改写活动盘","重启复核","快照克隆","切回活动盘"];
- const v1=test.runs[0].after_sha256;
+ const direct=test.host_snapshot===false, stages=direct?["首次写入","更新原卷","准备分支","从克隆启动","切回原卷"]:["首次写入","更新原盘","重启复核","从克隆启动","切回原盘"];
+ const versions=[test.runs[0].after_sha256,test.runs[1].after_sha256,test.runs[3].after_sha256];
+ const version=sha=>!sha?"未写入":["版本一","版本二","版本三"][versions.indexOf(sha)]||"未识别";
+ const steps=["安装应用，写入样本并创建只读快照。","在原卷改为 LZO，快照保留 Zstd。","从只读快照创建可写克隆，选为下次启动卷。","读回 Zstd 后改为 Zlib，原卷上的 LZO 不受影响。","重新打开原卷，确认仍为 LZO。"];
  test.runs.forEach((row,i)=>{
-  const btn=node("button");btn.append(node("span","0"+(i+1)+"  "+summary[i]),node("strong",row.after_sha256===v1?"版本一":"版本二"),node("code",row.after_sha256.slice(0,10)+"…"));
+  const n=row.native_btrfs,app=n?.app,s=n?.selection;
+  const btn=node("button"),mount=row.mount_options.split(",").find(o=>o.startsWith("subvolid="))?.split("=")[1];
+  const from=app?.private_policy_before,to=app?.private_policy_after;
+  const sequence=from===to?to:from+" → "+to;
+  btn.append(node("span","0"+(i+1)+"   "+stages[i]),node("strong",app?sequence:version(row.after_sha256)),node("code",mount?"子卷 #"+mount:row.after_sha256.slice(0,10)+"…"));
   btn.onclick=()=>{
-   path.querySelectorAll("button").forEach(n=>n.setAttribute("aria-pressed",String(n===btn)));
-   panel.replaceChildren(node("strong",row.kernel+"  ·  "+row.fs+"  ·  "+summary[i]));
-   panel.append(node("p","用户 0 初始化"+(row.init_user0?"通过":"失败")+"，文件加密"+(row.fbe?"开启":"未开启")+"，元数据加密"+(row.metadata_encryption?"开启":"未开启")+"，SELinux "+(row.selinux_enforcing?"Enforcing":"未验证")+"。"));
-   if(row.native_btrfs){const u=row.native_btrfs.sample;panel.append(node("p","已加密区段 "+u.encrypted_extents+" / "+u.extents+"，样本 "+bytes(u.logical)+"，Zstd 引用 "+bytes(u.referenced)+"。"))}
-   panel.append(node("p","采样时"+(row.boot_completed_observed?"已":"尚未")+"观察到 Android 完整启动，"+(row.ce_available_observed?"已":"尚未")+"观察到用户 0 凭据加密存储可用。只使用虚拟测试密钥。","callout"));
-   const more=node("details");more.append(node("summary","查看本轮状态和 SHA-256"),node("pre",JSON.stringify(row,null,2)));panel.append(more,link(base+"android/avd36-"+mode+".json","本组原始记录"));
+   path.querySelectorAll("button").forEach(t=>t.setAttribute("aria-pressed",String(t===btn)));
+   const grid=node("div",undefined,"facts");
+   smallFact(grid,"/data",row.fs.toUpperCase()+(mount?" #"+mount:""));
+   smallFact(grid,"测试文件",row.before_sha256!==row.after_sha256&&row.before_sha256?version(row.before_sha256)+" → "+version(row.after_sha256):version(row.after_sha256));
+   smallFact(grid,"用户 0",row.framework?.user0==="RUNNING_UNLOCKED"?"已解锁":"DE 就绪");
+   smallFact(grid,"关机时卸载",row.clean_shutdown?"通过":"未通过");
+   panel.replaceChildren(grid);
+   if(app){
+    const previous=app.private_before_sha256,ref=i===3?0:i===4?2:i-1;
+    const prior=test.runs[ref]?.native_btrfs.app.private_after_sha256;
+    const proof=i===0?"本次应用停止后的镜像摘要将用作版本一的参照。":"打开应用前，私有卷 SHA-256 "+(previous===prior?"与第 "+(ref+1)+" 次关机前一致":"与预期不符")+"。";
+    panel.append(node("p",steps[i]+" "+proof,"callout"));
+    const line=node("div",undefined,"checksum");
+    line.append(node("span",previous?"打开前的完整镜像摘要":"首次写入后的完整镜像摘要"),node("code",previous||app.private_after_sha256));
+    panel.append(line);
+   }
+   if(s)panel.append(node("p","原卷 #"+s.source_id+"  ·  只读快照 #"+s.snapshot_id+"  ·  可写克隆 #"+s.clone_id+"。"+(s.next_id?"下次启动选择 #"+s.next_id+"。":"原卷和克隆分别保留各自的改动。")));
+   if(mode==="users"){
+    const u=row.background_user,other=data.android.userControl.runs[i].background_user;
+    panel.append(node("p","用户 10 状态为 "+u.user10+"。Btrfs 的 DE / CE 策略为 "+u.policy+"，F2FS 对照为 "+other.policy+"。"));
+    panel.append(node("p","切换前台是另一项测试，两种虚拟产品均在 SwiftShader 图形调用过程中重启了 system_server。该项未通过。","callout"));
+    panel.append(link(base+"android/foreground.json","前台切换对照"),document.createTextNode("  ·  "),link(base+"android/users-f2fs.json","F2FS 后台记录"))
+   }
+   if(n){const u=n.sample;panel.append(node("p","合成样本 "+bytes(u.logical)+"，已加密区段 "+u.encrypted_extents+" / "+u.extents+"，Zstd 引用 "+bytes(u.referenced)+"。"))}
+   panel.append(node("p",row.kernel+"。文件与元数据加密"+(row.fbe&&row.metadata_encryption?"均开启":"未核实")+"，SELinux "+(row.selinux_enforcing?"Enforcing":"未核实")+"。"+(row.boot_completed_observed&&row.ce_available_observed?"已启动至 Launcher3，用户 0 的 CE 存储可用。":"未要求启动到桌面或解锁 CE。")));
+   const more=node("details");more.append(node("summary","查看该轮挂载参数和完整记录"),node("pre",JSON.stringify(row,null,2)));panel.append(more,link(target,"打开 GitHub 实测记录"));
   };
   path.append(btn)
  });
  path.children[3].click()
 }
-for(const [key,label] of [["btrfs","Btrfs 直挂"],["ext4","ext4 对照"],["rejected","失败对照"]]){
- if(!data.android[key])continue;
+for(const [key,[label]] of Object.entries(profiles)){
  const b=node("button",label);b.dataset.profile=key;$("#avd-controls").append(b)
 }
 group("#avd-controls",b=>android(b.dataset.profile));$("#avd-controls button").click();
+const scan=data.app.kernel_image_test.scrub;
+$("#scan").textContent="真机内核实验卷的 Scrub 检查了 "+bytes(scan.dataBytes)+" 数据和 "+bytes(scan.treeBytes)+" 元数据，"+(scan.clean?"本次未报告异常。":"存在待核查项。")+"仅校验独立镜像，不代表全机存储状况。";
 render(0);chart("corpus.txt");
 </script>
 </body>

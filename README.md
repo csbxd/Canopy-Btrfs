@@ -2,7 +2,7 @@
 
 Canopy 是一款 ARM64 Android 应用，也是一个可复现的存储实验项目。默认在应用私有镜像里运行 Linux 6.18 的 Btrfs 实现，无需 Root。可以导入、导出、创建只读快照、单文件恢复、整卷恢复、透明压缩、重写压缩、reflink 快速复制，也可将私有卷从 512 MiB 扩容至 4 GiB。0.3.0 增加了逐字节快照对比、单设备错误计数和独立卷 Scrub。
 
-[整卷接管研究](docs/userdata.md) · [下载 APK](https://github.com/csbxd/Canopy-Btrfs/releases/download/v0.3.0/Canopy-0.3.0-arm64-v8a.apk) · [完整源码与校验](https://github.com/csbxd/Canopy-Btrfs/releases/tag/v0.3.0) · [使用与构建](app/README.md) · [Android 设备测试](evidence/device/app.md) · [内核实验](kernel/README.md) · [应用 UID 回归测试](tests/android/README.md)
+[整卷接管研究](docs/userdata.md) · [下载 APK](https://github.com/csbxd/Canopy-Btrfs/releases/download/v0.3.0/Canopy-0.3.0-arm64-v8a.apk) · [完整源码与校验](https://github.com/csbxd/Canopy-Btrfs/releases/tag/v0.3.0) · [离线报告](https://github.com/csbxd/Canopy-Btrfs/releases/download/v0.3.0/Canopy-report.html) · [使用与构建](app/README.md) · [Android 设备测试](evidence/device/app.md) · [内核实验](kernel/README.md) · [应用 UID 回归测试](tests/android/README.md)
 
 <p align="center">
   <img src="docs/screens/overview.png" width="31%" alt="卷概览与透明压缩">
@@ -10,7 +10,7 @@ Canopy 是一款 ARM64 Android 应用，也是一个可复现的存储实验项�
   <img src="docs/screens/compare.png" width="31%" alt="快照对比与存储变化">
 </p>
 
-**虚拟整卷进展**　[Android 16 虚拟产品](experimental/android/README.md)已在定制的 Android 17 ACK 6.18.39 上把 Btrfs 直接挂到 `/data`。[五次完整冷启动](evidence/android/desktop-app-v3.json)使用同一份 userdata，从原生快照的可写克隆启动后切回原卷。每次都进入桌面，用户 0 的凭据加密存储可用，关机时正常卸载。[F2FS 分层对照](evidence/android/desktop-f2fs-v2.json)也通过五轮。测试用户无锁屏密码。未验证手机硬件封装密钥、凭据变更或 OTA。
+**虚拟整卷进展**　[Android 16 虚拟产品](experimental/android/README.md)已在定制的 Android 17 ACK 6.18.39 上把 Btrfs 直接挂到 `/data`。[五次完整冷启动](evidence/android/desktop-app-v3.json)使用同一份 userdata，从原生快照的可写克隆启动后切回原卷。每次都进入桌面，用户 0 的凭据加密存储可用，关机时正常卸载。[F2FS 分层对照](evidence/android/desktop-f2fs-v2.json)也通过五轮。测试用户无锁屏密码。后台第二用户完成了解锁和启停，[前台切换](evidence/android/foreground.json)在两种配置上均触发图形服务故障。未验证手机硬件封装密钥、凭据变更或 OTA。
 
 [真机 0.3.0 回归](evidence/device/rmx3701-app-v3.json)和[四核并发写入测试](evidence/android/repeated-writes.json)分开记录。并发写回曾使第一版实验内核中止事务，加入文件级同步后复测了 32 轮。请使用当前的完整实验补丁。系统卷移植仍处于研究阶段。
 
@@ -38,7 +38,7 @@ Canopy 是一款 ARM64 Android 应用，也是一个可复现的存储实验项�
 
 九条版本化分支和独立的 [android-mainline 7.3.0 对照](evidence/qemu/android-mainline.json)均已完成 4 KiB 页的 ARM64 QEMU 挂载、只读快照、离线选卷回退、F2FS 分层以及合成 dm-default-key 验证。Android 15、16、17 另有 [16 KiB 页和磁盘扇区大小对照](evidence/geometry)。[元数据加密对照](evidence/metadata)只使用一次性测试密钥。设备实际要求的硬件封装和 IV 策略未被实验移植支持。请勿将任何开发内核当作量产 ROM 的替换镜像。
 
-使用 Python 3 和 markdown-it-py 运行 `python3 tools/report.py`，可在 build/Canopy-report.html 生成带有页大小筛选、压缩对照图和源码链接的离线报告。
+使用 Python 3 和 markdown-it-py 运行 `python3 tools/report.py`，可在 build/Canopy-report.html 生成含有五次冷启动时间线、应用卷哈希、页大小筛选、压缩对照图和源码链接的离线报告。
 
 ## 复跑源码核对
 
