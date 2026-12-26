@@ -13,6 +13,8 @@ use crate::{
 };
 pub(super) const ROUNDS: &[&str] = &[
     "seed",
+    "cut-dirty",
+    "reopen",
     "recover",
     "confirm",
     "return",
@@ -28,13 +30,13 @@ pub(super) const ROUNDS: &[&str] = &[
     "cut-accepted",
 ];
 
-fn action(args: &[&str]) -> Result<Value> {
+pub(super) fn action(args: &[&str]) -> Result<Value> {
     run_at(TOP, "/data", args, |_| {})
 }
 fn string<'a>(record: &'a Value, k: &str) -> Result<&'a str> {
     record[k].as_str().ok_or_else(|| bad("missing trial field"))
 }
-fn mount_active(what: &Value, version: usize) -> Result<Fd> {
+pub(super) fn mount_active(what: &Value, version: usize) -> Result<Fd> {
     mount(LOOP, "/data", "btrfs", "subvol=@userdata,notreelog")?;
     let data = Fd::root("/data")?;
     let actual = data.info()?;
@@ -63,7 +65,7 @@ fn arm() -> Result<Value> {
         string(&s["snapshots"][0], "uuid")?,
     ])
 }
-fn healthy(v: &Volume) -> Result<Value> {
+pub(super) fn healthy(v: &Volume) -> Result<Value> {
     let h = v.data.health()?;
     ensure(
         h["devices"] == 1
@@ -181,7 +183,7 @@ fn inspect_after_mount(round: &str, before: &Value) -> Result<Value> {
     Ok(s)
 }
 
-fn stop(point: &str) -> ! {
+pub(super) fn stop(point: &str) -> ! {
     if fs::write("/event", point).is_ok() {
         // SAFETY: only this disposable child, never PID 1.
         unsafe {
@@ -192,6 +194,7 @@ fn stop(point: &str) -> ! {
 }
 fn fault(round: &str) -> Result<()> {
     let trigger = match round {
+        "cut-dirty" => return ordinary::dirty(),
         "cut-before" => "before-exchange",
         "cut-rename" => "exchange-before-sync",
         "cut-after" => "after-exchange",
@@ -271,7 +274,10 @@ fn interrupt(round: &str) -> Result<String> {
 }
 
 pub(super) fn exercise(round: &str, file: &File) -> Result<(Value, Option<Vec<u8>>)> {
-    let before = if round == "seed" {
+    if round == "reopen" {
+        return Ok((ordinary::reopen()?, None));
+    }
+    let before = if matches!(round, "seed" | "cut-dirty") {
         Value::Null
     } else {
         inspect().ctx("input")?
@@ -285,15 +291,20 @@ pub(super) fn exercise(round: &str, file: &File) -> Result<(Value, Option<Vec<u8
     ensure(sparse::pack(file)? == saved, "backing pages still changing")?;
     let mounted = !empty_data(&fs::read_to_string("/proc/self/mountinfo")?);
     ensure(
-        mounted == (round == "cut-trial"),
+        mounted == matches!(round, "cut-trial" | "cut-dirty"),
         "unexpected /data visibility",
     )?;
+    let live = if round == "cut-dirty" {
+        ordinary::observed()?
+    } else {
+        Value::Null
+    };
     if mounted {
         umount("/data")?;
     }
     Ok((
         json!({"before":before,"event":point,"interrupted":true,"signal":libc::SIGKILL,
-        "data_mounted_at_cut":mounted,"sampled_before_unmount":true,"identical_reads":2}),
+        "ordinary":live,"data_mounted_at_cut":mounted,"sampled_before_unmount":true,"identical_reads":2}),
         Some(saved),
     ))
 }

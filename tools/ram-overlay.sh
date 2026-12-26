@@ -10,7 +10,7 @@ src=$(realpath "${4:?bounded Canopy Android sparse file}")
 dest=$(realpath -m "${5:?new output cpio}")
 test ! -e "$dest" && test ! -L "$dest" || exit 1
 case "$round" in
-    seed|recover|confirm|return|final|cut-before|cut-rename|cut-after|cut-revert|cut-reverted|cut-mount|cut-trial|cut-accept|cut-accepted) ;;
+    cut-dirty|reopen|seed|recover|confirm|return|final|cut-before|cut-rename|cut-after|cut-revert|cut-reverted|cut-mount|cut-trial|cut-accept|cut-accepted) ;;
     *) echo 'Unknown round' >&2; exit 1;;
 esac
 test -f "$src" && test "$(stat -c %s "$src")" -le 8384512 || exit 1

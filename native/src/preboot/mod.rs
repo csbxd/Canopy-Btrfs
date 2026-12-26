@@ -2,6 +2,7 @@
 //! A temporary rdinit storage test. The Android /init file and its arguments
 //! are left in place. Only the child gets the lab mounts and synthetic root.
 //! There is no device selector, script interpreter, network or physical disk.
+mod ordinary;
 mod sparse;
 mod trial;
 use crate::{
