@@ -1377,7 +1377,10 @@ fn default_storage_mode_recovers_android_on_the_published_kernel_images() {
 
 #[test]
 fn storage_restart_discards_actual_pending_writes_before_mounting_again() {
-    for (version, kind) in [("66", "partial"), ("612", "loss"), ("618", "loss")] {
+    for (version, kind) in ["66", "612", "618"]
+        .into_iter()
+        .flat_map(|v| ["loss", "partial"].map(move |case| (v, case)))
+    {
         let d = json(&format!("recovery/cache-{version}-{kind}.json"));
         let control = json(&format!("recovery/ack-{version}.json"));
         check_wal_restart(&d, false);
