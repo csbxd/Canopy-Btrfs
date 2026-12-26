@@ -2,6 +2,8 @@
 mod btrfs;
 #[cfg(not(feature = "lkl"))]
 mod lab;
+#[cfg(feature = "guest")]
+mod layer;
 #[cfg(not(feature = "lkl"))]
 mod live;
 #[cfg(feature = "lkl")]

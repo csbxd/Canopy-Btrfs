@@ -8,5 +8,5 @@ timeout "${CANOPY_TIMEOUT:-180}" qemu-system-aarch64 -machine virt,gic-version=3
   -cpu max -accel tcg -smp 2 -m 3072 -nodefaults -display none -nic none -serial stdio \
   -no-reboot -kernel "$image" -initrd "$initrd" \
   -append 'console=ttyAMA0 earlycon=pl011,0x9000000 rdinit=/init loglevel=6 panic=1' > "$log" 2>&1 || { tail -30 "$log"; exit 1; }
-if ! grep -q 'CANOPY_PASS ' "$log";then tail -35 "$log";exit 1;fi
-sed -n 's/^.*CANOPY_PASS //p' "$log" | tr -d '\r' | jq -ec 'select(.mount=="/data" and .old_content_preserved and .writable_clone and .readonly_errno==30 and .remount_and_delete and .nested_excluded)'
+if grep -qE 'Kernel panic|BUG:|CANOPY_FAIL|Oops:|KASAN:|Unable to handle kernel' "$log" || ! grep -q 'CANOPY_PASS ' "$log";then tail -35 "$log";exit 1;fi
+sed -n 's/^.*CANOPY_PASS //p' "$log" | tr -d '\r' | jq -ec 'select(.mount=="/data" and ((.old_content_preserved and .writable_clone and .readonly_errno==30 and .remount_and_delete and .nested_excluded) or (.offline_snapshot and .new_and_old_versions_verified and .synthetic_fscrypt_v2_domains==2) or (.standard_v2_roundtrip and .snapshot_after_remount and .read_only_errno==30)))'

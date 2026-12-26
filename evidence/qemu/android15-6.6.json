@@ -42,6 +42,8 @@
   ],
   "dense_stored": 4194304,
   "kernel": "6.6.165-4k-canopy",
+  "live_command_gate": true,
+  "live_delete_by_id": true,
   "mount": "/data",
   "nested_excluded": true,
   "old_content_preserved": true,

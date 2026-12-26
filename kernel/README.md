@@ -29,3 +29,18 @@ tests/qemu.sh build/obj/arch/arm64/boot/Image build/lab.cpio.gz build/qemu.log
 Rust init 仅在 PID 1 且存在专用标记的虚拟机内把测试盘挂在 `/data`。QEMU 不连接真实硬盘或网络。镜像顶层是 ID 5，子卷 `@userdata` 与仅 root 可读的 `.canopy` 目录平级，快照放在后者中。内核挂载测试包含目录压缩属性、Btrfs 区段检查、读写校验、只读快照、可写克隆、嵌套子卷边界、重挂载和删除。额外测量 fscrypt 策略查询、fs-verity、项目 ID 和 casefold 位的支持情况。测试通过不代表这些 Android 特性全部可用。
 
 手机端的 `device-lab` 只接受固定私有测试目录中的空白 256 MiB 普通文件。它先隔离挂载命名空间，测试挂载点是目录内的 data-test，绝不覆盖手机的 `/data`。该功能要求设备已具备内建 Btrfs 和合法授权的管理员权限，不适用于原厂缺少 Btrfs 的系统。
+
+## 分层试验
+
+将上面构造 initramfs 的命令末尾增加 `layer`。需要支持 Android 配置的 make_f2fs，或者设置 MKFS_F2FS 为对应命令。脚本仅格式化刚创建的临时文件。内层 F2FS 固定为 4096 B 块，故此试验首先面向 4 KiB 页的客体。
+
+```bash
+tests/initrd.sh build/obj/usr/gen_init_cpio target/aarch64-unknown-linux-musl/release/canopy build/layer.cpio.gz layer
+tests/qemu.sh build/obj/arch/arm64/boot/Image build/layer.cpio.gz build/layer.log
+```
+
+在全新的 Btrfs 子卷中放置一个 144 MiB 的稀疏 F2FS 镜像，将内层文件系统挂到虚拟机的 /data。分别给两组测试目录安装一次性生成的 fscrypt v2 策略，写入两份 4 MiB 样本。同步并完全卸载内层之后，给外层打只读快照，改写活动版本，再从快照创建可写克隆。逐个挂载克隆和活动版本，分别重装测试密钥，检查读出的字节与预期相同。
+
+此路径说明可以在完整卸载内层后获得一致的镜像副本。单独对仍被使用的镜像做外层快照不能保证内层应用状态一致。客体中没有 KeyMint、真实锁屏凭据、UFS 硬件封装密钥、dm-default-key 或 Android 用户空间。隔离单元只是模拟的两个目录，不代表真实 Direct Boot 解锁流程。保留相同算法和 IV 标志并不意味着可以复用手机的密钥，或无损迁移正在使用的分区。测试从未读取真实加密材料。
+
+可选的 `native-v7` 客体供单独移植上游实验补丁的内核使用。它检查标准 v2 策略与设备策略标志，执行双密钥写入、快照、重挂载、克隆及逐字节读回。未经移植的 ACK 不具备该功能。所有实验仅在合成卷中执行。

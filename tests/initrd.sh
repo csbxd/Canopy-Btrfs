@@ -22,4 +22,12 @@ file /canopy-guest marker 0400 0 0
 file /init init 0755 0 0
 file /lab/volume.img volume 0600 0 0
 LIST
+if [[ "${4:-}" == layer ]];then
+    truncate -s 144M f2fs.raw
+    "${MKFS_F2FS:-make_f2fs}" -g android -b 4096 -w 4096 -t 0 -O encrypt,extra_attr,project_quota,verity,casefold -C utf8 -l SYNTHETIC f2fs.raw >&2
+    echo 'file /lab/f2fs.raw f2fs.raw 0600 0 0' >>list
+fi
+if [[ "${4:-}" == native-v7 ]];then
+    echo 'file /lab/experimental-v7 marker 0400 0 0' >>list
+fi
 "$gen" list | gzip -1n > "$out"

@@ -42,7 +42,7 @@ fn private_namespace() -> Result<()> {
     }
     Ok(())
 }
-fn mount(src: &str, to: &str, kind: &str, options: &str) -> Result<()> {
+pub(crate) fn mount(src: &str, to: &str, kind: &str, options: &str) -> Result<()> {
     let dev = CString::new(src).unwrap();
     let dst = CString::new(to).unwrap();
     let ty = CString::new(kind).unwrap();
@@ -62,7 +62,7 @@ fn mount(src: &str, to: &str, kind: &str, options: &str) -> Result<()> {
     }
     Ok(())
 }
-fn umount(path: &str) -> Result<()> {
+pub(crate) fn umount(path: &str) -> Result<()> {
     let to = CString::new(path).unwrap();
     unsafe {
         code(libc::umount2(to.as_ptr(), 0))?;
@@ -76,7 +76,7 @@ fn check_private(path: &str) -> Result<()> {
     }
     Ok(())
 }
-fn loop_device(img: &File) -> Result<(File, String)> {
+pub(crate) fn loop_device(img: &File) -> Result<(File, String)> {
     let control = OpenOptions::new()
         .read(true)
         .write(true)
@@ -133,7 +133,7 @@ fn loop_device(img: &File) -> Result<(File, String)> {
     }
     err(libc::EBUSY)
 }
-fn capabilities(dir: &Fd) -> Result<Value> {
+pub(crate) fn capabilities(dir: &Fd) -> Result<Value> {
     dir.mkdir("capabilities")?;
     let d = dir.dir("capabilities")?;
     let mut policy = [0u8; 32];
@@ -269,7 +269,12 @@ impl Drop for ScratchDir<'_> {
     }
 }
 fn trial(base: &str, data: &str) -> Result<Value> {
-    let parent = format!("{base}/top");
+    let parent = if data == "/data" {
+        fs::create_dir_all("/mnt")?;
+        "/mnt/canopy".to_string()
+    } else {
+        format!("{base}/top")
+    };
     let _parent_guard = ScratchDir::new(&parent).ctx("new top-level mount point")?;
     let _data_guard = ScratchDir::new(data).ctx("new data mount point")?;
     let image = format!("{base}/volume.img");
@@ -299,6 +304,34 @@ fn trial(base: &str, data: &str) -> Result<Value> {
     let active = Fd::root(data)?;
     let vol = Volume::open(top, Some(active), false).ctx("verify mount")?;
     let mut result = exercise(&vol).ctx("exercise")?;
+    #[cfg(feature = "guest")]
+    if data == "/data" {
+        use crate::live::manage;
+        let initial = manage(&["status"]).ctx("live status")?.unwrap();
+        if initial["engine"] != "userdata" || !initial["files"].as_array().unwrap().is_empty() {
+            return Err(bad("live status scope"));
+        }
+        manage(&["policy", "zlib"])?;
+        let j = manage(&["snapshot", "guest-check"])?.unwrap();
+        if j["policy"] != "zlib"
+            || j["snapshots"][0]["label"] != "guest-check"
+            || manage(&["restore", "anything", "anything"]).is_ok()
+            || manage(&["remove", "foo"]).is_ok()
+        {
+            return Err(bad("live command gate"));
+        }
+        result["live_command_gate"] = json!(true);
+        let name = j["snapshots"][0]["name"].as_str().unwrap();
+        let uuid = j["snapshots"][0]["uuid"].as_str().unwrap();
+        match manage(&["drop", name, uuid]) {
+            Ok(_) => result["live_delete_by_id"] = json!(true),
+            Err(e) if e.to_string().contains("os error 25") => {
+                result["live_delete_by_id"] = json!(false);
+                vol.delete_snapshot(name, uuid)?;
+            }
+            Err(e) => return Err(e),
+        }
+    }
     drop(vol);
     umount(data).ctx("unmount data")?;
     umount(&parent).ctx("unmount top")?;
@@ -345,6 +378,19 @@ pub fn init() -> ! {
         mount("sysfs", "/sys", "sysfs", "")?;
         if !Path::new("/canopy-guest").is_file() {
             return err(libc::EPERM);
+        }
+        if Path::new("/lab/experimental-v7").exists() {
+            return crate::layer::native_experiment();
+        }
+        if Path::new("/lab/f2fs.raw").exists() {
+            return crate::layer::experiment().map(|mut r| {
+                r["kernel"] = json!(
+                    fs::read_to_string("/proc/sys/kernel/osrelease")
+                        .unwrap_or_default()
+                        .trim()
+                );
+                r
+            });
         }
         trial("/lab", "/data")
     })();
