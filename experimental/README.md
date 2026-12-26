@@ -35,3 +35,15 @@ experimental/ack.sh next build/next-crypt
 这些移植修改跨越文件系统、fscrypt 和块层接口，包含不稳定的磁盘格式，与任何量产机的 KMI 兼容性均未承诺。仅允许对可信的单设备合成卷作实验。不要用于 RAID、真实备份、量产镜像、真实用户密钥或实际 OTA 数据。可复现源码不等于测试已通过。运行结果以 [experimental 证据目录](../evidence/experimental) 中对应的 JSON 为准。
 
 开发树的补丁归原作者所有并沿用 Linux 内核的许可。此处引用并锁定原始提交，仓库内维护差异和复现工具，未复制整个 Linux 仓库。应用使用的常规 LKL 代码与上述实验移植互相独立。
+
+## Android 17 首轮实测
+
+对 6.18.39 的实验移植已经在 QEMU 的 Btrfs /data 运行了 [双密钥、Zstd 和快照试验](../evidence/experimental/ack17.json)。32 个区段均带有 fscrypt 标记，总逻辑字节为 4,194,304，引用区段 131,072 字节。重挂载后检查密钥缺席和分步装载，再验证活动版本、只读快照和可写克隆。IV_INO_LBLK_64 策略设置返回 EINVAL。没有测试硬件封装密钥。
+
+这个初始移植改变了跨子系统接口。与同一 ACK 提交的普通 Btrfs 实验内核对比，[导出符号核对](../evidence/experimental/ack17-symbols.json)显示 17,341 个基线导出中有 783 个的版本或元数据改变，另有 8 个新增。与该分支 ARM64 符号清单的并集相交，已有导出中 465 个改变。这个数字不是厂商模块失败数。比较使用同一编译环境与 QEMU 配置，额外开启 BTRFS_EXPERIMENTAL。不能直接拿这份实验内核替换任何设备的原有 GKI。
+
+```sh
+cargo run --locked --example kmi -- baseline/vmlinux.symvers experiment/vmlinux.symvers common/gki/aarch64/symbols
+```
+
+此工具只检查符号版本、类型和命名空间以及清单的重合度。仍应按 [Android 的 ABI 监测流程](https://source.android.com/docs/core/architecture/kernel/abi-monitor)验证结构、允许的变化和目标设备模块。
