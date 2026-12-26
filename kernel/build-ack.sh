@@ -14,7 +14,7 @@ case "${CANOPY_EXPERIMENT:-}" in
     "") ;;
     ack17) export LOCALVERSION=-canopy-fscrypt-lab;;
     next) export LOCALVERSION=-canopy-fscrypt-next;;
-    dw-base|dw-api)
+    dw-base|dw-api|dw-android)
         export LOCALVERSION="-canopy-lab-dwarf-${CANOPY_EXPERIMENT#dw-}"
         export KBUILD_GENDWARFKSYMS_STABLE=1
         ;;
@@ -46,6 +46,16 @@ if [[ ! -e "$out/.config" ]]; then
             "${conf[@]}" -d DEBUG_INFO_NONE -d DEBUG_INFO_REDUCED -d DEBUG_INFO_SPLIT \
               -e DEBUG_INFO_DWARF5 -d GENKSYMS -e GENDWARFKSYMS -d DEBUG_INFO_BTF -d DEBUG_INFO_COMPRESSED_ZSTD -d DEBUG_INFO_COMPRESSED_ZLIB -e DEBUG_INFO_COMPRESSED_NONE
         fi
+        if [[ "$CANOPY_EXPERIMENT" == dw-android ]]; then
+            # AOSP virtual test product. Its SDK ramdisk modules target a
+            # different kernel, so bring up the actual devices as built-ins.
+            [[ "$pages" == 4 ]]
+            "${conf[@]}" -e VIRTIO_MMIO -e VIRTIO_BLK -e VIRTIO_CONSOLE -e VIRTIO_INPUT \
+              -e VIRTIO_DMA_SHARED_BUFFER -e HW_RANDOM_VIRTIO -e VIRTIO_PCI \
+              -e DRM_VIRTIO_GPU -e DRM_VIRTIO_GPU_KMS -e VIRTIO_VSOCKETS \
+              -e ZRAM -e ZSMALLOC -e VIRTIO_NET -e BOOT_CONFIG -e RD_LZ4 \
+              -e DEBUG_INFO_BTF -e EXT4_FS_SECURITY -e EROFS_FS -e FUSE_FS
+        fi
     fi
     make "${opts[@]}" olddefconfig
 fi
@@ -56,6 +66,12 @@ done
 if [[ "${CANOPY_EXPERIMENT:-}" = dw-* ]];then
     grep -qx CONFIG_GENDWARFKSYMS=y "$out/.config"
     grep -qx CONFIG_ANDROID_KABI_RESERVE=y "$out/.config"
+fi
+if [[ "${CANOPY_EXPERIMENT:-}" == dw-android ]]; then
+    for k in VIRTIO_MMIO VIRTIO_BLK VIRTIO_CONSOLE HW_RANDOM_VIRTIO BOOT_CONFIG RD_LZ4 \
+        SECURITY_SELINUX DM_DEFAULT_KEY ANDROID_BINDER_IPC BLK_INLINE_ENCRYPTION_FALLBACK;do
+        grep -qx "CONFIG_$k=y" "$out/.config" || { echo "Missing CONFIG_$k"; exit 1; }
+    done
 fi
 make "${opts[@]}" Image
 if [[ "${CANOPY_EXPERIMENT:-}" = dw-* ]];then

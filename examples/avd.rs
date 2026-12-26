@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Cold-boot an isolated ARM64 SDK test system. The only writable block devices
 //! are freshly created files. No ADB, host network or physical block devices.
+#[path = "avd/direct.rs"]
+mod direct;
 use serde_json::{Value, json};
 use std::{
     env, fs,
@@ -104,6 +106,9 @@ fn stock_images() -> Result<()> {
         bootconfig(fs::read("arm64-v8a/ramdisk.img")?, &cfg),
     )?;
     fs::rename("arm64-v8a/kernel-ranchu", "kernel")?;
+    Ok(())
+}
+fn stock_userdata() -> Result<()> {
     let img = "active/userdata.raw";
     fs::File::create_new(img)?.set_len(4 << 30)?;
     run(
@@ -167,7 +172,7 @@ fn boot(name: &str, disk: &str) -> Result<(Vm, UnixStream)> {
         "-device","virtio-gpu-device,bus=virtio-mmio-bus.26,xres=720,yres=1280",
         "-chardev",&format!("file,id=qlog,path={name}/android.txt"),"-device","virtconsole,bus=qser.0,chardev=qlog,nr=1"
     ]).stdin(Stdio::null()).stdout(Stdio::null()).spawn()?);
-    let deadline = Instant::now() + Duration::from_secs(150);
+    let deadline = Instant::now() + Duration::from_secs(390);
     loop {
         require(
             vm.0.try_wait()?.is_none(),
@@ -318,15 +323,22 @@ fn stage(
             "unexpected SELinux test file label",
         )?;
         let kernel = guest(&mut shell, "uname -r")?;
+        let native = if fs_type == "btrfs" {
+            Some(direct::check(&mut shell, name, &kernel, fields[3])?)
+        } else {
+            None
+        };
         let boot_completed = guest(&mut shell, "getprop sys.boot_completed")? == "1";
         let ce = guest(&mut shell, "getprop sys.user.0.ce_available")? == "true";
-        Ok(
-            json!({"name":name,"kernel":kernel,"fs":fs_type,"mount_options":fields[3],
+        let mut row = json!({"name":name,"kernel":kernel,"fs":fs_type,"mount_options":fields[3],
             "userdata_dm_mapping":true,"fbe":true,"metadata_encryption":true,
             "selinux_enforcing":true,"file_context_verified":true,"init_user0":true,
             "boot_completed_observed":boot_completed,"ce_available_observed":ce,
-            "before_sha256":before,"after_sha256":after}),
-        )
+            "before_sha256":before,"after_sha256":after});
+        if let Some(test) = native {
+            row["native_btrfs"] = test;
+        }
+        Ok(row)
     })();
     let clean = shutdown(name, &mut vm, &mut shell);
     let mut row = result?;
@@ -365,10 +377,21 @@ fn matrix(fs_type: &str) -> Result<Value> {
 }
 fn main() -> Result<()> {
     let args: Vec<_> = env::args_os().skip(1).collect();
-    let [mode, archive, output] = &args[..] else {
-        return Err(io::Error::other("avd ext4 SDK.zip NEW_DIRECTORY"));
+    let (archive, output, product) = match &args[..] {
+        [profile, archive, output] if profile == "ext4" || profile == "reject" => {
+            (archive, output, None)
+        }
+        [profile, archive, output, kernel, apk, meter] if profile == "btrfs" => (
+            archive,
+            output,
+            Some(direct::Product::new(kernel, apk, meter)?),
+        ),
+        _ => {
+            return Err(io::Error::other(
+                "avd ext4|reject SDK.zip NEW_DIRECTORY, or avd btrfs SDK.zip NEW_DIRECTORY KERNEL_OUT Canopy.apk GUEST_BIN",
+            ));
+        }
     };
-    require(mode == "ext4", "unknown test profile")?;
     let archive = PathBuf::from(archive).canonicalize()?;
     verify_sdk(&archive)?;
     mkdir(output)?;
@@ -383,10 +406,20 @@ fn main() -> Result<()> {
         "btrfs",
         &["property", "set", "active", "compression", "zstd"],
     )?;
-    stock_images()?;
-    let result = matrix("ext4")?;
+    let result = if let Some(product) = product {
+        product.prepare()?;
+        matrix("btrfs")?
+    } else {
+        stock_images()?;
+        if args[0] == "reject" {
+            direct::negative_control()?
+        } else {
+            stock_userdata()?;
+            matrix("ext4")?
+        }
+    };
     fs::write("result.json", serde_json::to_string_pretty(&result)? + "\n")?;
-    eprintln!("All five storage boots passed. See result.json");
+    eprintln!("Virtual storage assertions passed. See result.json");
     Ok(())
 }
 #[test]

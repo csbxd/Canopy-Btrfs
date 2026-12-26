@@ -21,6 +21,44 @@ const LOOP_SET_STATUS64: libc::c_ulong = 0x4c04;
 const LOOP_CTL_GET_FREE: libc::c_ulong = 0x4c82;
 const LAB: &str = "/data/local/tmp/canopy-kernel-test";
 
+/// Read back the public policy modes and extent flags of a single synthetic
+/// file in our Android SDK guest. Never part of either APK executable.
+#[cfg(feature = "guest")]
+pub fn android_sample() -> Result<Value> {
+    if !fs::read_to_string("/proc/sys/kernel/osrelease")?
+        .trim()
+        .ends_with("-canopy-lab-dwarf-android")
+        || !fs::read_to_string("/proc/bootconfig")?.contains("CANOPYEMU")
+    {
+        return err(libc::EPERM);
+    }
+    let data = Fd::root("/data")?;
+    let active = data.info()?;
+    if active.name != crate::btrfs::DATA || active.read_only {
+        return err(libc::EXDEV);
+    }
+    let sample = data.dir("local")?.dir("tmp")?.reader("canopy-corpus")?;
+    let mut policy = [0u8; 32];
+    put64(&mut policy, 0, 24);
+    // SAFETY: room for the public fscrypt v2 policy and its size.
+    unsafe { sample.ioctl(0xc0096616, &mut policy) }?;
+    if u64at(&policy, 0) != 24 || policy[8..11] != [2, 1, 4] {
+        return Err(bad("expected a v2 encrypted test file"));
+    }
+    let flags = policy[11];
+    // Do not include the key identifier in diagnostics.
+    policy.fill(0);
+    let u = sample.measure()?;
+    if u.logical != 4 << 20 || u.extents == 0 || u.encrypted_extents != u.extents {
+        return Err(bad("incomplete encrypted extent coverage"));
+    }
+    Ok(
+        json!({"policy_version":2,"contents":"AES-256-XTS","names":"AES-256-CTS",
+        "flags":flags,"logical":u.logical,"referenced":u.stored,"encoded":u.encoded,
+        "extents":u.extents,"encrypted_extents":u.encrypted_extents,"methods":u.methods}),
+    )
+}
+
 fn code(n: i32) -> Result<i32> {
     if n < 0 {
         Err(Error::last_os_error())

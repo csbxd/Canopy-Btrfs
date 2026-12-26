@@ -1,0 +1,271 @@
+// SPDX-License-Identifier: GPL-2.0-only
+//! Test product integration. No device paths, commands or credentials are
+//! accepted from the operator. The only shell is the private VM console.
+use super::*;
+use std::os::unix::fs::PermissionsExt;
+
+const APK: &str = "34495ee00701b23c979b34a57f95155ea0bc7d06902646692c106d7b19dd12b2";
+const MANAGER: &str = "241021c5c51c5efbcb66d4e4a48ab13d9c5da23a714aa9de1c2af6e197d4e2f2";
+const ZEROES: &str = "bb9f8df61474d25e71fa00722318cd387396ca1736605e1248821cc0de3d3af8";
+const VIRTUAL_RELEASE: &str = "-canopy-lab-dwarf-android";
+
+pub struct Product {
+    kernel: PathBuf,
+    apk: PathBuf,
+    meter: PathBuf,
+}
+impl Product {
+    pub fn new(
+        obj: &std::ffi::OsStr,
+        apk: &std::ffi::OsStr,
+        meter: &std::ffi::OsStr,
+    ) -> Result<Self> {
+        let kernel = fs::canonicalize(obj)?;
+        let apk = fs::canonicalize(apk)?;
+        let meter = fs::canonicalize(meter)?;
+        require(
+            apk.is_file() && sha(&apk)? == APK,
+            "expected the signed Canopy 0.2.0 ARM64 test APK",
+        )?;
+        require(
+            meter.is_file() && fs::metadata(&meter)?.len() < 8 << 20,
+            "expected a locally built Rust guest test binary",
+        )?;
+        require(
+            fs::read_to_string(kernel.join("include/config/kernel.release"))?
+                .trim()
+                .ends_with(VIRTUAL_RELEASE),
+            "use only the virtual Android kernel profile",
+        )?;
+        Ok(Self { kernel, apk, meter })
+    }
+    pub fn prepare(&self) -> Result<()> {
+        let script =
+            Path::new(env!("CARGO_MANIFEST_DIR")).join("experimental/android/virtual-product.sh");
+        let log = fs::File::create_new("product.log")?;
+        let status = Command::new("bash")
+            .arg(script)
+            .arg(&self.kernel)
+            .stdin(Stdio::null())
+            .stdout(log.try_clone()?)
+            .stderr(log)
+            .status()?;
+        require(status.success(), "virtual product failed, see product.log")?;
+        let cfg = String::from(CFG) + &fs::read_to_string("verified.cfg")?;
+        fs::write("test.initrd", bootconfig(fs::read("ramdisk")?, &cfg))?;
+        mkdir("seed")?;
+        mkdir("seed/@userdata")?;
+        mkdir("seed/.canopy")?;
+        let status = Command::new("unzip")
+            .arg("-p")
+            .arg(&self.apk)
+            .arg("lib/arm64-v8a/libcanopy_kernel.so")
+            .stdout(fs::File::create_new("seed/manager")?)
+            .status()?;
+        require(
+            status.success() && sha(Path::new("seed/manager"))? == MANAGER,
+            "wrong APK manager",
+        )?;
+        fs::copy(&self.meter, "seed/meter")?;
+        for name in ["seed/manager", "seed/meter"] {
+            fs::set_permissions(name, fs::Permissions::from_mode(0o700))?;
+        }
+        make_volume()
+    }
+}
+
+fn make_volume() -> Result<()> {
+    let volume = "active/userdata.raw";
+    fs::File::create_new(volume)?.set_len(2 << 30)?;
+    run(
+        "mkfs.btrfs",
+        &[
+            "--nodiscard",
+            "-q",
+            "-s4096",
+            "-n16384",
+            "-m",
+            "single",
+            "-d",
+            "single",
+            "-O",
+            "^block-group-tree,free-space-tree,no-holes",
+            "-L",
+            "CANOPY_AVD",
+            "-r",
+            "seed",
+            "-u",
+            "rw:@userdata",
+            volume,
+        ],
+    )?;
+    run("btrfs", &["check", "--readonly", volume])?;
+    Ok(())
+}
+
+/// The untouched SDK has an ext4 fstab. A failed first boot must leave this
+/// fresh standalone Btrfs test image intact. Never reuse a live disk.
+pub fn negative_control() -> Result<Value> {
+    mkdir("seed")?;
+    mkdir("seed/@userdata")?;
+    make_volume()?;
+    let vol = "active/userdata.raw";
+    let before = sha(Path::new(vol))?;
+    let result = boot("negative", vol);
+    if let Ok((mut vm, mut stream)) = result {
+        shutdown("negative", &mut vm, &mut stream)?;
+        return Err(io::Error::other(
+            "unexpected success mounting the negative control",
+        ));
+    }
+    let text = log("negative")?;
+    require(
+        text.contains("Invalid ext4 superblock on '/dev/block/vdc'")
+            && text.contains("No key found in /metadata/vold/metadata_encryption/key")
+            && text.contains("reason: init_user0_failed")
+            && text.contains("reboot: Restarting system")
+            && !has_init(&text)
+            && !text.contains("Kernel panic"),
+        "unexpected reason for mount failure",
+    )?;
+    require(sha(Path::new(vol))? == before, "control disk changed")?;
+    run("btrfs", &["check", "--readonly", vol])?;
+    Ok(
+        json!({"sdk_archive_sha256":SDK,"fstab_type":"ext4","test_volume":"Btrfs @userdata",
+      "metadata_disk":"fresh SDK template","reason":"init_user0_failed","ext4_probe_accepted":false,
+      "metadata_key_preexisting":false,"test_disk_unchanged":true,"test_disk_sha256":before,
+      "offline_check_passed":true,"virtual_device":true}),
+    )
+}
+
+// su is part of this disposable AOSP userdebug build. No ADB server or phone
+// is connected, and all commands below are scoped to the test kernel and files.
+fn admin(s: &mut UnixStream, command: &str) -> Result<String> {
+    require(
+        !command.contains(['\'', '\n', '\r']),
+        "unexpected shell character",
+    )?;
+    // A mutating guest command must never be replayed after a serial timeout.
+    let text = exchange(
+        s,
+        &format!("/system/xbin/su 0 sh -c '{command} && echo TEST_OK'"),
+    )?;
+    match text.strip_suffix("TEST_OK") {
+        Some(output) => Ok(output.trim().to_owned()),
+        None => Err(io::Error::other(format!("guest test step failed: {text}"))),
+    }
+}
+fn manager(s: &mut UnixStream, command: &str) -> Result<Value> {
+    let data = admin(s, &format!("/mnt/canopy/manager data {command}"))?;
+    let row: Value = serde_json::from_str(&data)?;
+    require(
+        row["engine"] == "userdata" && row["fs"] == "btrfs",
+        "wrong manager target",
+    )?;
+    Ok(row)
+}
+fn identity(row: &Value) -> Result<(&str, &str)> {
+    let list = row["snapshots"]
+        .as_array()
+        .ok_or_else(|| io::Error::other("expected snapshots"))?;
+    require(
+        list.len() == 1 && list[0]["label"] == "CanopyAVD" && list[0]["readOnly"] == true,
+        "expected one read-only test snapshot",
+    )?;
+    let key = list[0]["name"].as_str().unwrap_or("");
+    let uuid = list[0]["uuid"].as_str().unwrap_or("");
+    require(
+        key.starts_with("cp-")
+            && key.len() <= 100
+            && key.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-')
+            && uuid.len() == 32
+            && uuid.bytes().all(|b| b.is_ascii_hexdigit()),
+        "invalid test snapshot identity",
+    )?;
+    Ok((key, uuid))
+}
+pub fn check(s: &mut UnixStream, stage: &str, kernel: &str, options: &str) -> Result<Value> {
+    require(
+        kernel.ends_with(VIRTUAL_RELEASE)
+            && options.split(',').any(|opt| opt == "subvol=/@userdata")
+            && options
+                .split(',')
+                .any(|opt| opt.starts_with("compress=zstd")),
+        "wrong virtual filesystem profile",
+    )?;
+    if stage == "first" {
+        let ack = exchange(
+            s,
+            "head -c 4194304 /dev/zero > /data/local/tmp/canopy-corpus && sync && echo OK",
+        )?;
+        require(ack == "OK", "failed to write compression corpus")?;
+    }
+    let contents = guest(s, "sha256sum /data/local/tmp/canopy-corpus")?;
+    require(
+        contents.split_whitespace().next() == Some(ZEROES),
+        "corpus mismatch",
+    )?;
+    admin(
+        s,
+        "mkdir -m 700 /mnt/canopy && mount -t btrfs -o nosuid,nodev,subvolid=5 /dev/block/mapper/userdata /mnt/canopy",
+    )?;
+    let checked = (|| -> Result<Value> {
+        if stage == "first" {
+            // mkfs --rootdir preserves the unprivileged host owner's numeric UID.
+            admin(
+                s,
+                "cd /mnt/canopy && chown 0:0 . .canopy manager meter && chmod 700 . .canopy manager meter",
+            )?;
+            admin(s, "/mnt/canopy/manager data policy zstd")?;
+            admin(s, "/mnt/canopy/manager data snapshot CanopyAVD")?;
+        }
+        let status = manager(s, "status")?;
+        require(status["policy"] == "zstd", "missing compression property")?;
+        let (key, uuid) = identity(&status)?;
+        let path = format!("/mnt/canopy/.canopy/{key}/local/tmp");
+        let saved = admin(
+            s,
+            &format!("sha256sum {path}/canopy-state {path}/canopy-corpus"),
+        )?;
+        let hashes = saved
+            .lines()
+            .filter_map(|l| l.split_whitespace().next())
+            .collect::<Vec<_>>();
+        require(
+            hashes == [FIRST, ZEROES],
+            "native snapshot content mismatch",
+        )?;
+        let usage: Value = serde_json::from_str(&admin(s, "/mnt/canopy/meter avd-measure")?)?;
+        require(
+            usage["encoded"] == 4194304
+                && usage["methods"] == 8
+                && usage["encrypted_extents"] == usage["extents"]
+                && usage["policy_version"] == 2,
+            "missing encryption or Zstd on the synthetic file",
+        )?;
+        if stage == "final" {
+            admin(s, &format!("/mnt/canopy/manager data drop {key} {uuid}"))?;
+            require(
+                manager(s, "status")?["snapshots"] == json!([]),
+                "test snapshot not deleted",
+            )?;
+        }
+        Ok(
+            json!({"manager_sha256":MANAGER,"snapshot_sample_sha256":FIRST,
+            "snapshot_corpus_sha256":ZEROES,"read_only":true,"dropped":stage=="final",
+            "policy":"zstd","sample":usage}),
+        )
+    })();
+    let release = admin(s, "umount /mnt/canopy && rmdir /mnt/canopy");
+    let report = checked?;
+    release?;
+    Ok(report)
+}
+
+#[test]
+fn reject_invalid_snapshot_identifiers() {
+    for invalid in ["cp-hi;true", "cp-../x", "cp-1\nfoo", "cp-1'", "cp-1*"] {
+        let data = json!({"snapshots":[{"label":"CanopyAVD","name":invalid,"readOnly":true,"uuid":"0".repeat(32)}]});
+        assert!(identity(&data).is_err());
+    }
+}

@@ -269,3 +269,16 @@ fn android_cold_boot_preserves_both_userdata_versions() {
         }
     }
 }
+
+#[test]
+fn wrong_android_filesystem_must_be_observed_as_a_failure() {
+    let refusal = json("android/avd36-rejected.json");
+    assert_eq!(
+        refusal["sdk_archive_sha256"],
+        json("android/avd36-ext4.json")["sdk_archive_sha256"]
+    );
+    assert_eq!(refusal["reason"], "init_user0_failed");
+    assert_eq!(refusal["test_disk_unchanged"], true);
+    assert_eq!(refusal["offline_check_passed"], true);
+    assert_eq!(refusal["ext4_probe_accepted"], false);
+}

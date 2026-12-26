@@ -119,6 +119,10 @@ fn run(args: &[&str], _input: &mut dyn Read) -> Result<Option<Value>> {
 }
 #[cfg(not(feature = "lkl"))]
 fn run(args: &[&str], _input: &mut dyn Read) -> Result<Option<Value>> {
+    #[cfg(feature = "guest")]
+    if args == ["avd-measure"] {
+        return lab::android_sample().map(Some);
+    }
     if let ["data", cmd @ ..] = args {
         return live::manage(cmd);
     }

@@ -1,0 +1,13 @@
+{
+  "ext4_probe_accepted": false,
+  "fstab_type": "ext4",
+  "metadata_disk": "fresh SDK template",
+  "metadata_key_preexisting": false,
+  "offline_check_passed": true,
+  "reason": "init_user0_failed",
+  "sdk_archive_sha256": "c6194eb8ace128b174ea86b5fbc0c78204147123b3b5ce6d0e3d615a06ad31d1",
+  "test_disk_sha256": "e5d56d5c55c2518c920a3a4fc6905a2e031b82a7ff4262fe9b2dc5cf8dd73d01",
+  "test_disk_unchanged": true,
+  "test_volume": "Btrfs @userdata",
+  "virtual_device": true
+}

@@ -27,3 +27,13 @@ cargo run --locked --example avd -- ext4 /path/to/arm64-v8a-36_r02.zip build-and
 [五轮实测](../../evidence/android/avd36-ext4.json)使用 SDK 提供的 6.6.66-android15 内核、Android 16 API 36 及普通测试目录。选择的是 Android 早期存储初始化作为验收点，未断言首解锁、工作资料或完整图形系统启动。通用 QEMU 没有 SDK Emulator 的全部图形与传感器服务，延长基线运行时观察到 SurfaceFlinger 无法获得 EGL 配置。记录里的 boot_completed_observed 和 ce_available_observed 只表示取样时的状态。
 
 此处的虚拟密钥服务没有手机的 UFS 硬件封装及防回滚能力。镜像的原生 KeyMint 还会报告不支持 rollback-resistant key。不能将合成数据的旧版本读回外推到使用锁屏凭据、用户删除、密钥版本变化或 OTA 的生产场景。这个外层快照也没有消除密文的低可压缩性。
+
+## 失败对照与实验产品
+
+`cargo run --locked --example avd -- reject SDK.zip NEW_DIRECTORY` 只把空白的 userdata 替换为预建的 Btrfs 测试卷。SDK 的原有内核、用户空间、fstab 及新建的元数据盘保持不变。预期会出现 ext4 超级块不符，vold 找不到既有元数据密钥，用户 0 初始化失败。只有观察到这三个条件、确认测试盘摘要没有变化并通过只读检查，程序才接受该次结果。见[失败对照](../../evidence/android/avd36-rejected.json)。这个结果不能推断手机的 formattable 路径也会保留旧数据。
+
+另有专供 QEMU 的实验产品。它把 6.18 的实验代码与内建 virtio 驱动组合。从固定的 SDK 模板新建测试 vendor，保留 fileencryption、fsverity、keydirectory 和原 SELinux 文件上下文，以预建的 @userdata 子卷替换 ext4。省略了 ext4 专用选项、e2fsck、保留块和 quota 标志。没有实现 Android 的项目配额替代。此处测试预格式化实验盘，不给 vold 新增自动清空功能。[vold 的整盘路径](https://android.googlesource.com/platform/system/vold/+/11760521a2e86389c56620ec50e780e8b17e40ca/EncryptInplace.cpp#249)在不能识别 ext4 和 F2FS 时可以尝试按整个虚拟块设备做首次加密。
+
+只使用测试产品独立生成的临时 AVB 签名。保留 SDK 的 system 公钥链和已有只读系统分区，重建测试 vendor 的 SHA-256 校验树。虚拟盘省略可选的 FEC 冗余。打包工具分别验证两条签名、逻辑分区校验树和新引导文件摘要。QEMU 使用直接内核引导，这不能验证设备 bootloader、硬件信任根、回滚计数器或手机密钥。测试脚本不连接 ADB，不包含刷写命令，不应将虚拟产品用于任何真机。
+
+该路径使用一次性 AOSP userdebug 虚拟机内的调试权限建立管理挂载，确认在该客体中运行的程序来自公开 APK 的校验版本。它不会对手机授予权限。实验程序和配置是否足以启动 Android、创建快照与重复读写，需以对应的运行记录为准。工具就绪本身不能当作通过证据。
