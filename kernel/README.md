@@ -58,3 +58,7 @@ tests/qemu.sh build/obj/arch/arm64/boot/Image build/layer.cpio.gz build/layer.lo
 `tests/geometry.sh KERNEL_OUT RUST_GUEST LOG_DIR` 在已构建的 16 KiB 页 ARM64 内核中，分别生成 4 KiB 和 16 KiB Btrfs 扇区，节点都为 16 KiB。第二项参数使用启用 guest 特性的静态 Rust 程序。每组都跑直接挂载及带 dm-default-key 的分层试验，记录运行时 BTRFS_IOC_FS_INFO。个别旧版结果按创建镜像时的固定参数记录扇区。日志和 JSON 的区别也有记录。
 
 反向对照是把同一份 16 KiB 扇区的测试盘放到 4 KiB 页的客体上。选择 5.10.276 和 6.18.39 两个镜像时都应观察到与扇区大小有关的 EINVAL。不要对“superblock contains fatal errors”一类泛化提示做自动修复或重新格式化。先用与磁盘特性匹配的内核和工具只读复核。
+
+## 模块版本的复核
+
+功能基线在不加载外部模块的 QEMU 中运行。对 Android 17 6.18.39 的 16 KiB 页结果，发现中断的构建留下不完整的符号记录后，已在空目录按相同配置重建并复跑两种扇区、直挂、分层与元数据映射。各项功能记录与先前一致，[构建记录](../evidence/build/android17-6.18-16k.json)已更新。该分支使用普通 genksyms 的 4 KiB 与 16 KiB 功能构建都有四个零版本值，分别为 cpufreq_frequency_table_verify、inet_rcv_saddr_equal、inet_sk_get_local_port_range 和 inet_csk_get_port。它们不适合作为厂商模块兼容证据。Android 17 上另有一组保留调试信息并使用[稳定 DWARF 机制的对照](../experimental/README.md)。

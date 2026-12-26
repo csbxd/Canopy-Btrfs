@@ -19,7 +19,7 @@
     "MODVERSIONS": "y"
   },
   "config_sha256": "5df0be3c99d4e08da6122260acb5e76347a376c84f8eb8086a2b51ae72b2153d",
-  "image_sha256": "654a2a25343ad7f12c29379fff89dc843e4fb952a5fd3bfce6839b1a7cbbd5e5",
+  "image_sha256": "fe98686027645509d0415bf3e134ed3ae47d046b3d18fb64d5bd2570b7b1a19d",
   "source_defconfig_delta": [
     "-ANDROID_BINDER_IPC_RUST m",
     "-ANDROID_WRAPFD y",
