@@ -3,6 +3,8 @@
 set -euo pipefail
 path=${1:?output file required}
 size=${2:-512}
+sector=${3:-4096}
+[[ "$sector" = 4096 || "$sector" = 16384 ]]
 [[ "$size" = 256 || "$size" = 512 || "$size" = 1024 ]]
 dir=$(dirname "$path")
 test -d "$dir"
@@ -17,7 +19,7 @@ features=free-space-tree,no-holes
 # with SIGPIPE under pipefail, making the feature test intermittently false.
 available=$(mkfs.btrfs -O list-all 2>&1 || :)
 if [[ "$available" == *block-group-tree* ]];then features="^block-group-tree,$features";fi
-mkfs.btrfs -q --nodiscard -s 4096 -n 16384 -m single -d single -O "$features" -L CANOPY_LAB "$scratch/filesystem"
+mkfs.btrfs -q --nodiscard -s "$sector" -n 16384 -m single -d single -O "$features" -L CANOPY_LAB "$scratch/filesystem"
 # Fail closed before publishing an image. Check the primary superblock,
 # including any newer default incompatible features not supported by older ACK.
 read -r compat compat_ro incompat < <(od --endian=little -An -tu8 -w24 -N24 -j65708 "$scratch/filesystem")
@@ -25,4 +27,6 @@ if (( compat != 0 || (compat_ro & ~3) != 0 || (incompat & ~0x361) != 0 ));then
     printf 'Incompatible template flags: 0x%x 0x%x 0x%x\n' "$compat" "$compat_ro" "$incompat" >&2
     exit 1
 fi
+read -r actual < <(od --endian=little -An -tu4 -N4 -j65680 "$scratch/filesystem")
+[[ "$actual" = "$sector" ]] || { echo 'Unexpected sectorsize' >&2; exit 1; }
 ln -T "$scratch/filesystem" "$path"

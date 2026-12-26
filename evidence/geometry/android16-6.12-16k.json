@@ -1,0 +1,186 @@
+[
+  {
+    "direct": {
+      "capabilities": {
+        "casefold_bit_roundtrip": false,
+        "casefold_errno": 95,
+        "fscrypt_policy_errno": 25,
+        "fsgetxattr_errno": null,
+        "fssetxattr_errno": 95,
+        "fsverity_enabled": true,
+        "fsverity_errno": null,
+        "project_quota_id_roundtrip": false
+      },
+      "capacity": 268435456,
+      "compression": [
+        {
+          "encoded": 0,
+          "extents": 1,
+          "logical": 4194304,
+          "method": "none",
+          "stored": 4194304
+        },
+        {
+          "encoded": 4194304,
+          "extents": 32,
+          "logical": 4194304,
+          "method": "zstd",
+          "stored": 131072
+        },
+        {
+          "encoded": 4194304,
+          "extents": 32,
+          "logical": 4194304,
+          "method": "lzo",
+          "stored": 131072
+        },
+        {
+          "encoded": 4194304,
+          "extents": 32,
+          "logical": 4194304,
+          "method": "zlib",
+          "stored": 131072
+        }
+      ],
+      "dense_stored": 4194304,
+      "kernel": "6.12.122-16k-canopy",
+      "live_command_gate": true,
+      "live_delete_by_id": true,
+      "mount": "/data",
+      "nested_excluded": true,
+      "offline_switch_and_rollback": true,
+      "old_content_preserved": true,
+      "page_size": 16384,
+      "readonly_errno": 30,
+      "remount_and_delete": true,
+      "snapshot": 258,
+      "source": 256,
+      "writable_clone": true
+    },
+    "dm_layer": {
+      "carrier": "Btrfs",
+      "dm_default_key_tested": true,
+      "encoded_logical_bytes": 671744,
+      "file_extent_references": 18,
+      "hardware_wrapped_key_tested": false,
+      "image_bytes": 536870912,
+      "inner": "F2FS",
+      "inner_controls": {
+        "casefold_bit_roundtrip": true,
+        "casefold_errno": null,
+        "fscrypt_policy_errno": 61,
+        "fsgetxattr_errno": null,
+        "fssetxattr_errno": null,
+        "fsverity_enabled": true,
+        "fsverity_errno": null,
+        "project_quota_id_roundtrip": true
+      },
+      "kernel": "6.12.122-16k-canopy",
+      "keymint_tested": false,
+      "mount": "/data",
+      "new_and_old_versions_verified": true,
+      "offline_snapshot": true,
+      "page_size": 16384,
+      "policy": "AES-256-XTS/AES-256-CTS, PAD_16 + IV_INO_LBLK_64",
+      "referenced_extent_bytes": 8454144,
+      "synthetic_fscrypt_v2_domains": 2
+    },
+    "sector_bytes": 4096,
+    "source": "explicit mkfs.btrfs -s flag",
+    "subpage_experimental_warning": true
+  },
+  {
+    "direct": {
+      "btrfs_node_size": 16384,
+      "btrfs_sector_size": 16384,
+      "capabilities": {
+        "casefold_bit_roundtrip": false,
+        "casefold_errno": 95,
+        "fscrypt_policy_errno": 25,
+        "fsgetxattr_errno": null,
+        "fssetxattr_errno": 95,
+        "fsverity_enabled": true,
+        "fsverity_errno": null,
+        "project_quota_id_roundtrip": false
+      },
+      "capacity": 268435456,
+      "compression": [
+        {
+          "encoded": 0,
+          "extents": 1,
+          "logical": 4194304,
+          "method": "none",
+          "stored": 4194304
+        },
+        {
+          "encoded": 4194304,
+          "extents": 32,
+          "logical": 4194304,
+          "method": "zstd",
+          "stored": 524288
+        },
+        {
+          "encoded": 4194304,
+          "extents": 32,
+          "logical": 4194304,
+          "method": "lzo",
+          "stored": 524288
+        },
+        {
+          "encoded": 4194304,
+          "extents": 32,
+          "logical": 4194304,
+          "method": "zlib",
+          "stored": 524288
+        }
+      ],
+      "dense_stored": 4194304,
+      "kernel": "6.12.122-16k-canopy",
+      "live_command_gate": true,
+      "live_delete_by_id": true,
+      "mount": "/data",
+      "nested_excluded": true,
+      "offline_switch_and_rollback": true,
+      "old_content_preserved": true,
+      "page_size": 16384,
+      "readonly_errno": 30,
+      "remount_and_delete": true,
+      "snapshot": 258,
+      "source": 256,
+      "writable_clone": true
+    },
+    "dm_layer": {
+      "btrfs_node_size": 16384,
+      "btrfs_sector_size": 16384,
+      "carrier": "Btrfs",
+      "dm_default_key_tested": true,
+      "encoded_logical_bytes": 622592,
+      "file_extent_references": 18,
+      "hardware_wrapped_key_tested": false,
+      "image_bytes": 536870912,
+      "inner": "F2FS",
+      "inner_controls": {
+        "casefold_bit_roundtrip": true,
+        "casefold_errno": null,
+        "fscrypt_policy_errno": 61,
+        "fsgetxattr_errno": null,
+        "fssetxattr_errno": null,
+        "fsverity_enabled": true,
+        "fsverity_errno": null,
+        "project_quota_id_roundtrip": true
+      },
+      "kernel": "6.12.122-16k-canopy",
+      "keymint_tested": false,
+      "mount": "/data",
+      "new_and_old_versions_verified": true,
+      "offline_snapshot": true,
+      "page_size": 16384,
+      "policy": "AES-256-XTS/AES-256-CTS, PAD_16 + IV_INO_LBLK_64",
+      "referenced_extent_bytes": 8650752,
+      "synthetic_fscrypt_v2_domains": 2
+    },
+    "sector_bytes": 16384,
+    "source": "BTRFS_IOC_FS_INFO",
+    "subpage_experimental_warning": false
+  }
+]

@@ -375,6 +375,9 @@ fn trial(base: &str, data: &str) -> Result<Value> {
             return Err(bad("live command gate"));
         }
         result["live_command_gate"] = json!(true);
+        let (node, sector) = vol.data.geometry()?;
+        result["btrfs_node_size"] = json!(node);
+        result["btrfs_sector_size"] = json!(sector);
         let name = j["snapshots"][0]["name"].as_str().unwrap();
         let uuid = j["snapshots"][0]["uuid"].as_str().unwrap();
         match manage(&["drop", name, uuid]) {

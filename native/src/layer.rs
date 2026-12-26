@@ -115,6 +115,7 @@ pub fn experiment() -> Result<Value> {
     mount(&node, OUTER, "btrfs", "subvolid=5").ctx("outer mount")?;
     let root = Fd::root(OUTER)?;
     root.make_subvolume("carrier", None, false)?;
+    let (node_bytes, sector_bytes) = root.geometry()?;
     let carrier = root.dir("carrier")?;
     carrier.property(Some("zstd"))?;
     create_inner().ctx("sparse synthetic F2FS")?;
@@ -182,7 +183,7 @@ pub fn experiment() -> Result<Value> {
     umount(OUTER)?;
     let dm = outer.finish()?;
     Ok(
-        json!({"carrier":"Btrfs","inner":"F2FS","mount":MNT,"offline_snapshot":snap.read_only,
+        json!({"carrier":"Btrfs","btrfs_sector_size":sector_bytes,"btrfs_node_size":node_bytes,"inner":"F2FS","mount":MNT,"offline_snapshot":snap.read_only,
         "new_and_old_versions_verified":true,"synthetic_fscrypt_v2_domains":2,
         "policy":"AES-256-XTS/AES-256-CTS, PAD_16 + IV_INO_LBLK_64",
         "hardware_wrapped_key_tested":false,"keymint_tested":false,

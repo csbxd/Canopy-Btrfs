@@ -30,7 +30,8 @@ def record(ref):
     dm = read("metadata/"+ref+"-layer.json") if (data/"metadata"/(ref+"-layer.json")).is_file() else None
     if dm is not None:
         assert dm["dm_default_key_tested"] and dm["new_and_old_versions_verified"]
-    return {"ref":ref,"direct":q,"layer":l,"build":b,"metadata":dm}
+    geometry = read("geometry/"+ref+".json") if (data/"geometry"/(ref+".json")).is_file() else None
+    return {"ref":ref,"direct":q,"layer":l,"build":b,"metadata":dm,"geometry":geometry}
 
 def main():
     items = [record(p.stem) for p in sorted((data/"qemu").glob("*.json")) if p.stem.startswith("android")]

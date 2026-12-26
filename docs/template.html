@@ -151,6 +151,13 @@ function activate(row,tr){
  pane.append(link(base+"qemu/"+row.ref+".json","直接挂载记录"));
  if(row.layer)pane.append(link(base+"layer/"+row.ref+".json","分层记录"));
  if(row.metadata)pane.append(link(base+"metadata/"+row.ref+"-layer.json","元数据加密记录"));
+ if(row.geometry){
+  const summary=row.geometry.map(item=>{
+    const bytesInUse=item.direct.compression.find(x=>x.method==="zstd").stored;
+    return (item.sector_bytes/1024)+" KiB 扇区占 "+bytes(bytesInUse)+(item.subpage_experimental_warning?"（内核标注为实验性）":"")
+  }).join("，");
+  pane.append(node("p","同一 4 MiB 重复文本，两种扇区下的 Zstd 结果为 "+summary+"。"));
+ }
  const details=node("details");details.append(node("summary","本地查看原始数据"),node("pre",JSON.stringify(row,null,2)));pane.append(details);
 }
 function render(page){

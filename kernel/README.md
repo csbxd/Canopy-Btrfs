@@ -52,3 +52,9 @@ tests/qemu.sh build/obj/arch/arm64/boot/Image build/layer.cpio.gz build/layer.lo
 `kernel/validate-one.sh android17-6.18 4 build/check-17` 组合以上步骤，下载锁定提交，检查 Btrfs 目录和配置摘要，构建并执行两种客体试验。第三个参数必须指向新目录。可将 ACK_ARCHIVE 指向本地已验证归档。16 KiB 页将第二个参数改为 16。Android 11 的 5.4 客体使用 cortex-a72 虚拟 CPU，默认 max 配置在本次环境下没有输出早期控制台信息。5.4、5.10 使用 LLVM 12，5.15 及以后使用 LLVM 22。编译器和对应工具应位于 PATH 的前端。
 
 从 [build](../evidence/build) 可核对本次的 Image 和配置摘要及相对 gki_defconfig 的变化。构建时间、临时模块签名证书和工具链可能让重新构建的 Image 摘要不同。QEMU 的签名列表、虚拟平台固件、时钟等诊断不能作为真实硬件验证。本项目不发布替换 OEM 引导分区的通用镜像。
+
+## 页大小与磁盘扇区
+
+`tests/geometry.sh KERNEL_OUT RUST_GUEST LOG_DIR` 在已构建的 16 KiB 页 ARM64 内核中，分别生成 4 KiB 和 16 KiB Btrfs 扇区，节点都为 16 KiB。第二项参数使用启用 guest 特性的静态 Rust 程序。每组都跑直接挂载及带 dm-default-key 的分层试验，记录运行时 BTRFS_IOC_FS_INFO。个别旧版结果按创建镜像时的固定参数记录扇区。日志和 JSON 的区别也有记录。
+
+反向对照是把同一份 16 KiB 扇区的测试盘放到 4 KiB 页的客体上。选择 5.10.276 和 6.18.39 两个镜像时都应观察到与扇区大小有关的 EINVAL。不要对“superblock contains fatal errors”一类泛化提示做自动修复或重新格式化。先用与磁盘特性匹配的内核和工具只读复核。

@@ -1,0 +1,20 @@
+[
+  {
+    "kernel": "5.10.276-android12-9-o-ds",
+    "environment": "QEMU, RMX3701 test kernel",
+    "page_bytes": 4096,
+    "sector_bytes": 16384,
+    "mounted": false,
+    "errno": 22,
+    "kernel_diagnostic": "sectorsize 16384 not supported yet, only support 4096"
+  },
+  {
+    "kernel": "6.18.39-4k-canopy",
+    "environment": "QEMU, android17-6.18",
+    "page_bytes": 4096,
+    "sector_bytes": 16384,
+    "mounted": false,
+    "errno": 22,
+    "kernel_diagnostic": "sectorsize 16384 not yet supported for page size 4096"
+  }
+]

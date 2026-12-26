@@ -88,6 +88,13 @@ impl Fd {
         unsafe { self.ioctl(FS_INFO, &mut b) }?;
         Ok(b[16..32].try_into().unwrap())
     }
+    #[cfg(all(feature = "guest", not(feature = "lkl")))]
+    pub fn geometry(&self) -> Result<(u32, u32)> {
+        let mut b = [0u8; 1024];
+        // btrfs_ioctl_fs_info_args: nodesize / sectorsize.
+        unsafe { self.ioctl(FS_INFO, &mut b) }?;
+        Ok((u32at(&b, 32), u32at(&b, 36)))
+    }
     pub fn make_subvolume(&self, name: &str, source: Option<&Fd>, read_only: bool) -> Result<Info> {
         let s = component(name)?;
         let mut b = [0u8; 4096];

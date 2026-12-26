@@ -7,7 +7,7 @@ out=$(realpath -m "$3")
 repo=$(cd "$(dirname "$0")/.." && pwd)
 d=$(mktemp -d)
 trap 'rm -rf -- "$d"' EXIT
-"$repo/lab/mkimage.sh" "$d/volume" 256
+"$repo/lab/mkimage.sh" "$d/volume" 256 "${CANOPY_BTRFS_SECTOR:-4096}"
 cp "$guest" "$d/init"
 cd "$d"
 touch marker
@@ -23,6 +23,7 @@ file /init init 0755 0 0
 file /lab/volume.img volume 0600 0 0
 LIST
 mode=${4:-direct}
+case "$mode" in direct|guests|layer|layer16|dm-layer|dm-layer16|native-v7|dm-native-v7) ;; *) echo "Unknown test variant" >&2;exit 2;;esac
 if [[ "$mode" == dm-* ]];then
     echo 'file /lab/use-dm marker 0400 0 0' >>list
     mode=${mode#dm-}

@@ -81,6 +81,14 @@ userdata 的块设备
 
 在 RMX3701 真机用 4 MiB 变化日志作对照，默认无显式压缩时引用 4 MiB 数据区段，Zstd 为 512 KiB，Zlib 为 640 KiB，LZO 为 1 MiB。对已压缩的 gzip 对照，三种策略均未生成二次压缩区段。[数据与复现说明](../evidence/device/app.md)列出各后端结果。真实媒体、数据库和加密数据的收益需要单独测量。
 
+### 页大小不等于磁盘扇区
+
+RMX3701 使用 4 KiB 内存页。镜像的 Btrfs sectorsize、Btrfs nodesize、设备逻辑块大小以及内层 F2FS 块大小是不同参数。默认实验镜像为 4 KiB 扇区、16 KiB 节点，另用相同的 16 KiB 页内核测试 16 KiB 扇区。
+
+在 [6.12.122](../evidence/geometry/android16-6.12-16k.json) 和 [6.18.39](../evidence/geometry/android17-6.18-16k.json) 的 16 KiB 页构建上，两种 Btrfs 扇区都通过了读写、离线选择及回退。6.12 对 4 KiB 扇区的读写仍发出实验性警告。4 MiB 重复文本压成 32 个区段后，使用 4 KiB 扇区时引用 128 KiB，改用 16 KiB 扇区时引用 512 KiB。该差异来自实际分配粒度，不能直接推算普通文件的收益。
+
+[反向挂载](../evidence/geometry/negative.json)则失败。同一个 16 KiB 扇区模板在 4 KiB 页的 5.10.276 及 6.18.39 客体都返回 EINVAL。不要把兼容性错误当成空盘或损坏。规划格式时应包括回退槽、恢复环境和离线工具在内，逐一核对页大小与特性。不能仅凭两个设备都支持 Btrfs 就任意互换镜像。
+
 ## 加密兼容性
 
 [Android FBE](https://source.android.com/docs/security/features/encryption/file-based)将设备加密存储 DE、凭据加密存储 CE 和不同用户的可用时点分开。目录策略在创建时应用，挂载旧文件树之后不能通过一个开关完成转换。[元数据加密](https://source.android.com/docs/security/features/encryption/metadata)保护 FBE 未覆盖的内容及布局，并不能单独提供每位用户的独立解锁边界。即使底层 dm-default-key 可以工作，上层仍需完整的 fscrypt 行为。
