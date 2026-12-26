@@ -1292,3 +1292,25 @@ fn phone_v4_streams_round_trip_on_independent_filesystems() {
             < rows[0]["full_stream_bytes"].as_u64().unwrap()
     );
 }
+
+#[test]
+fn both_phone_stream_formats_are_received_on_the_same_nine_kernels() {
+    let cases = json("continuity/receive.json");
+    let disk = json("continuity/nine-ack.json");
+    let reference = json("device/send-v4.json");
+    let mut branches = BTreeSet::new();
+    for item in cases["results"].as_array().unwrap() {
+        assert!(branches.insert(item["branch"].as_str().unwrap()));
+        let matched = disk["runs"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|row| row["branch"] == item["branch"])
+            .unwrap();
+        assert_eq!(item["kernel_sha256"], matched["image_sha256"]);
+        assert_eq!(item["kernel"], matched["kernel"]);
+        assert_eq!(item["runs"], reference["runs"]);
+        assert_eq!(item["receiver"], reference["receiver"]);
+    }
+    assert_eq!(branches.len(), 9);
+}

@@ -15,7 +15,8 @@ fn receive(which: &str) -> Result<()> {
         .output()?;
     if !output.status.success() {
         return Err(std::io::Error::other(format!(
-            "btrfs receive: {}",
+            "btrfs receive ({}) at {which}: {}",
+            output.status,
             String::from_utf8_lossy(&output.stderr)
         )));
     }
