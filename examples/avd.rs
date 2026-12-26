@@ -1,0 +1,406 @@
+// SPDX-License-Identifier: GPL-2.0-only
+//! Cold-boot an isolated ARM64 SDK test system. The only writable block devices
+//! are freshly created files. No ADB, host network or physical block devices.
+use serde_json::{Value, json};
+use std::{
+    env, fs,
+    io::{self, Read, Result, Write},
+    os::unix::{fs::DirBuilderExt, net::UnixStream},
+    path::{Path, PathBuf},
+    process::{Child, Command, Stdio},
+    thread::sleep,
+    time::{Duration, Instant},
+};
+const SDK: &str = "c6194eb8ace128b174ea86b5fbc0c78204147123b3b5ce6d0e3d615a06ad31d1";
+const CFG: &str = include_str!("../experimental/android/ranchu.cfg");
+const SAMPLE: &str = "/data/local/tmp/canopy-state";
+const FIRST: &str = "f3cd8248b40248331c4431a3d60698e82b88dbb128df2e850f13bf674ac8f924";
+const SECOND: &str = "2718c06b11beaf360c2d525ed325c9edb411035c57c11e1416dc198479b5b4d0";
+
+fn require(ok: bool, what: &str) -> Result<()> {
+    if ok {
+        Ok(())
+    } else {
+        Err(io::Error::other(what.to_owned()))
+    }
+}
+fn run(tool: &str, args: &[&str]) -> Result<String> {
+    let result = Command::new(tool)
+        .args(args)
+        .stdin(Stdio::null())
+        .output()?;
+    require(
+        result.status.success(),
+        &format!("{tool}: {}", String::from_utf8_lossy(&result.stderr)),
+    )?;
+    Ok(String::from_utf8_lossy(&result.stdout).trim().to_owned())
+}
+fn sha(path: &Path) -> Result<String> {
+    let data = run(
+        "sha256sum",
+        &[
+            "--",
+            path.to_str()
+                .ok_or_else(|| io::Error::other("UTF-8 path required"))?,
+        ],
+    )?;
+    Ok(data.split_whitespace().next().unwrap_or("").to_owned())
+}
+fn mkdir(path: impl AsRef<Path>) -> Result<()> {
+    fs::DirBuilder::new().mode(0o700).create(path)
+}
+fn verify_sdk(archive: &Path) -> Result<()> {
+    require(
+        archive.is_file() && sha(archive)? == SDK,
+        "Expected the unmodified Android 16 ARM64 AOSP SDK image, revision 2",
+    )
+}
+fn bootconfig(mut ramdisk: Vec<u8>, cfg: &str) -> Vec<u8> {
+    let start = ramdisk.len();
+    ramdisk.extend_from_slice(cfg.as_bytes());
+    ramdisk.resize(ramdisk.len().next_multiple_of(4), 0);
+    let size = (ramdisk.len() - start) as u32;
+    let sum = ramdisk[start..].iter().map(|x| u32::from(*x)).sum::<u32>();
+    ramdisk.extend_from_slice(&size.to_le_bytes());
+    ramdisk.extend_from_slice(&sum.to_le_bytes());
+    ramdisk.extend_from_slice(b"#BOOTCONFIG\n");
+    ramdisk
+}
+fn extract(archive: &Path) -> Result<()> {
+    run(
+        "unzip",
+        &[
+            "-q",
+            archive.to_str().unwrap(),
+            "arm64-v8a/encryptionkey.img",
+            "arm64-v8a/VerifiedBootParams.textproto",
+            "arm64-v8a/kernel-ranchu",
+            "arm64-v8a/ramdisk.img",
+            "arm64-v8a/system.img",
+        ],
+    )?;
+    fs::rename("arm64-v8a/encryptionkey.img", "metadata.raw")?;
+    fs::rename("arm64-v8a/system.img", "system.img")?;
+    Ok(())
+}
+fn stock_images() -> Result<()> {
+    let prop = fs::read_to_string("arm64-v8a/VerifiedBootParams.textproto")?;
+    let mut cfg = CFG.to_owned();
+    for line in prop.lines().filter_map(|s| {
+        s.strip_prefix("param: \"")
+            .and_then(|v| v.strip_suffix('"'))
+    }) {
+        let (key, value) = line
+            .split_once('=')
+            .ok_or_else(|| io::Error::other("malformed SDK parameters"))?;
+        require(
+            key.starts_with("androidboot.vbmeta."),
+            "unexpected verification property",
+        )?;
+        cfg.push_str(&format!("{key} = \"{value}\"\n"));
+    }
+    fs::write(
+        "test.initrd",
+        bootconfig(fs::read("arm64-v8a/ramdisk.img")?, &cfg),
+    )?;
+    fs::rename("arm64-v8a/kernel-ranchu", "kernel")?;
+    let img = "active/userdata.raw";
+    fs::File::create_new(img)?.set_len(4 << 30)?;
+    run(
+        "mkfs.ext4",
+        &[
+            "-q",
+            "-L",
+            "data",
+            "-m",
+            "0",
+            "-O",
+            "^metadata_csum_seed,^orphan_file,encrypt,quota,project,verity,extra_isize",
+            "-b",
+            "4096",
+            img,
+        ],
+    )?;
+    Ok(())
+}
+
+struct Vm(Child);
+impl Drop for Vm {
+    fn drop(&mut self) {
+        if matches!(self.0.try_wait(), Ok(None)) {
+            let _ = self.0.kill();
+        }
+        let _ = self.0.wait();
+    }
+}
+fn log(name: &str) -> Result<String> {
+    let mut data = Vec::new();
+    fs::File::open(format!("{name}/console.txt"))?
+        .take(8 << 20)
+        .read_to_end(&mut data)?;
+    Ok(String::from_utf8_lossy(&data).into_owned())
+}
+fn has_init(text: &str) -> bool {
+    text.lines()
+        .any(|l| l.contains("cryptfs init_user0") && l.contains("exited with status 0 "))
+        && text.contains("starting service 'zygote'")
+}
+fn boot(name: &str, disk: &str) -> Result<(Vm, UnixStream)> {
+    mkdir(name)?;
+    for path in ["kernel", "test.initrd", "system.img", "metadata.raw", disk] {
+        require(
+            fs::symlink_metadata(path)?.file_type().is_file(),
+            "VM input must be a regular file",
+        )?;
+    }
+    let mut vm=Vm(Command::new("qemu-system-aarch64").args([
+        "-machine","virt,gic-version=3","-cpu","host","-accel","kvm","-smp","2","-m","3072",
+        "-no-reboot","-nodefaults","-display","none","-nic","none","-monitor","none",
+        "-serial",&format!("file:{name}/console.txt"),"-kernel","kernel","-initrd","test.initrd",
+        "-append","console=ttyAMA0 earlycon=pl011,0x9000000 init=/init loglevel=7 printk.devkmsg=on panic=2 8250.nr_uarts=1 bootconfig",
+        "-drive","if=none,id=d0,format=raw,readonly=on,file=system.img","-device","virtio-blk-device,drive=d0,bus=virtio-mmio-bus.29",
+        "-drive","if=none,id=d1,format=raw,file=metadata.raw","-device","virtio-blk-device,drive=d1,bus=virtio-mmio-bus.30",
+        "-drive",&format!("if=none,id=d2,format=raw,file={disk}"),"-device","virtio-blk-device,drive=d2,bus=virtio-mmio-bus.31",
+        "-device","virtio-rng-device,bus=virtio-mmio-bus.28",
+        "-device","virtio-serial-device,bus=virtio-mmio-bus.27,id=qser",
+        "-chardev",&format!("socket,id=port0,path={name}/tty,server=on,wait=off"),"-device","virtconsole,bus=qser.0,chardev=port0,nr=0",
+        "-device","virtio-gpu-device,bus=virtio-mmio-bus.26,xres=720,yres=1280",
+        "-chardev",&format!("file,id=qlog,path={name}/android.txt"),"-device","virtconsole,bus=qser.0,chardev=qlog,nr=1"
+    ]).stdin(Stdio::null()).stdout(Stdio::null()).spawn()?);
+    let deadline = Instant::now() + Duration::from_secs(150);
+    loop {
+        require(
+            vm.0.try_wait()?.is_none(),
+            "VM exited before Android user 0 initialization, see console.txt",
+        )?;
+        require(Instant::now() < deadline, "user 0 initialization timed out")?;
+        if log(name).is_ok_and(|s| has_init(&s)) {
+            break;
+        }
+        sleep(Duration::from_millis(170));
+    }
+    let mut stream = UnixStream::connect(format!("{name}/tty"))?;
+    stream.set_read_timeout(Some(Duration::from_secs(4)))?;
+    stream.set_write_timeout(Some(Duration::from_secs(8)))?;
+    // Allow hvc0 to receive the host-open event before the first request.
+    stream.write_all(b"\n")?;
+    sleep(Duration::from_millis(180));
+    Ok((vm, stream))
+}
+// Only fixed test commands are sent to the SDK image's userdebug serial port.
+// Delimiters are split into two quoted parts to exclude terminal input echo.
+fn guest(s: &mut UnixStream, cmd: &str) -> Result<String> {
+    // All commands here read data or write the same disposable marker.
+    // A reconnect can lose a line. A fresh transaction id excludes late replies.
+    for _ in 0..3 {
+        match exchange(s, cmd) {
+            Err(e)
+                if matches!(
+                    e.kind(),
+                    io::ErrorKind::WouldBlock | io::ErrorKind::TimedOut
+                ) =>
+            {
+                continue;
+            }
+            result => return result,
+        }
+    }
+    Err(io::Error::other(format!(
+        "serial timeout while running {cmd}"
+    )))
+}
+fn exchange(s: &mut UnixStream, cmd: &str) -> Result<String> {
+    use std::sync::atomic::{AtomicU32, Ordering};
+    static SEQ: AtomicU32 = AtomicU32::new(0);
+    let id = SEQ.fetch_add(1, Ordering::Relaxed);
+    let line = format!("\necho CANOPY_B'EGIN'{id}_; {cmd}; echo CANOPY_EN'D'{id}_\n");
+    s.write_all(line.as_bytes())?;
+    let start = format!("CANOPY_BEGIN{id}_");
+    let end = format!("CANOPY_END{id}_");
+    let mut buf = Vec::new();
+    let mut chunk = [0; 4096];
+    while buf.len() < 65536 {
+        let n = s.read(&mut chunk)?;
+        if n == 0 {
+            break;
+        }
+        buf.extend_from_slice(&chunk[..n]);
+        let out = String::from_utf8_lossy(&buf);
+        if let Some((_, rest)) = out.split_once(&start)
+            && let Some((message, _)) = rest.split_once(&end)
+        {
+            return Ok(message.replace('\r', "").trim().to_owned());
+        }
+    }
+    Err(io::Error::other("invalid or truncated guest reply"))
+}
+fn shutdown(name: &str, vm: &mut Vm, s: &mut UnixStream) -> Result<()> {
+    let _ = guest(s, "sync; reboot -p");
+    let deadline = Instant::now() + Duration::from_secs(24);
+    while vm.0.try_wait()?.is_none() {
+        require(Instant::now() < deadline, "no clean power down")?;
+        sleep(Duration::from_millis(140));
+    }
+    let text = log(name)?;
+    require(
+        text.contains("reboot: Power down")
+            && text.contains(":/data opts ")
+            && ![
+                "Kernel panic",
+                "BTRFS error",
+                "BUG:",
+                "Oops:",
+                "csum failed",
+                "Unable to handle kernel",
+            ]
+            .iter()
+            .any(|marker| text.contains(marker)),
+        "shutdown or kernel check failed, discarding this run",
+    )
+}
+fn check_sample(s: &mut UnixStream, digest: &str) -> Result<()> {
+    let actual = guest(s, &format!("sha256sum {SAMPLE}"))?;
+    require(
+        actual.split_whitespace().next() == Some(digest),
+        "test payload digest mismatch",
+    )
+}
+fn stage(
+    name: &str,
+    disk: &str,
+    fs_type: &str,
+    before: Option<&str>,
+    write: Option<&str>,
+) -> Result<Value> {
+    eprintln!("Booting {name}");
+    let (mut vm, mut shell) = boot(name, disk)?;
+    let result = (|| -> Result<Value> {
+        let state = guest(
+            &mut shell,
+            "getprop ro.boot.serialno; id -u; getenforce; getprop ro.crypto.type; getprop ro.crypto.state; getprop ro.crypto.metadata.enabled",
+        )?;
+        require(
+            state == "CANOPYEMU\n2000\nEnforcing\nfile\nencrypted\ntrue",
+            &format!("unexpected test system state {state}"),
+        )?;
+        let mount = guest(&mut shell, "grep ' /data ' /proc/mounts")?;
+        let fields = mount.split_whitespace().collect::<Vec<_>>();
+        require(
+            fields.len() == 6
+                && fields[0].starts_with("/dev/block/dm-")
+                && fields[1] == "/data"
+                && fields[2] == fs_type
+                && ["rw", "seclabel", "nodev", "nosuid"]
+                    .iter()
+                    .all(|opt| fields[3].split(',').any(|v| v == *opt)),
+            &format!("unexpected Android data mount {mount}"),
+        )?;
+        if let Some(expected) = before {
+            check_sample(&mut shell, expected)?;
+        }
+        let after = match write {
+            Some("one") => Some(FIRST),
+            Some("two") => Some(SECOND),
+            Some(_) => return Err(io::Error::other("unknown test version")),
+            None => before,
+        };
+        if let Some(version) = write {
+            let ack = guest(
+                &mut shell,
+                &format!("printf canopy-android-test-{version} > {SAMPLE} && sync && echo OK"),
+            )?;
+            require(ack == "OK", "failed to write test file")?;
+        }
+        check_sample(&mut shell, after.unwrap())?;
+        let context = guest(&mut shell, &format!("ls -Zd {SAMPLE}"))?;
+        require(
+            context.contains("u:object_r:shell_data_file:s0"),
+            "unexpected SELinux test file label",
+        )?;
+        let kernel = guest(&mut shell, "uname -r")?;
+        let boot_completed = guest(&mut shell, "getprop sys.boot_completed")? == "1";
+        let ce = guest(&mut shell, "getprop sys.user.0.ce_available")? == "true";
+        Ok(
+            json!({"name":name,"kernel":kernel,"fs":fs_type,"mount_options":fields[3],
+            "userdata_dm_mapping":true,"fbe":true,"metadata_encryption":true,
+            "selinux_enforcing":true,"file_context_verified":true,"init_user0":true,
+            "boot_completed_observed":boot_completed,"ce_available_observed":ce,
+            "before_sha256":before,"after_sha256":after}),
+        )
+    })();
+    let clean = shutdown(name, &mut vm, &mut shell);
+    let mut row = result?;
+    clean?;
+    row["clean_shutdown"] = json!(true);
+    fs::write(
+        format!("{name}/result.json"),
+        serde_json::to_string_pretty(&row)?,
+    )?;
+    Ok(row)
+}
+fn matrix(fs_type: &str) -> Result<Value> {
+    let active = "active/userdata.raw";
+    let initial = stage("first", active, fs_type, None, Some("one"))?;
+    run(
+        "btrfs",
+        &["subvolume", "snapshot", "-r", "active", "checkpoint"],
+    )?;
+    require(
+        run(
+            "btrfs",
+            &["property", "get", "-t", "subvol", "checkpoint", "ro"],
+        )? == "ro=true",
+        "snapshot must be read only",
+    )?;
+    let update = stage("update", active, fs_type, Some(FIRST), Some("two"))?;
+    let current = stage("current", active, fs_type, Some(SECOND), None)?;
+    run("btrfs", &["subvolume", "snapshot", "checkpoint", "clone"])?;
+    let clone = stage("restored", "clone/userdata.raw", fs_type, Some(FIRST), None)?;
+    let final_check = stage("final", active, fs_type, Some(SECOND), None)?;
+    Ok(
+        json!({"host_snapshot":"read-only Btrfs subvolume holding the whole virtual userdata disk",
+        "metadata_in_snapshot":false,"sdk_archive_sha256":SDK,"hardware_wrapped_key_tested":false,
+        "full_android_boot_required":false,"virtual_device":true,"runs":[initial,update,current,clone,final_check]}),
+    )
+}
+fn main() -> Result<()> {
+    let args: Vec<_> = env::args_os().skip(1).collect();
+    let [mode, archive, output] = &args[..] else {
+        return Err(io::Error::other("avd ext4 SDK.zip NEW_DIRECTORY"));
+    };
+    require(mode == "ext4", "unknown test profile")?;
+    let archive = PathBuf::from(archive).canonicalize()?;
+    verify_sdk(&archive)?;
+    mkdir(output)?;
+    env::set_current_dir(output)?;
+    require(
+        run("stat", &["-f", "-c", "%T", "."])? == "btrfs",
+        "choose a Btrfs host directory",
+    )?;
+    extract(&archive)?;
+    run("btrfs", &["subvolume", "create", "active"])?;
+    run(
+        "btrfs",
+        &["property", "set", "active", "compression", "zstd"],
+    )?;
+    stock_images()?;
+    let result = matrix("ext4")?;
+    fs::write("result.json", serde_json::to_string_pretty(&result)? + "\n")?;
+    eprintln!("All five storage boots passed. See result.json");
+    Ok(())
+}
+#[test]
+fn android_must_start_user_zero_successfully() {
+    let trace = "cryptfs init_user0) exited with status 0 waiting\nstarting service 'zygote'";
+    assert!(has_init(trace));
+    assert!(!has_init(&trace.replace("status 0 ", "status 25 ")));
+    assert!(!has_init(&trace.replace("zygote", "surfaceflinger")));
+}
+#[test]
+fn bootconfig_sizes_include_zero_alignment() {
+    let data = bootconfig(vec![0; 3], "aa");
+    assert_eq!(data.len(), 28);
+    assert_eq!(u32::from_le_bytes(data[8..12].try_into().unwrap()), 5);
+    assert_eq!(u32::from_le_bytes(data[12..16].try_into().unwrap()), 194);
+    assert_eq!(&data[16..], b"#BOOTCONFIG\n");
+}

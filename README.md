@@ -26,6 +26,7 @@ Canopy 是一款 ARM64 Android 应用，也是一个可复现的存储实验项�
 - [内核核对结果](evidence/ack-audit.json) 包含 arm64 配置项、源码摘要和匹配位置。6.1 起出现的文件名辅助代码不能证明 Btrfs 已注册 fscrypt 加密操作。
 - [Android 16 用户空间索引](evidence/aosp-index.json) 指向 init、fs_mgr、vold、installd、recovery 和 SELinux 对应的源文件与行号。
 - [真机原生实测](evidence/device/README.md) 与 [QEMU 测试](evidence/qemu) 区分 Android 原生挂载、模拟的 /data、独立镜像和实际整机迁移。
+- [Android 16 真实用户空间冷启动](experimental/android/README.md) 使用独立的虚拟设备，验证外层 Btrfs 整盘快照、恢复分支与原活动盘。
 - [实验性原生 fscrypt 验证](experimental/README.md) 仅面向一次性客体，不包含在 APK 或手机测试内核中。
 - [实验配置](kernel/btrfs.config) 仅供自建测试内核使用。系统可挂载 Btrfs 并不意味着 Android 可以安全地把它用作 `/data`。
 
