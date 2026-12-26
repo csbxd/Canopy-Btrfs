@@ -64,10 +64,12 @@ cmp -n 97169408 -i "0:$(((4096+2904064)*512))" vendor.img "$out/system.img"
 # Write a new vendor image. No new SELinux permissions or changes to keys,
 # encryption options, existing system images or their signed system chain.
 debugfs -R 'cat etc/fstab.ranchu' vendor.img 2>/dev/null >original.fstab
-commit_option=""
-if [[ -f "$out/full-commit.enabled" ]];then
-    [[ "$profile" = branch && -f "$out/interrupt.enabled" ]]
-    commit_option=",notreelog"
+# Commit the whole filesystem on fsync in this lab profile. Keep normal
+# barriers and recovery enabled. This is a policy for newly created disks.
+commit_option=",notreelog"
+if [[ -e "$out/treelog-control.enabled" ]];then
+    [[ "$profile" = branch && -f "$out/interrupt.enabled" && -f "$out/wal.enabled" ]]
+    commit_option=""
 fi
 awk -v profile="$profile" -v commit_option="$commit_option" 'BEGIN{replaced=0}
     $2=="/data" {

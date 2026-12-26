@@ -1,0 +1,352 @@
+{
+  "cuttlefish_graphics_build": "17174557",
+  "disk_files": 1,
+  "full_android_boot_required": true,
+  "hardware_wrapped_key_tested": false,
+  "host_snapshot": false,
+  "interrupted_boot": {
+    "after_sha256": "f3cd8248b40248331c4431a3d60698e82b88dbb128df2e850f13bf674ac8f924",
+    "before_sha256": "f3cd8248b40248331c4431a3d60698e82b88dbb128df2e850f13bf674ac8f924",
+    "boot_completed_observed": true,
+    "ce_available_observed": true,
+    "clean_shutdown": false,
+    "fbe": true,
+    "file_context_verified": true,
+    "framework": {
+      "launcher": "com.android.launcher3",
+      "lock_credential": false,
+      "surfaceflinger": "running",
+      "user0": "RUNNING_UNLOCKED",
+      "zygote": "running"
+    },
+    "fs": "btrfs",
+    "guest_sync_after_commit_requested": false,
+    "init_user0": true,
+    "kernel": "6.6.165-4k-canopy-lab-genksyms-android",
+    "metadata_encryption": true,
+    "mount_options": "rw,seclabel,nosuid,nodev,noatime,compress=zstd:3,notreelog,discard=async,space_cache=v2,subvolid=256,subvol=/@userdata",
+    "name": "interrupted",
+    "qemu_sigkill": true,
+    "selinux_enforcing": true,
+    "user0_de_policy": "v2 modes 1/4 flags 0x2",
+    "userdata_dm_mapping": true,
+    "wal": {
+      "committed_wal_bytes": 1198952,
+      "db_bytes": 1191936,
+      "generation_after": 2,
+      "journal_mode": "wal",
+      "open_transaction_wal_bytes": 2356672,
+      "reader_generation": 2,
+      "sqlite": "3.44.3",
+      "synchronous": "FULL",
+      "wal_sha256": "b2ad7443622c1c8a7d6cacf0507d4b27b4215a3ad8f8494b5a1f27a5f6f37893",
+      "writer_generation": 99
+    }
+  },
+  "kernel_sha256": "2b40c45d87877c85dfd9e8f91369e419f0637d75a59c4ba48c7665c6fd205564",
+  "metadata_in_snapshot": false,
+  "notreelog": true,
+  "physical_hardware_tested": false,
+  "physical_power_loss_tested": false,
+  "runs": [
+    {
+      "after_sha256": "f3cd8248b40248331c4431a3d60698e82b88dbb128df2e850f13bf674ac8f924",
+      "before_sha256": null,
+      "boot_completed_observed": true,
+      "ce_available_observed": true,
+      "clean_shutdown": true,
+      "fbe": true,
+      "file_context_verified": true,
+      "framework": {
+        "launcher": "com.android.launcher3",
+        "lock_credential": false,
+        "surfaceflinger": "running",
+        "user0": "RUNNING_UNLOCKED",
+        "zygote": "running"
+      },
+      "fs": "btrfs",
+      "init_user0": true,
+      "kernel": "6.6.165-4k-canopy-lab-genksyms-android",
+      "metadata_encryption": true,
+      "mount_options": "rw,seclabel,nosuid,nodev,noatime,compress=zstd:3,notreelog,discard=async,space_cache=v2,subvolid=256,subvol=/@userdata",
+      "name": "first",
+      "native_btrfs": {
+        "dropped": false,
+        "manager_sha256": "b829a2e166e33f2647b9a737fd2489d42eb56c33a18296dc20a66d8c3cb29325",
+        "policy": "zstd",
+        "read_only": true,
+        "sample": {
+          "contents": "AES-256-XTS",
+          "encoded": 4194304,
+          "encrypted_extents": 32,
+          "extents": 32,
+          "flags": 2,
+          "logical": 4194304,
+          "methods": 8,
+          "names": "AES-256-CTS",
+          "policy_version": 2,
+          "referenced": 131072
+        },
+        "snapshot_corpus_sha256": "bb9f8df61474d25e71fa00722318cd387396ca1736605e1248821cc0de3d3af8",
+        "snapshot_sample_sha256": "f3cd8248b40248331c4431a3d60698e82b88dbb128df2e850f13bf674ac8f924",
+        "snapshot_wal_sha256": "7d8f3b1436d9068f07b6b2374468acfc1ee113fc0ff729f55de4e386630ecedf"
+      },
+      "selinux_enforcing": true,
+      "user0_de_policy": "v2 modes 1/4 flags 0x2",
+      "userdata_dm_mapping": true,
+      "wal": {
+        "committed_wal_bytes": 1198952,
+        "db_bytes": 4096,
+        "generation_after": 1,
+        "journal_mode": "wal",
+        "open_transaction_wal_bytes": 2364912,
+        "reader_generation": 1,
+        "sqlite": "3.44.3",
+        "synchronous": "FULL",
+        "wal_sha256": "7d8f3b1436d9068f07b6b2374468acfc1ee113fc0ff729f55de4e386630ecedf",
+        "writer_generation": 99
+      }
+    },
+    {
+      "after_sha256": "2718c06b11beaf360c2d525ed325c9edb411035c57c11e1416dc198479b5b4d0",
+      "before_sha256": "f3cd8248b40248331c4431a3d60698e82b88dbb128df2e850f13bf674ac8f924",
+      "boot_completed_observed": true,
+      "ce_available_observed": true,
+      "clean_shutdown": true,
+      "fbe": true,
+      "file_context_verified": true,
+      "framework": {
+        "launcher": "com.android.launcher3",
+        "lock_credential": false,
+        "surfaceflinger": "running",
+        "user0": "RUNNING_UNLOCKED",
+        "zygote": "running"
+      },
+      "fs": "btrfs",
+      "init_user0": true,
+      "kernel": "6.6.165-4k-canopy-lab-genksyms-android",
+      "metadata_encryption": true,
+      "mount_options": "rw,seclabel,nosuid,nodev,noatime,compress=zstd:3,notreelog,discard=async,space_cache=v2,subvolid=256,subvol=/@userdata",
+      "name": "update",
+      "native_btrfs": {
+        "dropped": false,
+        "manager_sha256": "b829a2e166e33f2647b9a737fd2489d42eb56c33a18296dc20a66d8c3cb29325",
+        "policy": "zstd",
+        "read_only": true,
+        "sample": {
+          "contents": "AES-256-XTS",
+          "encoded": 4194304,
+          "encrypted_extents": 32,
+          "extents": 32,
+          "flags": 2,
+          "logical": 4194304,
+          "methods": 8,
+          "names": "AES-256-CTS",
+          "policy_version": 2,
+          "referenced": 131072
+        },
+        "snapshot_corpus_sha256": "bb9f8df61474d25e71fa00722318cd387396ca1736605e1248821cc0de3d3af8",
+        "snapshot_sample_sha256": "f3cd8248b40248331c4431a3d60698e82b88dbb128df2e850f13bf674ac8f924",
+        "snapshot_wal_sha256": "7d8f3b1436d9068f07b6b2374468acfc1ee113fc0ff729f55de4e386630ecedf"
+      },
+      "selinux_enforcing": true,
+      "sqlite_recovery": {
+        "committed_generation": 2,
+        "integrity_check": "ok",
+        "saw_pending_generation": false,
+        "verified_rows": 256,
+        "wal_bytes_before_open": 1198952,
+        "wal_sha256_before_open": "bcdea54dad16ebc1cf65c29792361986d1b76c402904ecfb658ac6931aef4067"
+      },
+      "user0_de_policy": "v2 modes 1/4 flags 0x2",
+      "userdata_dm_mapping": true,
+      "wal": {
+        "generation_after": 2,
+        "reader_generation": 2
+      }
+    },
+    {
+      "after_sha256": "2718c06b11beaf360c2d525ed325c9edb411035c57c11e1416dc198479b5b4d0",
+      "before_sha256": "2718c06b11beaf360c2d525ed325c9edb411035c57c11e1416dc198479b5b4d0",
+      "boot_completed_observed": true,
+      "ce_available_observed": true,
+      "clean_shutdown": true,
+      "fbe": true,
+      "file_context_verified": true,
+      "framework": {
+        "launcher": "com.android.launcher3",
+        "lock_credential": false,
+        "surfaceflinger": "running",
+        "user0": "RUNNING_UNLOCKED",
+        "zygote": "running"
+      },
+      "fs": "btrfs",
+      "init_user0": true,
+      "kernel": "6.6.165-4k-canopy-lab-genksyms-android",
+      "metadata_encryption": true,
+      "mount_options": "rw,seclabel,nosuid,nodev,noatime,compress=zstd:3,notreelog,discard=async,space_cache=v2,subvolid=256,subvol=/@userdata",
+      "name": "prepare",
+      "native_btrfs": {
+        "dropped": false,
+        "manager_sha256": "b829a2e166e33f2647b9a737fd2489d42eb56c33a18296dc20a66d8c3cb29325",
+        "policy": "zstd",
+        "read_only": true,
+        "sample": {
+          "contents": "AES-256-XTS",
+          "encoded": 4194304,
+          "encrypted_extents": 32,
+          "extents": 32,
+          "flags": 2,
+          "logical": 4194304,
+          "methods": 8,
+          "names": "AES-256-CTS",
+          "policy_version": 2,
+          "referenced": 131072
+        },
+        "selection": {
+          "active_id": 256,
+          "clone_id": 258,
+          "next_id": 258,
+          "parent_uuids_verified": true,
+          "snapshot_id": 257,
+          "snapshot_read_only": true,
+          "source_id": 256,
+          "stage": "prepare",
+          "versions_checked": true
+        },
+        "snapshot_corpus_sha256": "bb9f8df61474d25e71fa00722318cd387396ca1736605e1248821cc0de3d3af8",
+        "snapshot_sample_sha256": "f3cd8248b40248331c4431a3d60698e82b88dbb128df2e850f13bf674ac8f924",
+        "snapshot_wal_sha256": "7d8f3b1436d9068f07b6b2374468acfc1ee113fc0ff729f55de4e386630ecedf"
+      },
+      "selinux_enforcing": true,
+      "user0_de_policy": "v2 modes 1/4 flags 0x2",
+      "userdata_dm_mapping": true,
+      "wal": {
+        "generation_after": 2,
+        "reader_generation": 2
+      }
+    },
+    {
+      "after_sha256": "d3173e2d5d141c795dd17ab81ce37eda8963263f14deda8871f44ca023a6dee3",
+      "before_sha256": "f3cd8248b40248331c4431a3d60698e82b88dbb128df2e850f13bf674ac8f924",
+      "boot_completed_observed": true,
+      "ce_available_observed": true,
+      "clean_shutdown": true,
+      "fbe": true,
+      "file_context_verified": true,
+      "framework": {
+        "launcher": "com.android.launcher3",
+        "lock_credential": false,
+        "surfaceflinger": "running",
+        "user0": "RUNNING_UNLOCKED",
+        "zygote": "running"
+      },
+      "fs": "btrfs",
+      "init_user0": true,
+      "kernel": "6.6.165-4k-canopy-lab-genksyms-android",
+      "metadata_encryption": true,
+      "mount_options": "rw,seclabel,nosuid,nodev,noatime,compress=zstd:3,notreelog,discard=async,space_cache=v2,subvolid=258,subvol=/@canopy-trial",
+      "name": "trial",
+      "native_btrfs": {
+        "alternate_mount_refused": true,
+        "read_only": true,
+        "sample": {
+          "contents": "AES-256-XTS",
+          "encoded": 4194304,
+          "encrypted_extents": 32,
+          "extents": 32,
+          "flags": 2,
+          "logical": 4194304,
+          "methods": 8,
+          "names": "AES-256-CTS",
+          "policy_version": 2,
+          "referenced": 131072
+        },
+        "selection": {
+          "active_id": 258,
+          "clone_id": 258,
+          "next_id": 256,
+          "parent_uuids_verified": true,
+          "snapshot_id": 257,
+          "snapshot_read_only": true,
+          "source_id": 256,
+          "stage": "return",
+          "versions_checked": true
+        },
+        "snapshot_sample_sha256": "f3cd8248b40248331c4431a3d60698e82b88dbb128df2e850f13bf674ac8f924"
+      },
+      "selinux_enforcing": true,
+      "user0_de_policy": "v2 modes 1/4 flags 0x2",
+      "userdata_dm_mapping": true,
+      "wal": {
+        "generation_after": 3,
+        "reader_generation": 1,
+        "wal_sha256": "7d8f3b1436d9068f07b6b2374468acfc1ee113fc0ff729f55de4e386630ecedf"
+      }
+    },
+    {
+      "after_sha256": "2718c06b11beaf360c2d525ed325c9edb411035c57c11e1416dc198479b5b4d0",
+      "before_sha256": "2718c06b11beaf360c2d525ed325c9edb411035c57c11e1416dc198479b5b4d0",
+      "boot_completed_observed": true,
+      "ce_available_observed": true,
+      "clean_shutdown": true,
+      "fbe": true,
+      "file_context_verified": true,
+      "framework": {
+        "launcher": "com.android.launcher3",
+        "lock_credential": false,
+        "surfaceflinger": "running",
+        "user0": "RUNNING_UNLOCKED",
+        "zygote": "running"
+      },
+      "fs": "btrfs",
+      "init_user0": true,
+      "kernel": "6.6.165-4k-canopy-lab-genksyms-android",
+      "metadata_encryption": true,
+      "mount_options": "rw,seclabel,nosuid,nodev,noatime,compress=zstd:3,notreelog,discard=async,space_cache=v2,subvolid=256,subvol=/@userdata",
+      "name": "verify",
+      "native_btrfs": {
+        "dropped": false,
+        "manager_sha256": "b829a2e166e33f2647b9a737fd2489d42eb56c33a18296dc20a66d8c3cb29325",
+        "policy": "zstd",
+        "read_only": true,
+        "sample": {
+          "contents": "AES-256-XTS",
+          "encoded": 4194304,
+          "encrypted_extents": 32,
+          "extents": 32,
+          "flags": 2,
+          "logical": 4194304,
+          "methods": 8,
+          "names": "AES-256-CTS",
+          "policy_version": 2,
+          "referenced": 131072
+        },
+        "selection": {
+          "active_id": 256,
+          "clone_id": 258,
+          "next_id": null,
+          "parent_uuids_verified": true,
+          "snapshot_id": 257,
+          "snapshot_read_only": true,
+          "source_id": 256,
+          "stage": "verify",
+          "versions_checked": true
+        },
+        "snapshot_corpus_sha256": "bb9f8df61474d25e71fa00722318cd387396ca1736605e1248821cc0de3d3af8",
+        "snapshot_sample_sha256": "f3cd8248b40248331c4431a3d60698e82b88dbb128df2e850f13bf674ac8f924",
+        "snapshot_wal_sha256": "7d8f3b1436d9068f07b6b2374468acfc1ee113fc0ff729f55de4e386630ecedf"
+      },
+      "selinux_enforcing": true,
+      "user0_de_policy": "v2 modes 1/4 flags 0x2",
+      "userdata_dm_mapping": true,
+      "wal": {
+        "generation_after": 2,
+        "reader_generation": 2
+      }
+    }
+  ],
+  "sdk_archive_sha256": "c6194eb8ace128b174ea86b5fbc0c78204147123b3b5ce6d0e3d615a06ad31d1",
+  "tree_log_replay_observed": false,
+  "virtual_device": true
+}

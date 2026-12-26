@@ -325,12 +325,26 @@ fn healthy_kernel(text: &str) -> bool {
             "getting encryption context",
             "failed to decrypt",
             "BTRFS warning",
+            "BTRFS: warning",
+            "forced readonly",
+            "Buffer I/O error on dev",
             "Unable to handle kernel",
             "Failed to insmod",
             "modules from vendor dlkm weren't loaded correctly",
         ]
         .iter()
         .any(|marker| text.contains(marker))
+}
+fn check_btrfs_durability(options: &str, control: bool) -> Result<()> {
+    let has = |word: &str| options.split(',').any(|x| x == word);
+    require(
+        has("notreelog") != control
+            && !has("nobarrier")
+            && !has("nologreplay")
+            && !has("norecovery")
+            && !has("ro"),
+        "unexpected Btrfs durability options",
+    )
 }
 fn check_sample(s: &mut UnixStream, digest: &str) -> Result<()> {
     let actual = guest(s, &format!("sha256sum {SAMPLE}"))?;
@@ -369,6 +383,9 @@ fn stage(
                     .all(|opt| fields[3].split(',').any(|v| v == *opt)),
             &format!("unexpected Android data mount {mount}"),
         )?;
+        if fs_type == "btrfs" {
+            check_btrfs_durability(fields[3], Path::new("treelog-control.enabled").is_file())?;
+        }
         if let Some(expected) = before {
             check_sample(&mut shell, expected)?;
         }
@@ -519,7 +536,7 @@ fn native_matrix() -> Result<Value> {
         "sdk_archive_sha256":SDK,"hardware_wrapped_key_tested":false,
         "full_android_boot_required":false,"virtual_device":true,"runs":[initial,updated,prepared,trial,original]});
     if let Some(interrupted) = extra {
-        let full = Path::new("full-commit.enabled").is_file();
+        let full = !Path::new("treelog-control.enabled").is_file();
         let replay = log("update")?.contains("start tree-log replay");
         for boot in [&interrupted, &report["runs"][1]] {
             let mut options = boot["mount_options"].as_str().unwrap_or("").split(',');
@@ -575,8 +592,11 @@ fn main() -> Result<()> {
     let roundtrip = args.first().is_some_and(|v| v == "--roundtrip");
     let app = roundtrip || args.first().is_some_and(|v| v == "--app");
     let users = args.first().is_some_and(|v| v == "--users");
-    let whole_transaction = args.first().is_some_and(|v| v == "--wal-full-commit");
-    let cut = whole_transaction || args.first().is_some_and(|v| v == "--wal-restart");
+    let legacy = args.first().is_some_and(|v| v == "--wal-treelog-control");
+    let cut = legacy
+        || args
+            .first()
+            .is_some_and(|v| v == "--wal-restart" || v == "--wal-full-commit");
     let wal = cut || args.first().is_some_and(|v| v == "--wal");
     let full = app || users || wal || args.first().is_some_and(|v| v == "--desktop");
     if full {
@@ -652,11 +672,8 @@ fn main() -> Result<()> {
     if users {
         fs::write("users.enabled", b"exercise secondary user")?;
     }
-    if whole_transaction {
-        fs::write(
-            "full-commit.enabled",
-            b"use full commits instead of fsync tree logs",
-        )?;
+    if legacy {
+        fs::write("treelog-control.enabled", b"explicit negative test only")?;
     }
     if cut {
         fs::write(
@@ -740,4 +757,16 @@ fn shutdown_requires_a_completed_unmount_and_no_kernel_failure() {
         assert!(!clean_log(&format!("{error}\n{ok}")));
     }
     assert!(!clean_log(&ok.replace("Umounted", "Cannot umount")));
+}
+
+#[test]
+fn full_commits_and_barriers_are_required_on_the_default_product() {
+    let normal = "rw,compress=zstd:3,notreelog,subvolid=256";
+    assert!(check_btrfs_durability(normal, false).is_ok());
+    assert!(check_btrfs_durability("rw,subvolid=256", false).is_err());
+    assert!(check_btrfs_durability("rw,subvolid=256", true).is_ok());
+    assert!(check_btrfs_durability(normal, true).is_err());
+    for bad in ["nobarrier", "ro", "nologreplay", "norecovery"] {
+        assert!(check_btrfs_durability(&format!("{normal},{bad}"), false).is_err());
+    }
 }

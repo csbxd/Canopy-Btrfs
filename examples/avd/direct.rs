@@ -8,6 +8,8 @@ const APK_V2: &str = "34495ee00701b23c979b34a57f95155ea0bc7d06902646692c106d7b19
 const MANAGER_V2: &str = "241021c5c51c5efbcb66d4e4a48ab13d9c5da23a714aa9de1c2af6e197d4e2f2";
 const APK_V3: &str = "c8da01122aec558c3b0af0abaeea03231e6fee9e6b8af67c8c7362370ea798b2";
 const MANAGER_V3: &str = "c83338312e3bc2dfb2136e655bff796f8e1334bb358926d05b2c5e7c21528cde";
+const APK_V4: &str = "cb3120ce894fe7a150f799a3d213a4b2c62d31f08885c1d3869ce4645babc4a3";
+const MANAGER_V4: &str = "b829a2e166e33f2647b9a737fd2489d42eb56c33a18296dc20a66d8c3cb29325";
 pub fn validate_apk(apk: &Path) -> Result<()> {
     manager_for(apk).map(|_| ())
 }
@@ -16,6 +18,7 @@ fn manager_for(apk: &Path) -> Result<&'static str> {
     match sha(apk)?.as_str() {
         APK_V2 => Ok(MANAGER_V2),
         APK_V3 => Ok(MANAGER_V3),
+        APK_V4 => Ok(MANAGER_V4),
         _ => Err(io::Error::other(
             "expected a pinned Canopy ARM64 test release",
         )),

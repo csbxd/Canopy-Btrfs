@@ -1349,3 +1349,28 @@ fn distinguish_memory_page_size_from_android_disk_geometry() {
         );
     }
 }
+
+#[test]
+fn default_storage_mode_recovers_android_on_the_published_kernel_images() {
+    let manager = json("device/rmx3701-app-v4.json")["workers_sha256"]["kernel"].clone();
+    for (version, baseline) in [
+        ("66", "ack15-app"),
+        ("612", "ack16-app"),
+        ("618", "desktop-app-v3"),
+    ] {
+        let result = json(&format!("recovery/ack-{version}.json"));
+        let existing = json(&format!("android/{baseline}.json"));
+        check_wal_restart(&result, false);
+        assert_eq!(result["kernel_sha256"], existing["kernel_sha256"]);
+        assert_eq!(result["sdk_archive_sha256"], existing["sdk_archive_sha256"]);
+        for (i, row) in result["runs"].as_array().unwrap().iter().enumerate() {
+            if i != 3 {
+                assert_eq!(row["native_btrfs"]["manager_sha256"], manager);
+            }
+            assert_eq!(
+                row["native_btrfs"]["selection"],
+                existing["runs"][i]["native_btrfs"]["selection"]
+            );
+        }
+    }
+}
