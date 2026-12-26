@@ -38,7 +38,15 @@ def main():
     items.sort(key=lambda x:(x["ref"].startswith("android-mainline"),x["ref"][:9],x["direct"]["page_size"],x["ref"]))
     experiments = [read("experimental/"+name+".json") for name in ("upstream-v7","ack17","next","ack17-api")
                    if (data/"experimental"/(name+".json")).is_file()]
-    obj={"cases":items,"experiment":experiments,"phone":read("device/rmx3701.json"),
+    android = {p.stem.removeprefix("avd36-"):read("android/"+p.name)
+               for p in sorted((data/"android").glob("avd36-*.json"))}
+    for name in ("ext4", "btrfs"):
+        if name in android:
+            boots = android[name]["runs"]
+            assert [row["name"] for row in boots]==["first","update","current","restored","final"]
+            assert all(row["clean_shutdown"] and row["fs"]==name and row["init_user0"] for row in boots)
+            assert boots[0]["after_sha256"] == boots[3]["before_sha256"] != boots[4]["before_sha256"]
+    obj={"android":android,"cases":items,"experiment":experiments,"phone":read("device/rmx3701.json"),
          "corpus":read("device/compression.json"),"refs":json.loads((root/"tools/refs.json").read_text())}
     payload = json.dumps(obj,ensure_ascii=False,separators=(",",":")).replace("<","\\u003c")
     result = (root/"docs/template.html").read_text(encoding="utf-8").replace("@@ARTICLE@@",article())

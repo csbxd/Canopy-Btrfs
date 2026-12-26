@@ -53,6 +53,9 @@
       "fscrypt_policy_flag_iv_ino_lblk_32": [
         466
       ],
+      "encrypt_inplace": [
+        983
+      ],
       "vdc": [
         1107,
         1114,
@@ -310,6 +313,35 @@
       ]
     }
   },
+  "platform/system/vold/EncryptInplace.cpp": {
+    "url": "https://android.googlesource.com/platform/system/vold/+/11760521a2e86389c56620ec50e780e8b17e40ca/EncryptInplace.cpp",
+    "sha256": "bfd36ea6aa89e1b1073e4553843dbd7229cc42ba02454b247ab0132cb6fd945a",
+    "lines": 324,
+    "matches": {
+      "ext4": [
+        19,
+        63,
+        202,
+        213
+      ],
+      "doencryptinplace": [
+        61,
+        249,
+        285
+      ],
+      "f2fs": [
+        70,
+        244
+      ],
+      "default-key": [
+        313
+      ],
+      "encrypt_inplace": [
+        317,
+        319
+      ]
+    }
+  },
   "platform/system/vold/FsCrypt.cpp": {
     "url": "https://android.googlesource.com/platform/system/vold/+/11760521a2e86389c56620ec50e780e8b17e40ca/FsCrypt.cpp",
     "sha256": "c944aa9d846f69e3e5368c712e57214837dd86b1e61deb3229381883dc53a47f",
@@ -438,6 +470,11 @@
       "mountfstab": [
         349,
         357,
+        407
+      ],
+      "encrypt_inplace": [
+        402,
+        406,
         407
       ]
     }
@@ -645,6 +682,9 @@
         277,
         280,
         322
+      ],
+      "encrypt_inplace": [
+        257
       ]
     }
   },
@@ -732,6 +772,37 @@
         220,
         221,
         222
+      ]
+    }
+  },
+  "platform/system/sepolicy/private/fs_use": {
+    "url": "https://android.googlesource.com/platform/system/sepolicy/+/d4a7f392598cee96d9479a8ac0f84259c19b043a/private/fs_use",
+    "sha256": "577777c76e1b96947e37ef3d6b37d380f9dca0f4bfa56ff04c4c67374e9e1265",
+    "lines": 27,
+    "matches": {
+      "fs_use_xattr": [
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12,
+        13,
+        14
+      ],
+      "ext4": [
+        6
+      ],
+      "btrfs": [
+        8
+      ],
+      "f2fs": [
+        9
       ]
     }
   },

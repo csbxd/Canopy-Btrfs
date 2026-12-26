@@ -82,13 +82,21 @@ article p,article ol,article ul{margin-top:14px;color:#28443c;font-size:15px;max
 article td:first-child{min-width:145px}
 footer{padding:24px 0 42px;font-size:13px;color:var(--muted)}
 @media(max-width:720px){header{align-items:flex-start}.brand{font-size:20px}.brand svg{width:33px;height:33px}nav{font-size:12px;gap:5px 13px}main,header,footer{width:94%}.grid{grid-template-columns:1fr;gap:9px}.hero p{font-size:15px}.screens{gap:7px}.screens img{border-radius:8px}.metric{font-size:12px;gap:6px}.metric span:last-child{width:116px}.metric span:first-child{width:50px}section{margin-top:15px}#case{padding:13px}h1{letter-spacing:0}.row{gap:11px}button{padding:7px 9px}pre{font-size:12px}.actions a{padding:8px 12px}}
+.cycle[hidden]{display:none}
+.cycle{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px;margin:21px 0 15px}
+.cycle button{border:1px solid #d5e1dc;border-radius:14px;background:#fafcf9;text-align:left;padding:13px 14px;display:grid;gap:5px;color:#163f36;cursor:pointer;min-width:0}
+.cycle button:hover{background:#e9f5e7}.cycle button[aria-pressed=true]{background:#184f40;border-color:#184f40;color:white}
+.cycle button span{font:600 12px/1.4 system-ui;opacity:.83}.cycle button strong{font-size:16px}
+.cycle button code{overflow-wrap:anywhere;font-size:12px;color:inherit;background:none;padding:0}
+#boot-case{font-size:15px;overflow-wrap:anywhere}#boot-case p{margin:6px 0}#boot-case summary{cursor:pointer}
+@media(max-width:780px){.cycle{grid-template-columns:1fr;gap:6px}.cycle button{display:flex;align-items:center;justify-content:space-between;gap:4px;padding:11px}.cycle button strong{font-size:14px}.cycle button code{font-size:11px}}
 @media print{body{background:#fff}header nav,.actions,.controls,details{display:none}section{margin:12px 0;padding:0}main,header,footer{width:100%}.hero{background:#fff;color:#172e29;padding:17px 0}.eyebrow,.hero p{color:#24604c}.hero:after{display:none}article h2{break-after:avoid}.overflow{overflow:visible}table,#matrix{font-size:10px;min-width:0}#matrix button{font-size:10px}tr{break-inside:avoid}.grid{break-inside:avoid}.screens{max-width:620px}pre{white-space:pre-wrap;background:#eef4ee;color:#203b32}}
 </style>
 </head>
 <body>
 <header>
 <div class="brand"><svg viewBox="0 0 64 64" width="40" height="40" aria-hidden="true"><path d="M30 30C15 30 11 24 11 12Q30 12 30 30" fill="#c7f499"/><path d="M33 39Q32 14 54 14Q54 36 33 39" fill="#f8ffed"/><path d="M32 53V31M32 46L15 36M32 51L48 43" fill="none" stroke="#fff" stroke-linecap="round" stroke-width="4"/><circle cx="15" cy="36" r="4" fill="#c7f499"/><circle cx="48" cy="43" r="4" fill="#c7f499"/></svg>Canopy</div>
-<nav><a href="#matrix-section">版本矩阵</a><a href="#bytes">透明压缩</a><a href="#crypt">加密测试</a><a href="#rom">移植报告</a></nav>
+<nav><a href="#matrix-section">版本矩阵</a><a href="#android">冷启动</a><a href="#bytes">透明压缩</a><a href="#crypt">加密测试</a><a href="#rom">移植报告</a></nav>
 </header>
 <main>
 <div class="hero">
@@ -100,7 +108,7 @@ footer{padding:24px 0 42px;font-size:13px;color:var(--muted)}
 <div class="grid">
 <div class="cell"><b>真机 · 5.10.276</b><span>只从内存启动一次。活动 boot 分区摘要不变，屏幕修复正常，SELinux 保持 Enforcing。</span></div>
 <div class="cell"><b id="case-count">ARM64 客体</b><span>独立测试子卷直挂与 F2FS 镜像。测量文件系统能力，客体运行 Linux 测试程序，不包含完整 Android 框架。</span></div>
-<div class="cell"><b>系统 /data · 保留</b><span>普通应用只接触主动导入的文件。管理系统卷需要预装 Btrfs 与专用管理挂载点。</span></div>
+<div class="cell"><b>RMX3701 的 /data · F2FS</b><span>普通应用只接触主动导入的文件。管理系统卷需要预装 Btrfs 与专用管理挂载点。</span></div>
 </div>
 <section id="matrix-section">
 <div class="row"><h2>各分支能做到什么</h2><div class="controls" id="page-controls"><button data-page="0" aria-pressed="true">全部</button><button data-page="4096" aria-pressed="false">4 KiB 页</button><button data-page="16384" aria-pressed="false">16 KiB 页</button></div></div>
@@ -111,6 +119,13 @@ footer{padding:24px 0 42px;font-size:13px;color:var(--muted)}
 <div id="case" aria-live="polite"></div>
 <div class="callout">16 KiB 页的 6.6 和 6.12 可以读写 4 KiB 扇区，但内核明确标为实验性。反向将 16 KiB 扇区镜像交给 4 KiB 页的 5.10 或 6.18 时，两者都拒绝挂载。遇到这种错误不要直接格式化。</div>
 <div class="legend"><span>ENOTTY 表示该文件系统没有实现此次策略查询接口。</span><span>DM 重建额外测试 dm-default-key 映射。加密测试使用合成密钥，不涉及真实 KeyMint。</span></div>
+</section>
+<section id="android">
+<div class="row"><h2>从快照恢复后能读到哪个版本</h2><div class="controls" id="avd-controls"></div></div>
+<p id="boot-intro"></p>
+<div class="cycle" id="boot-path"></div>
+<div id="boot-case" aria-live="polite"></div>
+<div class="legend"><span>仅在虚拟机关机后创建外层快照。元数据盘始终独立。</span><a href="https://github.com/csbxd/Canopy-Btrfs/tree/main/experimental/android">复现实验</a></div>
 </section>
 <section id="bytes">
 <div class="row"><h2>压缩效果取决于内容</h2><div class="controls" id="data-controls"><button data-file="corpus.txt" aria-pressed="true">变化日志</button><button data-file="corpus.gz" aria-pressed="false">已压缩的 gzip 包</button></div></div>
@@ -199,6 +214,37 @@ data.experiment.forEach(r=>{
  val(tr,r.additional_controls.verity_enable_measure_reopen,"通过","EOPNOTSUPP");
  val(tr,r.android_iv_ino_lblk_64_accepted,"支持","EINVAL");$("#experiments").append(tr);
 });
+function android(mode) {
+ const panel=$("#boot-case"),path=$("#boot-path"),test=data.android[mode],intro=$("#boot-intro");
+ path.replaceChildren();panel.replaceChildren();path.hidden=mode==="rejected";
+ if(mode==="rejected"){
+  intro.textContent="保持原始 SDK 的 ext4 配置，给测试设备提供新建的 Btrfs 子卷和新元数据盘。"
+  panel.append(node("p","系统未能按 ext4 挂载，用户 0 初始化失败。错误原因为 "+test.reason+"。测试盘前后摘要"+(test.test_disk_unchanged?"一致":"发生改变")+"，只读检查"+(test.offline_check_passed?"通过":"未通过")+"。这个结果不能保证手机的失败处理也会保留数据。","callout"));
+  panel.append(link(base+"android/avd36-rejected.json","失败对照记录"));return;
+ }
+ const direct=mode==="btrfs";
+ intro.textContent=direct?"实验内核在 Android 16 中将 Btrfs 活动子卷直接挂到 /data。外层磁盘快照与内层子卷快照分别验证。":"Android 16 虚拟设备运行自己的 init 和 vold。外层 Btrfs 子卷保存完整虚拟磁盘，Android 内部使用加密 ext4。选择任一步查看实测值。";
+ const summary=["首次写入","改写活动盘","重启复核","快照克隆","切回活动盘"];
+ const v1=test.runs[0].after_sha256;
+ test.runs.forEach((row,i)=>{
+  const btn=node("button");btn.append(node("span","0"+(i+1)+"  "+summary[i]),node("strong",row.after_sha256===v1?"版本一":"版本二"),node("code",row.after_sha256.slice(0,10)+"…"));
+  btn.onclick=()=>{
+   path.querySelectorAll("button").forEach(n=>n.setAttribute("aria-pressed",String(n===btn)));
+   panel.replaceChildren(node("strong",row.kernel+"  ·  "+row.fs+"  ·  "+summary[i]));
+   panel.append(node("p","用户 0 初始化"+(row.init_user0?"通过":"失败")+"，文件加密"+(row.fbe?"开启":"未开启")+"，元数据加密"+(row.metadata_encryption?"开启":"未开启")+"，SELinux "+(row.selinux_enforcing?"Enforcing":"未验证")+"。"));
+   if(row.native_btrfs){const u=row.native_btrfs.sample;panel.append(node("p","已加密区段 "+u.encrypted_extents+" / "+u.extents+"，样本 "+bytes(u.logical)+"，Zstd 引用 "+bytes(u.referenced)+"。"))}
+   panel.append(node("p","采样时"+(row.boot_completed_observed?"已":"尚未")+"观察到 Android 完整启动，"+(row.ce_available_observed?"已":"尚未")+"观察到用户 0 凭据加密存储可用。只使用虚拟测试密钥。","callout"));
+   const more=node("details");more.append(node("summary","查看本轮状态和 SHA-256"),node("pre",JSON.stringify(row,null,2)));panel.append(more,link(base+"android/avd36-"+mode+".json","本组原始记录"));
+  };
+  path.append(btn)
+ });
+ path.children[3].click()
+}
+for(const [key,label] of [["btrfs","Btrfs 直挂"],["ext4","ext4 对照"],["rejected","失败对照"]]){
+ if(!data.android[key])continue;
+ const b=node("button",label);b.dataset.profile=key;$("#avd-controls").append(b)
+}
+group("#avd-controls",b=>android(b.dataset.profile));$("#avd-controls button").click();
 render(0);chart("corpus.txt");
 </script>
 </body>

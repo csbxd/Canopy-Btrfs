@@ -116,6 +116,16 @@ RMX3701 使用 4 KiB 内存页。镜像的 Btrfs sectorsize、Btrfs nodesize、�
 
 与手机相比，仍缺少硬件密钥封装和解封、真实 UFS 密钥槽、基于锁屏凭据的密钥释放、升级后的密钥兼容性，以及完整 Android 服务的冷启动。这几项必须分别验证。
 
+### 在 Android 16 用户空间验证跨启动恢复
+
+另用独立的 Android 16 AOSP SDK 虚拟设备，执行真正的 init、fs_mgr、vold 和软件 KeyMint。虚拟设备使用 SDK 原有内核和 ext4，主机用 Btrfs 子卷保存完整的虚拟 userdata 磁盘。元数据盘在子卷外，五次冷启动始终使用同一份。所有测试数据均为新建样本。
+
+[五次冷启动记录](../evidence/android/avd36-ext4.json)依次验证首次写入、修改、重启复核、从只读快照克隆并启动、重新切回活动盘。每次均检查用户 0 初始化、加密相关属性、映射挂载、SELinux 标签、合成文件哈希和正常关机。克隆保留第一版，活动盘继续保留第二版。此周期开机到早期存储就绪为止，没有把它算作完整桌面启动或 CE 解锁。
+
+[失败对照](../evidence/android/avd36-rejected.json)保留 SDK 的 ext4 fstab，只预建 Btrfs @userdata。文件系统探测失败，新的元数据盘也没有可加载的旧密钥，系统因 init_user0_failed 请求进入恢复环境。该次测试盘未改变，不能推断其他厂商配置也会保留数据。
+
+[Android 16 的文件系统标签配置](https://android.googlesource.com/platform/system/sepolicy/+/d4a7f392598cee96d9479a8ac0f84259c19b043a/private/fs_use#8)已将 Btrfs 列为使用扩展属性的文件系统。[vold 在首次加密时的实现](https://android.googlesource.com/platform/system/vold/+/11760521a2e86389c56620ec50e780e8b17e40ca/EncryptInplace.cpp#249)对识别不了的文件系统可以走全设备处理路径。这两点都需要与建卷、密钥、初始化和恢复流程分别验证。参见[虚拟测试产品的边界与复现](../experimental/android/README.md)。
+
 ### 实验移植与厂商模块接口
 
 在 Android 17 的 6.18.39 上，首轮移植会改变公共结构和函数。第二轮使用 ACK 提供的预留字段，并把块加密实现所需的头文件依赖收窄到具体源文件。两种工具对公共类型的处理不同，必须分别比较。
