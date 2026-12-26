@@ -7,8 +7,12 @@ obj=$(realpath -m "${3:?output directory}")
 here=$(cd "$(dirname "$0")" && pwd)
 mkdir -p "$obj"
 for f in "$src"/lib/{fs,iomem,jmp_buf,posix-host,utils,virtio_blk,virtio}.c "$here"/host.c; do
+  # Include Bionic declarations before the LKL UAPI header undefines __unused.
+  # posix-host.c sets feature macros in its own first lines before system headers.
+  flags=()
+  case "$f" in */virtio_blk.c|*/host.c) flags=(-include sys/cdefs.h);;esac
   "${CC:-cc}" -D_FILE_OFFSET_BITS=64 -fPIC -fno-strict-aliasing -fvisibility=hidden -pthread -O2 \
-    -std=gnu11 -I"$out/export/include" -I"$src/include" -c "$f" -o "$obj/$(basename "${f%.c}").o"
+    -std=gnu11 "${flags[@]}" -I"$out/export/include" -I"$src/include" -c "$f" -o "$obj/$(basename "${f%.c}").o"
 done
 # LKL emits two .notes sections with different permissions. With 16K
 # maximum alignment LLD can otherwise put the Android ELF note and the
