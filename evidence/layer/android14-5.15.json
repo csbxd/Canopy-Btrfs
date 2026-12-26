@@ -21,6 +21,7 @@
   "mount": "/data",
   "new_and_old_versions_verified": true,
   "offline_snapshot": true,
+  "page_size": 4096,
   "policy": "AES-256-XTS/AES-256-CTS, PAD_16 + IV_INO_LBLK_64",
   "referenced_extent_bytes": 8486912,
   "synthetic_fscrypt_v2_domains": 2
