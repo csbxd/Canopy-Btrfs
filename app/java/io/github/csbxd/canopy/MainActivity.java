@@ -314,10 +314,12 @@ public final class MainActivity extends Activity {
     }
     private void help() {
         info("默认私有卷使用 Linux 6.18 的 Btrfs 实现，运行在应用进程中。它只管理导入的文件，不接管系统 "
-             + "/data。\n\n快照与原文件共用存储介质。卸载应用、清除数据或损坏镜像都可能导致私有卷丢失，请另"
-             + "外导出重要文件。\n\n透明压缩只应用于新建文件，实际效果随内容变化。区段占用按文件求和，可能"
-             + "重复计算共享区段。它不含元数据，也不等于删除快照能释放的空间。\n\nCanopy 0.2.0  ·  "
-             + "GPL-2.0-only\ngithub.com/csbxd/Canopy-Btrfs");
+                + "/data。\n\n快照与原文件共用存储介质。卸载应用、清除数据或损坏镜像都可能导致私有卷丢失，"
+                  + "请另"
+                + "外导出重要文件。\n\n透明压缩只应用于新建文件，实际效果随内容变化。区段占用按文件求和，可"
+                  + "能"
+                + "重复计算共享区段。它不含元数据，也不等于删除快照能释放的空间。\n\nCanopy 0.3.0  ·  "
+                + "GPL-2.0-only\ngithub.com/csbxd/Canopy-Btrfs");
     }
     private void drawPage() {
         if (closed) return;
@@ -495,9 +497,8 @@ public final class MainActivity extends Activity {
             LinearLayout empty = panel(2);
             rowTitle(empty, "还没有快照", Art.SNAP);
             add(empty,
-                    text(live() ? "只读快照不会递归包含子卷。"
-                                : "导入文件后创建快照，就能在这里找回旧版本。",
-                            13, muted, false),
+                    text(live() ? snapshotScope() : "导入文件后创建快照，就能在这里找回旧版本。", 13, muted,
+                            false),
                     7);
         } else {
             LinearLayout p = panel(1);
@@ -505,7 +506,132 @@ public final class MainActivity extends Activity {
             for (int i = 0; i < Math.min(2, snaps().length()); i++) snapshotRow(p, i);
         }
     }
+    private void compareSnapshot(JSONObject snap) {
+        if (live() || snap == null) return;
+        int t = target;
+        String name = snap.optString("name"), uuid = snap.optString("uuid");
+        operate("正在逐字节对比", t, 1, () -> storage.doOp(t, "compare", name, uuid), null);
+    }
+
+    private String changeTitle(String kind) {
+        switch (kind) {
+            case "added":
+                return "新增";
+            case "removed":
+                return "已删除";
+            case "modified":
+                return "内容变化";
+            case "storage":
+                return "仅存储变化";
+            default:
+                return "未知";
+        }
+    }
+    private String storedSummary(JSONObject entry) {
+        return entry == null ? "无此文件"
+                             : size(entry.optLong("bytes")) + "  ·  " + method(entry) + "  ·  引用 "
+                        + size(entry.optLong("stored"));
+    }
+    private void changeDetail(JSONObject row) {
+        String name = row.optString("name"), kind = row.optString("kind");
+        JSONObject old = row.optJSONObject("before"), now = row.optJSONObject("current");
+        String caption = changeTitle(kind);
+        if ("storage".equals(kind)) caption += "，文件内容完全相同";
+        AlertDialog.Builder dialog = new AlertDialog.Builder(this)
+                                             .setTitle(name)
+                                             .setMessage(caption + "\n\n快照版本\n" + storedSummary(old)
+                                                     + "\n\n当前版本\n" + storedSummary(now))
+                                             .setNegativeButton("关闭", null);
+        if (old != null) dialog.setPositiveButton("恢复快照文件", (d, w) -> recoverSingle(name));
+        dialog.show();
+    }
+
+    private void comparisonPage(JSONObject comparison) {
+        LinearLayout r = box(true);
+        fit(r, iconButton(Art.BACK, "返回快照", () -> select(2)));
+        fit(r, badge("只读对比"));
+        flex(r, new View(this));
+        fit(r, link("浏览快照文件", () -> load(1, view)));
+        add(body, r, 0);
+        heading("快照对比", viewName() + "  →  当前卷");
+        JSONObject counts = comparison.optJSONObject("counts");
+        JSONArray changes = comparison.optJSONArray("changes");
+        LinearLayout summary = panel(16);
+        LinearLayout metrics = box(true);
+        for (String kind : new String[] {"added", "modified", "removed", "storage"}) {
+            LinearLayout metric = box(false);
+            metric.setGravity(Gravity.CENTER_HORIZONTAL);
+            int count = counts.optInt(kind);
+            add(metric, centered(String.valueOf(count), 23, count == 0 ? muted : accent, true), 0);
+            add(metric, centered(changeTitle(kind), 11, muted, false), 4);
+            flex(metrics, metric);
+        }
+        add(summary, metrics, 0);
+        rule(summary, 16);
+        pair(summary, "新文件压缩",
+                pretty(comparison.optString("beforePolicy")) + "  →  "
+                        + pretty(comparison.optString("currentPolicy")),
+                ink);
+        pair(summary, "逻辑大小",
+                size(comparison.optLong("beforeBytes")) + "  →  "
+                        + size(comparison.optLong("currentBytes")),
+                ink);
+        pair(summary, "引用区段",
+                size(comparison.optLong("beforeStored")) + "  →  "
+                        + size(comparison.optLong("currentStored")),
+                ink);
+        add(body,
+                text(changes.length() + " 项变化   ·   " + counts.optInt("same") + " 项未变", 15, ink,
+                        true),
+                19);
+        if (changes.length() > 0) {
+            LinearLayout list = panel(10);
+            pad(list, 16, 9);
+            for (int i = 0; i < changes.length(); i++) {
+                if (i > 0) rule(list, 2);
+                JSONObject item = changes.optJSONObject(i);
+                String kind = item.optString("kind");
+                LinearLayout line = box(true);
+                pad(line, 0, 12);
+                LinearLayout detail = box(false);
+                TextView title = text(item.optString("name"), 15, ink, true);
+                title.setMaxLines(2);
+                title.setEllipsize(TextUtils.TruncateAt.MIDDLE);
+                add(detail, title, 0);
+                JSONObject old = item.optJSONObject("before"), now = item.optJSONObject("current");
+                String field = "storage".equals(kind) ? "stored" : "bytes";
+                String oldCount = old == null ? "—" : size(old.optLong(field));
+                String newCount = now == null ? "—" : size(now.optLong(field));
+                String sizes = ("storage".equals(kind) ? "引用  " : "") + oldCount + "  →  " + newCount;
+                add(detail, text(sizes, 12, muted, false), 6);
+                flex(line, detail);
+                gap(line, 6);
+                fit(line, badge(changeTitle(kind)));
+                gap(line, 4);
+                fit(line, icon(Art.ARROW, muted, 16));
+                click(line, Color.TRANSPARENT, 10, () -> changeDetail(item));
+                add(list, line, 0);
+            }
+        } else {
+            add(body, text("两边的文件内容与区段统计一致。", 14, muted, false), 10);
+        }
+        add(body,
+                text("按名称配对文件，比较内容和区段统计。改名会显示为一项删除和一项新增。共享区段可能重复"
+                     + "计算。",
+                        12, muted, false),
+                14);
+    }
+    private TextView centered(String label, float sp, int color, boolean bold) {
+        TextView t = text(label, sp, color, bold);
+        t.setGravity(Gravity.CENTER);
+        return t;
+    }
+
     private void filesPage() {
+        if (!live() && history() && state.optJSONObject("comparison") != null) {
+            comparisonPage(state.optJSONObject("comparison"));
+            return;
+        }
         if (live()) {
             heading("系统文件", "为保护其他应用的数据，系统卷仅提供快照和目录压缩管理。");
             add(body, button("选择其他卷", Art.STACK, false, () -> select(3)), 20);
@@ -533,7 +659,7 @@ public final class MainActivity extends Activity {
             add(list,
                     text(history() ? "这份快照创建时卷中没有文件。"
                                    : "通过系统文件选择器复制文件。原件保留在原位置，单个文件不超过 96 "
-                                     + "MiB。",
+                                            + "MiB。",
                             14, muted, false),
                     9);
             return;
@@ -584,6 +710,11 @@ public final class MainActivity extends Activity {
         add(detail, line(snapTitle(s), 15, ink, true), 0);
         add(detail, text(date(s.optLong("time")) + "   ·   #" + s.optLong("subvol"), 12, muted, false), 6);
         flex(row, detail);
+        if (!live()) {
+            TextView compare = link("对比", () -> compareSnapshot(s));
+            compare.setContentDescription("对比快照 " + snapTitle(s));
+            fit(row, compare);
+        }
         fit(row, icon(Art.ARROW, muted, 18));
         click(row, Color.TRANSPARENT, 9, () -> snapshotActions(s));
         add(b, row, index == 0 ? 0 : 5);
@@ -604,11 +735,90 @@ public final class MainActivity extends Activity {
         }
         add(body,
                 text(live() ? "只保存活动子卷的文件系统状态。嵌套子卷、其他分区和运行中数据库的一致性需要单"
-                              + "独处理。系统卷不提供在线回滚。"
+                                        + "独处理。系统卷不提供在线回滚。"
                             : "快照与当前卷共享存储空间。删除快照不一定立即释放空间，重要数据请单独备份。",
                         13, muted, false),
                 15);
     }
+    private String snapshotScope() {
+        JSONObject h = state == null ? null : state.optJSONObject("health");
+        if (h == null || h.isNull("nestedSubvolumes")) return "未能核实嵌套子卷，快照可能不完整。";
+        long children = h.optLong("nestedSubvolumes");
+        return children == 0 ? "未发现直接嵌套的子卷。"
+                             : "检测到 " + children + " 个直接嵌套的子卷，其内容不会进入快照。";
+    }
+    private void startScrub() {
+        if (live()) return;
+        confirm("校验" + Storage.NAME[target],
+                "Scrub "
+                + "会读取单设备镜像内的数据和元数据，不请求修复。卷越大耗时越长，请保持应用在前台。校验期间"
+                + "仍可能有正常的文件系统写入。",
+                "开始校验", false, () -> commit("正在校验卷内数据和元数据", null, 3, "scrub"));
+    }
+    private void healthPanel() {
+        if (state == null) return;
+        LinearLayout volume = panel(12);
+        rowTitle(volume, "Btrfs 卷状态", Art.STACK);
+        pair(volume, "当前卷", Storage.NAME[target], ink);
+        JSONObject h = state.optJSONObject("health");
+        if (h != null) {
+            pair(volume, "扇区 / 节点", size(h.optLong("sectorSize")) + " / " + size(h.optLong("nodeSize")),
+                    ink);
+            if (!h.isNull("nestedSubvolumes"))
+                pair(volume, "直接嵌套子卷", String.valueOf(h.optLong("nestedSubvolumes")),
+                        h.optLong("nestedSubvolumes") == 0 ? ink : alert);
+            JSONObject errors = h.optJSONObject("deviceErrors");
+            if (errors != null) {
+                long rw = errors.optLong("read") + errors.optLong("write") + errors.optLong("flush");
+                long cs = errors.optLong("corruption") + errors.optLong("generation");
+                pair(volume, "读 / 写 / 刷盘错误",
+                        errors.optLong("read") + " / " + errors.optLong("write") + " / "
+                                + errors.optLong("flush"),
+                        rw == 0 ? ink : alert);
+                pair(volume, "损坏 / 代数错误",
+                        errors.optLong("corruption") + " / " + errors.optLong("generation"),
+                        cs == 0 ? ink : alert);
+                add(volume, text("设备累计计数。零错误不能保证数据完整。", 12, muted, false), 10);
+            } else {
+                add(volume,
+                        text(h.optLong("devices") > 1 ? "多设备卷未汇总错误计数。"
+                                                      : "当前内核没有返回设备错误计数。",
+                                13, muted, false),
+                        12);
+            }
+        } else {
+            add(volume, text("暂时无法读取卷的设备统计。", 13, muted, false), 10);
+        }
+        if (live()) {
+            add(volume, text(snapshotScope() + "系统卷不提供在线全盘校验或回滚。", 13, muted, false), 11);
+            return;
+        }
+        JSONObject report = state.optJSONObject("scrub");
+        if (report != null) {
+            rule(volume, 13);
+            boolean ok = report.optBoolean("clean");
+            add(volume,
+                    text(ok ? "本次校验未发现异常" : "有异常或未校验的区段", 15, ok ? accent : alert, true),
+                    14);
+            pair(volume, "已校验数据", size(report.optLong("dataBytes")), ink);
+            pair(volume, "已校验元数据", size(report.optLong("treeBytes")), ink);
+            if (!ok) {
+                String[] keys = {"readErrors", "checksumErrors", "verifyErrors", "noChecksum",
+                        "discardedChecksums", "superErrors", "allocationErrors", "uncorrectable",
+                        "corrected", "unverified"};
+                String[] labels = {"读取错误", "校验和错误", "元数据校验错误", "缺少校验和",
+                        "无对应数据的校验和", "超级块错误", "内存分配错误", "无法修复", "已修复",
+                        "未确认的读错误"};
+                for (int i = 0; i < keys.length; i++) {
+                    long value = report.optLong(keys[i]);
+                    if (value != 0) pair(volume, labels[i], String.valueOf(value), alert);
+                }
+            }
+            add(volume, text("仅限此 Btrfs 镜像，不包含底层手机分区。未请求修复。", 12, muted, false), 10);
+        }
+        add(volume, button("校验卷 · Scrub", Art.CHECK, false, this::startScrub), 14);
+    }
+
     private void devicePage() {
         heading("设备与存储卷",
                 Build.MANUFACTURER + "  " + Build.MODEL + "   ·   Android " + Build.VERSION.RELEASE);
@@ -643,6 +853,7 @@ public final class MainActivity extends Activity {
             add(env, current, 7);
             if (target == Storage.KERNEL) pair(env, "内核卷连接", "已验证", accent);
         }
+        healthPanel();
         add(body, text("选择存储卷", 17, ink, true), 20);
         volumeCard(0, "无需 Root。使用内置 Linux 6.18 处理私有镜像，清除应用数据会删除此卷。", true);
         volumeCard(1, "使用设备内核和独立镜像，需要 Root。卸载应用后此卷仍保留。", !known || has);
@@ -720,6 +931,11 @@ public final class MainActivity extends Activity {
     private void refresh() {
         int t = target;
         String v = error != null && history() ? CURRENT : view;
+        if (error == null && history() && state != null && state.optJSONObject("comparison") != null) {
+            String uuid = state.optJSONObject("comparison").optString("uuid");
+            operate("正在逐字节对比", t, 1, () -> storage.doOp(t, "compare", v, uuid), null);
+            return;
+        }
         operate("正在读取卷状态", t, tab, () -> {
             device = storage.probe();
             return state == null && t == 0 ? storage.doOp(t, "init") : storage.doOp(t, "status", v);
@@ -800,10 +1016,11 @@ public final class MainActivity extends Activity {
         }
         String desc = to == Storage.KERNEL
                 ? "将请求 Root 授权，打开现有的独立镜像，首次使用会创建 512 MiB 稀疏镜像。\n\n位置  "
-                  + "/data/adb/canopy-btrfs/"
-                  + "volume.img\n\n每次操作使用隔离挂载。该卷与应用私有卷相互独立，卸载应用后仍会保留。"
+                        + "/data/adb/canopy-btrfs/"
+                        + "volume."
+                          + "img\n\n每次操作使用隔离挂载。该卷与应用私有卷相互独立，卸载应用后仍会保留。"
                 : "只连接已由系统管理员部署的 /mnt/canopy 与 /data。将请求 Root "
-                  + "权限，核对文件系统、子卷和目录归属。任何一项不匹配都会停止。";
+                        + "权限，核对文件系统、子卷和目录归属。任何一项不匹配都会停止。";
         confirm("连接" + Storage.NAME[to], desc, "继续", false, enter);
     }
     private void setPolicy(String method) {
@@ -817,7 +1034,7 @@ public final class MainActivity extends Activity {
     }
     private void createSnapshot() {
         prompt("创建只读快照", "快照名称（可选）", "", 64, true,
-                live() ? "正在运行的应用和数据库可能需要单独同步。不会包含嵌套子卷。"
+                live() ? snapshotScope() + "不会包含其他挂载点。请单独同步运行中的应用和数据库。"
                        : "保存 " + Storage.NAME[target] + " 的当前状态。重要文件请另行备份。",
                 "创建", name -> commit("正在保存快照", "已创建只读快照", 2, "snapshot", name));
     }
@@ -862,8 +1079,9 @@ public final class MainActivity extends Activity {
     }
     private void snapshotActions(JSONObject item) {
         String key = item.optString("name"), uuid = item.optString("uuid"), title = snapTitle(item);
-        String[] options = live() ? new String[] {"快照信息", "删除快照"}
-                                  : new String[] {"浏览只读文件", "恢复到此版本", "快照信息", "删除快照"};
+        String[] options = live()
+                ? new String[] {"快照信息", "删除快照"}
+                : new String[] {"浏览只读文件", "与当前卷对比", "恢复到此版本", "快照信息", "删除快照"};
         new AlertDialog.Builder(this)
                 .setTitle(title)
                 .setItems(options,
@@ -871,10 +1089,12 @@ public final class MainActivity extends Activity {
                             String op = options[i];
                             if (op.equals("浏览只读文件"))
                                 load(1, key);
+                            else if (op.equals("与当前卷对比"))
+                                compareSnapshot(item);
                             else if (op.equals("恢复到此版本")) {
                                 confirm("恢复到「" + title + "」",
                                         "当前卷中的文件及压缩策略会切换到此版本。操作前会自动保留当前状态的"
-                                        + "只读快照。",
+                                                + "只读快照。",
                                         "恢复", false,
                                         ()
                                                 -> commit("正在恢复", "恢复完成，原状态已保存", 1,
@@ -891,7 +1111,7 @@ public final class MainActivity extends Activity {
                             } else {
                                 confirm("删除「" + title + "」",
                                         "这份快照将无法再恢复。不会删除当前文件，共享区段可能继续占用空间"
-                                        + "。",
+                                                + "。",
                                         "删除快照", true,
                                         () -> commit("正在删除", "已删除快照", 2, "drop", key, uuid));
                             }
@@ -955,7 +1175,7 @@ public final class MainActivity extends Activity {
                                 String policy = pretty(state.optString("policy"));
                                 confirm("按" + policy + "策略重写",
                                         "将先创建只读快照，再写入临时文件。只有逐字节校验通过才会替换原件。"
-                                        + "实际占用可能增加。",
+                                                + "实际占用可能增加。",
                                         "重写", false,
                                         ()
                                                 -> commit("正在重写并校验", "重写完成，原快照已保留", 1,

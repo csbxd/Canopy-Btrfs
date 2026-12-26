@@ -4,8 +4,20 @@
 use super::*;
 use std::os::unix::fs::PermissionsExt;
 
-const APK: &str = "34495ee00701b23c979b34a57f95155ea0bc7d06902646692c106d7b19dd12b2";
-const MANAGER: &str = "241021c5c51c5efbcb66d4e4a48ab13d9c5da23a714aa9de1c2af6e197d4e2f2";
+const APK_V2: &str = "34495ee00701b23c979b34a57f95155ea0bc7d06902646692c106d7b19dd12b2";
+const MANAGER_V2: &str = "241021c5c51c5efbcb66d4e4a48ab13d9c5da23a714aa9de1c2af6e197d4e2f2";
+const APK_V3: &str = "c8da01122aec558c3b0af0abaeea03231e6fee9e6b8af67c8c7362370ea798b2";
+const MANAGER_V3: &str = "c83338312e3bc2dfb2136e655bff796f8e1334bb358926d05b2c5e7c21528cde";
+fn manager_for(apk: &Path) -> Result<&'static str> {
+    require(apk.is_file(), "expected signed Canopy APK file")?;
+    match sha(apk)?.as_str() {
+        APK_V2 => Ok(MANAGER_V2),
+        APK_V3 => Ok(MANAGER_V3),
+        _ => Err(io::Error::other(
+            "expected a pinned Canopy ARM64 test release",
+        )),
+    }
+}
 const ZEROES: &str = "bb9f8df61474d25e71fa00722318cd387396ca1736605e1248821cc0de3d3af8";
 const VIRTUAL_RELEASE: &str = "-canopy-lab-dwarf-android";
 
@@ -42,10 +54,7 @@ impl Product {
         let kernel = fs::canonicalize(obj)?;
         let apk = fs::canonicalize(apk)?;
         let meter = fs::canonicalize(meter)?;
-        require(
-            apk.is_file() && sha(&apk)? == APK,
-            "expected the signed Canopy 0.2.0 ARM64 test APK",
-        )?;
+        manager_for(&apk)?;
         require(
             meter.is_file() && fs::metadata(&meter)?.len() < 8 << 20,
             "expected a locally built Rust guest test binary",
@@ -112,7 +121,7 @@ impl Product {
             .stdout(fs::File::create_new("seed/manager")?)
             .status()?;
         require(
-            status.success() && sha(Path::new("seed/manager"))? == MANAGER,
+            status.success() && sha(Path::new("seed/manager"))? == manager_for(apk)?,
             "wrong APK manager",
         )?;
         fs::copy(meter, "seed/meter")?;
@@ -340,7 +349,7 @@ pub fn check(s: &mut UnixStream, stage: &str, kernel: &str, options: &str) -> Re
                 "test snapshot not deleted",
             )?;
         }
-        let mut result = json!({"manager_sha256":MANAGER,"snapshot_sample_sha256":FIRST,
+        let mut result = json!({"manager_sha256":sha(Path::new("seed/manager"))?,"snapshot_sample_sha256":FIRST,
             "snapshot_corpus_sha256":ZEROES,"read_only":true,"dropped":stage=="final",
             "policy":"zstd","sample":usage});
         if let Some(record) = selection {

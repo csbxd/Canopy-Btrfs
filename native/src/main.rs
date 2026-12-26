@@ -2,6 +2,7 @@
 #[cfg(all(feature = "guest", not(feature = "lkl"), not(feature = "embedded")))]
 mod avd_branch;
 mod btrfs;
+mod health;
 #[cfg(not(feature = "lkl"))]
 mod lab;
 #[cfg(all(feature = "guest", not(feature = "lkl")))]
@@ -42,6 +43,8 @@ fn op(volume: Volume, args: &[&str], input: &mut dyn Read) -> Result<Option<Valu
     match args {
         ["status"] | ["init"] => return Ok(Some(volume.status(ACTIVE)?)),
         ["status", id] => return Ok(Some(volume.status(id)?)),
+        ["scrub"] => return volume.scrub().map(Some),
+        ["compare", key, uuid] => return volume.compare(key, uuid).map(Some),
         ["snapshot", label] => {
             volume.save(label).ctx("create read-only snapshot")?;
         }

@@ -95,6 +95,11 @@ public final class Probe extends Instrumentation {
             s = new Storage(c);
             JSONObject first = step(s, "init");
             require(first.getLong("total") == 536870912, "seed size");
+            JSONObject counters = first.getJSONObject("health");
+            require(counters.getInt("sectorSize") == 4096 && counters.getInt("nodeSize") == 16384
+                            && counters.getInt("nestedSubvolumes") == 0
+                            && counters.getJSONObject("deviceErrors").getLong("corruption") == 0,
+                    "device counters");
             JSONObject sample = step(s, "sample", "构建日志.txt");
             require(sample.getLong("encoded") == 4194304, "Zstd");
             JSONObject checkpoint = step(s, "snapshot", "编译前");
@@ -105,6 +110,10 @@ public final class Probe extends Instrumentation {
             step(s, "clone-file", "构建日志.txt", "日志副本.txt");
             step(s, "recompress", "日志副本.txt");
             step(s, "remove", "构建日志.txt");
+            JSONObject changes = step(s, "compare", before, uuid).getJSONObject("comparison");
+            require(changes.getJSONObject("counts").getInt("added") == 2
+                            && changes.getJSONObject("counts").getInt("removed") == 1,
+                    "snapshot comparison");
             JSONObject after = step(s, "recover-file", before, uuid, "构建日志.txt");
             require(after.getJSONArray("files").length() == 3, "reflink recovery");
             JSONObject restored = step(s, "restore", before, uuid);
@@ -124,6 +133,12 @@ public final class Probe extends Instrumentation {
             step(s, "snapshot", "驱动测试通过");
             step(s, "sample", "存储实验.txt");
             step(s, "snapshot", "更新前备份");
+            JSONObject scan = step(s, "scrub").getJSONObject("scrub");
+            require(scan.getBoolean("clean") && !scan.getBoolean("repairRequested")
+                            && scan.getLong("dataBytes") > 0 && scan.getLong("treeBytes") > 0,
+                    "read-only scrub");
+            result.putString("counters", counters.toString());
+            result.putString("scrub", scan.toString());
             Intent start = new Intent(c, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
             a = startActivitySync(start);
             capture("overview", "3 个文件");
@@ -131,12 +146,19 @@ public final class Probe extends Instrumentation {
             capture("files", "构建日志.txt");
             click("快照");
             capture("snapshots", "驱动测试通过");
+            click("对比快照 编译前");
+            capture("compare", "快照对比");
+            await("2 项变化   ·   1 项未变");
+            click("返回快照");
+            await("驱动测试通过");
             click("设备");
-            await("设备与存储卷");
+            capture("device", "Btrfs 卷状态");
+            await("校验卷 · Scrub");
             click("概览");
             await("透明压缩");
             result.putString("canopy",
-                    "PASS: private UID, snapshots, reflink, compression, restore, growth and four pages");
+                    "PASS: private UID, snapshots, byte comparison, reflink, compression, restore, growth, "
+                    + "device counters and scrub");
             status = Activity.RESULT_OK;
         } catch (Throwable e) {
             result.putString("canopy", "FAIL: " + e);

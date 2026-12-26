@@ -122,10 +122,13 @@ pub fn layout(top: &Fd) -> Result<()> {
     Ok(())
 }
 
-fn equal_bytes(mut a: Fd, mut b: Fd) -> Result<()> {
+#[path = "compare.rs"]
+mod compare;
+
+fn bytes_match(mut a: Fd, mut b: Fd) -> Result<bool> {
     let mut left = a.stat()?.size;
     if left != b.stat()?.size {
-        return Err(bad("length check failed"));
+        return Ok(false);
     }
     let mut buf1 = vec![0; 65536];
     let mut buf2 = vec![0; 65536];
@@ -134,11 +137,18 @@ fn equal_bytes(mut a: Fd, mut b: Fd) -> Result<()> {
         a.read_exact(&mut buf1[..n])?;
         b.read_exact(&mut buf2[..n])?;
         if buf1[..n] != buf2[..n] {
-            return Err(bad("byte check failed"));
+            return Ok(false);
         }
         left -= n as u64;
     }
-    Ok(())
+    Ok(true)
+}
+fn equal_bytes(a: Fd, b: Fd) -> Result<()> {
+    if bytes_match(a, b)? {
+        Ok(())
+    } else {
+        Err(bad("byte check failed"))
+    }
 }
 pub struct Volume {
     pub top: Fd,
@@ -263,6 +273,13 @@ impl Volume {
             return Err(bad("resize verification"));
         }
         Ok(())
+    }
+    pub fn scrub(&self) -> Result<Value> {
+        self.private()?;
+        let result = self.top.scan_checksums().ctx("scrub private image")?;
+        let mut state = self.status(ACTIVE)?;
+        state["scrub"] = result;
+        Ok(state)
     }
     pub fn policy(&self, how: &str) -> Result<()> {
         let property = match how {
@@ -482,7 +499,7 @@ impl Volume {
           "fs":"btrfs","source":info.id,"view":view,"uuid":hex(&info.uuid),"generation":info.generation,
           "policy":self.data.read_property()?.as_deref().unwrap_or("none"),"available":space.available,
           "total":space.total,"bytes":usage.logical,"stored":usage.stored,"encoded":usage.encoded,
-          "files":files,"snapshots":snaps}),
+          "files":files,"snapshots":snaps,"health":self.data.health().ok()}),
         )
     }
 }

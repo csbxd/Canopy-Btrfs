@@ -1,0 +1,130 @@
+{
+  "checked_in_version": "0.3.0",
+  "device": "RMX3701",
+  "apk_sha256": "c8da01122aec558c3b0af0abaeea03231e6fee9e6b8af67c8c7362370ea798b2",
+  "private_worker_sha256": "dc833d2cd6ed80a16c37ffa6e666dfa477fd71db6fc91d0b0be3524fd690caea",
+  "device_data": "encrypted f2fs",
+  "production_userdata_changed": false,
+  "screen_module_files_unchanged": 13,
+  "in_place_update_from": "0.2.0",
+  "signature_unchanged": true,
+  "installed_apk_sha256_verified": true,
+  "launch_state": "COLD",
+  "private_fixture": {
+    "passed": true,
+    "health": {
+      "deviceErrors": {
+        "corruption": 0,
+        "flush": 0,
+        "generation": 0,
+        "read": 0,
+        "write": 0
+      },
+      "devices": 1,
+      "nestedSubvolumes": 0,
+      "nodeSize": 16384,
+      "sectorSize": 4096
+    },
+    "scrub": {
+      "allocationErrors": 0,
+      "checksumErrors": 0,
+      "clean": true,
+      "corrected": 0,
+      "dataBytes": 655360,
+      "discardedChecksums": 0,
+      "noChecksum": 0,
+      "readErrors": 0,
+      "repairRequested": false,
+      "superErrors": 0,
+      "treeBytes": 294912,
+      "uncorrectable": 0,
+      "unverified": 0,
+      "verifyErrors": 0
+    },
+    "app_uid": true,
+    "root": false
+  },
+  "kernel_image_test": {
+    "kernel": "5.10.276-android12-9-o-ds",
+    "model": "RMX3701",
+    "selinux": "Enforcing",
+    "system_fs": "f2fs",
+    "helper_sha256": "c83338312e3bc2dfb2136e655bff796f8e1334bb358926d05b2c5e7c21528cde",
+    "system_mode_refused": true,
+    "scope": "isolated 512 MiB loop image",
+    "health": {
+      "deviceErrors": {
+        "corruption": 0,
+        "flush": 0,
+        "generation": 0,
+        "read": 0,
+        "write": 0
+      },
+      "devices": 1,
+      "nestedSubvolumes": 0,
+      "nodeSize": 16384,
+      "sectorSize": 4096
+    },
+    "sample_policy": {
+      "none": {
+        "bytes": 4194304,
+        "stored": 4194304,
+        "encoded": 0,
+        "extents": 1,
+        "methods": 1
+      },
+      "zstd": {
+        "bytes": 4194304,
+        "stored": 131072,
+        "encoded": 4194304,
+        "extents": 32,
+        "methods": 8
+      },
+      "lzo": {
+        "bytes": 4194304,
+        "stored": 131072,
+        "encoded": 4194304,
+        "extents": 32,
+        "methods": 4
+      },
+      "zlib": {
+        "bytes": 4194304,
+        "stored": 131072,
+        "encoded": 4194304,
+        "extents": 32,
+        "methods": 2
+      }
+    },
+    "comparison": {
+      "added": 1,
+      "modified": 1,
+      "removed": 1,
+      "same": 2,
+      "storage": 1
+    },
+    "scrub": {
+      "allocationErrors": 0,
+      "checksumErrors": 0,
+      "clean": true,
+      "corrected": 0,
+      "dataBytes": 4734976,
+      "discardedChecksums": 0,
+      "noChecksum": 0,
+      "readErrors": 0,
+      "repairRequested": false,
+      "superErrors": 0,
+      "treeBytes": 278528,
+      "uncorrectable": 0,
+      "unverified": 0,
+      "verifyErrors": 0
+    },
+    "single_file_recovery": true,
+    "snapshot_restore": true,
+    "wrong_uuid_rejected": true,
+    "empty_at_end": true,
+    "image_checked_offline": true,
+    "test_image_cleaned_up": true,
+    "transfer_sha256_verified": true,
+    "manager_in_app_granted_root": false
+  }
+}

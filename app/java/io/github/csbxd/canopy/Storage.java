@@ -91,10 +91,11 @@ final class Storage {
         try {
             process = builder.start();
             final Process p = process;
+            boolean scan = args.length > 0 && (args[0].equals("scrub") || args[0].equals("compare"));
             deadline = timer.schedule(() -> {
                 expired.set(true);
                 p.destroyForcibly();
-            }, 120, TimeUnit.SECONDS);
+            }, scan ? 480 : 120, TimeUnit.SECONDS);
             IOException sendError = null;
             try (OutputStream to = process.getOutputStream()) {
                 if (target != -1) {

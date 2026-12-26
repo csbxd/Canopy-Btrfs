@@ -523,3 +523,113 @@ fn release_app_private_image_follows_the_system_subvolume() {
         app(3)["private_after_sha256"]
     );
 }
+
+#[test]
+fn counters_and_snapshot_boundary_across_page_sizes() {
+    let data = json("volume-health.json");
+    let rows = data.as_array().unwrap();
+    assert_eq!(rows.len(), 13);
+    let mut branches = BTreeSet::new();
+    for row in rows {
+        let name = row["branch"].as_str().unwrap();
+        assert!(branches.insert(name));
+        assert_eq!(
+            row["image_sha256"],
+            json(&format!("build/{name}.json"))["image_sha256"]
+        );
+        let h = &row["health"];
+        assert_eq!(h["nestedSubvolumes"], 1);
+        assert_eq!(h["devices"], 1);
+        assert_eq!(h["sectorSize"], 4096);
+        assert_eq!(h["nodeSize"], 16384);
+        assert!(
+            h["deviceErrors"]
+                .as_object()
+                .unwrap()
+                .values()
+                .all(|v| v == 0)
+        );
+        for k in [
+            "live_command_gate",
+            "nested_excluded",
+            "offline_switch_and_rollback",
+        ] {
+            assert_eq!(row[k], true);
+        }
+        assert_eq!(row["strict_pass"], row["warning_count"] == 0);
+        if row["strict_pass"] == false {
+            assert!(name.starts_with("android15-6.6"));
+            assert_eq!(
+                row["warning_source"],
+                "icc_debugfs_client_init / debugfs_create_str"
+            );
+        }
+    }
+}
+#[test]
+fn apk_and_phone_records_match_the_virtual_branch_exercise() {
+    let release = json("device/rmx3701-app-v3.json");
+    let d = json("android/desktop-app-v3.json");
+    let control = json("android/desktop-f2fs-v2.json");
+    assert_eq!(d["kernel_sha256"], control["kernel_sha256"]);
+    assert_eq!(
+        d["kernel_sha256"],
+        json("android/repeated-writes.json")["kernel_image_sha256"]
+    );
+    assert_eq!(release["device"], "RMX3701");
+    assert_eq!(release["screen_module_files_unchanged"], 13);
+    assert_eq!(release["private_fixture"]["scrub"]["clean"], true);
+    let kernel = &release["kernel_image_test"];
+    assert_eq!(kernel["scrub"]["clean"], true);
+    assert_eq!(kernel["system_fs"], "f2fs");
+    assert_eq!(kernel["system_mode_refused"], true);
+    assert_eq!(kernel["image_checked_offline"], true);
+    assert_eq!(kernel["transfer_sha256_verified"], true);
+    assert_eq!(kernel["comparison"]["modified"], 1);
+    assert_eq!(kernel["comparison"]["storage"], 1);
+    for group in [&d, &control] {
+        let runs = group["runs"].as_array().unwrap();
+        assert_eq!(runs.len(), 5);
+        for r in runs {
+            for k in [
+                "init_user0",
+                "boot_completed_observed",
+                "ce_available_observed",
+                "clean_shutdown",
+                "metadata_encryption",
+                "fbe",
+                "selinux_enforcing",
+            ] {
+                assert_eq!(r[k], true, "{k}");
+            }
+            assert_eq!(r["framework"]["user0"], "RUNNING_UNLOCKED");
+        }
+    }
+    let runs = d["runs"].as_array().unwrap();
+    for (i, (from, to)) in [
+        ("Zstd", "Zstd"),
+        ("Zstd", "LZO"),
+        ("LZO", "LZO"),
+        ("Zstd", "Zlib"),
+        ("LZO", "LZO"),
+    ]
+    .iter()
+    .enumerate()
+    {
+        let n = &runs[i]["native_btrfs"];
+        assert_eq!(n["app"]["apk_sha256"], release["apk_sha256"]);
+        assert_eq!(n["app"]["private_policy_before"], *from);
+        assert_eq!(n["app"]["private_policy_after"], *to);
+        if i != 3 {
+            assert_eq!(n["manager_sha256"], kernel["helper_sha256"]);
+        }
+    }
+    for (i, j) in [(0, 1), (1, 2), (0, 3), (2, 4)] {
+        let old = &runs[i]["native_btrfs"]["app"]["private_after_sha256"];
+        assert_eq!(old.as_str().unwrap().len(), 64);
+        assert_eq!(
+            *old,
+            runs[j]["native_btrfs"]["app"]["private_before_sha256"]
+        );
+    }
+}

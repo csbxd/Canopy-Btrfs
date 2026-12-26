@@ -1,0 +1,342 @@
+[
+  {
+    "branch": "android-mainline",
+    "image_sha256": "aeb776606e43917e536f0fa43a85980950e4b0b5c305bf1e8883e29e86979555",
+    "kernel": "7.3.0-4k-canopy",
+    "page_size": 4096,
+    "health": {
+      "deviceErrors": {
+        "corruption": 0,
+        "flush": 0,
+        "generation": 0,
+        "read": 0,
+        "write": 0
+      },
+      "devices": 1,
+      "nestedSubvolumes": 1,
+      "nodeSize": 16384,
+      "sectorSize": 4096
+    },
+    "offline_switch_and_rollback": true,
+    "live_command_gate": true,
+    "nested_excluded": true,
+    "readonly_errno": 30,
+    "warning_count": 0,
+    "page_size_warning": false,
+    "strict_pass": true
+  },
+  {
+    "branch": "android11-5.4",
+    "image_sha256": "360e28984e6398f1a7c028541d6cc1be80b44c936770124a660c8b13e22b2304",
+    "kernel": "5.4.302-4k-canopy",
+    "page_size": 4096,
+    "health": {
+      "deviceErrors": {
+        "corruption": 0,
+        "flush": 0,
+        "generation": 0,
+        "read": 0,
+        "write": 0
+      },
+      "devices": 1,
+      "nestedSubvolumes": 1,
+      "nodeSize": 16384,
+      "sectorSize": 4096
+    },
+    "offline_switch_and_rollback": true,
+    "live_command_gate": true,
+    "nested_excluded": true,
+    "readonly_errno": 30,
+    "warning_count": 0,
+    "page_size_warning": false,
+    "strict_pass": true
+  },
+  {
+    "branch": "android12-5.10",
+    "image_sha256": "1089d4a81b9e908c9691a6327683f38dcb301d7e36b502a0be489797d798006b",
+    "kernel": "5.10.276-4k-canopy",
+    "page_size": 4096,
+    "health": {
+      "deviceErrors": {
+        "corruption": 0,
+        "flush": 0,
+        "generation": 0,
+        "read": 0,
+        "write": 0
+      },
+      "devices": 1,
+      "nestedSubvolumes": 1,
+      "nodeSize": 16384,
+      "sectorSize": 4096
+    },
+    "offline_switch_and_rollback": true,
+    "live_command_gate": true,
+    "nested_excluded": true,
+    "readonly_errno": 30,
+    "warning_count": 0,
+    "page_size_warning": false,
+    "strict_pass": true
+  },
+  {
+    "branch": "android13-5.10",
+    "image_sha256": "18399b543bc394a42e1966a617cb329a400addf27cdfe5b4c0036c479a339d70",
+    "kernel": "5.10.276-4k-canopy",
+    "page_size": 4096,
+    "health": {
+      "deviceErrors": {
+        "corruption": 0,
+        "flush": 0,
+        "generation": 0,
+        "read": 0,
+        "write": 0
+      },
+      "devices": 1,
+      "nestedSubvolumes": 1,
+      "nodeSize": 16384,
+      "sectorSize": 4096
+    },
+    "offline_switch_and_rollback": true,
+    "live_command_gate": true,
+    "nested_excluded": true,
+    "readonly_errno": 30,
+    "warning_count": 0,
+    "page_size_warning": false,
+    "strict_pass": true
+  },
+  {
+    "branch": "android13-5.15",
+    "image_sha256": "ff4c3314185a94b612955f3cbf9a0dd51810195b4b776f2afc159d2243cf7134",
+    "kernel": "5.15.227-4k-canopy",
+    "page_size": 4096,
+    "health": {
+      "deviceErrors": {
+        "corruption": 0,
+        "flush": 0,
+        "generation": 0,
+        "read": 0,
+        "write": 0
+      },
+      "devices": 1,
+      "nestedSubvolumes": 1,
+      "nodeSize": 16384,
+      "sectorSize": 4096
+    },
+    "offline_switch_and_rollback": true,
+    "live_command_gate": true,
+    "nested_excluded": true,
+    "readonly_errno": 30,
+    "warning_count": 0,
+    "page_size_warning": false,
+    "strict_pass": true
+  },
+  {
+    "branch": "android14-5.15",
+    "image_sha256": "fd0c6cdee403d7fc8b24101a4a884dfeb1e12cc51cac9af2a78d873a350deac0",
+    "kernel": "5.15.227-4k-canopy",
+    "page_size": 4096,
+    "health": {
+      "deviceErrors": {
+        "corruption": 0,
+        "flush": 0,
+        "generation": 0,
+        "read": 0,
+        "write": 0
+      },
+      "devices": 1,
+      "nestedSubvolumes": 1,
+      "nodeSize": 16384,
+      "sectorSize": 4096
+    },
+    "offline_switch_and_rollback": true,
+    "live_command_gate": true,
+    "nested_excluded": true,
+    "readonly_errno": 30,
+    "warning_count": 0,
+    "page_size_warning": false,
+    "strict_pass": true
+  },
+  {
+    "branch": "android14-6.1",
+    "image_sha256": "1ef55d03e5bf421d717abb3bc1902ec3eaa9e2e110b9f55618521ea3d7ddc262",
+    "kernel": "6.1.195-4k-canopy",
+    "page_size": 4096,
+    "health": {
+      "deviceErrors": {
+        "corruption": 0,
+        "flush": 0,
+        "generation": 0,
+        "read": 0,
+        "write": 0
+      },
+      "devices": 1,
+      "nestedSubvolumes": 1,
+      "nodeSize": 16384,
+      "sectorSize": 4096
+    },
+    "offline_switch_and_rollback": true,
+    "live_command_gate": true,
+    "nested_excluded": true,
+    "readonly_errno": 30,
+    "warning_count": 0,
+    "page_size_warning": false,
+    "strict_pass": true
+  },
+  {
+    "branch": "android15-6.6-16k",
+    "image_sha256": "a1bc98c6da0ccefb9835fd675cc4a48d3507ba46d79b446eb8504297d5e36ff6",
+    "kernel": "6.6.165-16k-canopy",
+    "page_size": 16384,
+    "health": {
+      "deviceErrors": {
+        "corruption": 0,
+        "flush": 0,
+        "generation": 0,
+        "read": 0,
+        "write": 0
+      },
+      "devices": 1,
+      "nestedSubvolumes": 1,
+      "nodeSize": 16384,
+      "sectorSize": 4096
+    },
+    "offline_switch_and_rollback": true,
+    "live_command_gate": true,
+    "nested_excluded": true,
+    "readonly_errno": 30,
+    "warning_count": 2,
+    "page_size_warning": true,
+    "strict_pass": false,
+    "warning_source": "icc_debugfs_client_init / debugfs_create_str"
+  },
+  {
+    "branch": "android15-6.6",
+    "image_sha256": "3773eea9ffa4d5918950a5e558c9cf5e57a61a28cde5ec1d9e29254796fc1460",
+    "kernel": "6.6.165-4k-canopy",
+    "page_size": 4096,
+    "health": {
+      "deviceErrors": {
+        "corruption": 0,
+        "flush": 0,
+        "generation": 0,
+        "read": 0,
+        "write": 0
+      },
+      "devices": 1,
+      "nestedSubvolumes": 1,
+      "nodeSize": 16384,
+      "sectorSize": 4096
+    },
+    "offline_switch_and_rollback": true,
+    "live_command_gate": true,
+    "nested_excluded": true,
+    "readonly_errno": 30,
+    "warning_count": 2,
+    "page_size_warning": false,
+    "strict_pass": false,
+    "warning_source": "icc_debugfs_client_init / debugfs_create_str"
+  },
+  {
+    "branch": "android16-6.12-16k",
+    "image_sha256": "72d2b96045d43408c07b68e2d3a2f2e9e7e2e55b9abe8fa9247532d830c6dd8b",
+    "kernel": "6.12.122-16k-canopy",
+    "page_size": 16384,
+    "health": {
+      "deviceErrors": {
+        "corruption": 0,
+        "flush": 0,
+        "generation": 0,
+        "read": 0,
+        "write": 0
+      },
+      "devices": 1,
+      "nestedSubvolumes": 1,
+      "nodeSize": 16384,
+      "sectorSize": 4096
+    },
+    "offline_switch_and_rollback": true,
+    "live_command_gate": true,
+    "nested_excluded": true,
+    "readonly_errno": 30,
+    "warning_count": 0,
+    "page_size_warning": true,
+    "strict_pass": true
+  },
+  {
+    "branch": "android16-6.12",
+    "image_sha256": "047f3b1dbb189a397b3ff24c673ea2a286e00bdb43604e8ebca9633a540a29b9",
+    "kernel": "6.12.122-4k-canopy",
+    "page_size": 4096,
+    "health": {
+      "deviceErrors": {
+        "corruption": 0,
+        "flush": 0,
+        "generation": 0,
+        "read": 0,
+        "write": 0
+      },
+      "devices": 1,
+      "nestedSubvolumes": 1,
+      "nodeSize": 16384,
+      "sectorSize": 4096
+    },
+    "offline_switch_and_rollback": true,
+    "live_command_gate": true,
+    "nested_excluded": true,
+    "readonly_errno": 30,
+    "warning_count": 0,
+    "page_size_warning": false,
+    "strict_pass": true
+  },
+  {
+    "branch": "android17-6.18-16k",
+    "image_sha256": "fe98686027645509d0415bf3e134ed3ae47d046b3d18fb64d5bd2570b7b1a19d",
+    "kernel": "6.18.39-16k-canopy",
+    "page_size": 16384,
+    "health": {
+      "deviceErrors": {
+        "corruption": 0,
+        "flush": 0,
+        "generation": 0,
+        "read": 0,
+        "write": 0
+      },
+      "devices": 1,
+      "nestedSubvolumes": 1,
+      "nodeSize": 16384,
+      "sectorSize": 4096
+    },
+    "offline_switch_and_rollback": true,
+    "live_command_gate": true,
+    "nested_excluded": true,
+    "readonly_errno": 30,
+    "warning_count": 0,
+    "page_size_warning": false,
+    "strict_pass": true
+  },
+  {
+    "branch": "android17-6.18",
+    "image_sha256": "5a9571e36103a753738c684870def86e9bf7969d1fe3db2031dc4cb70254c4e4",
+    "kernel": "6.18.39-4k-canopy",
+    "page_size": 4096,
+    "health": {
+      "deviceErrors": {
+        "corruption": 0,
+        "flush": 0,
+        "generation": 0,
+        "read": 0,
+        "write": 0
+      },
+      "devices": 1,
+      "nestedSubvolumes": 1,
+      "nodeSize": 16384,
+      "sectorSize": 4096
+    },
+    "offline_switch_and_rollback": true,
+    "live_command_gate": true,
+    "nested_excluded": true,
+    "readonly_errno": 30,
+    "warning_count": 0,
+    "page_size_warning": false,
+    "strict_pass": true
+  }
+]

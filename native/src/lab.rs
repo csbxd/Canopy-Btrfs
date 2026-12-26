@@ -261,6 +261,15 @@ fn exercise(v: &Volume) -> Result<Value> {
     v.data.make_subvolume("nested", None, false).ctx("nested")?;
     let nested = v.data.dir("nested")?;
     nested.create("only-in-child")?;
+    let state = v.data.health().ctx("read Btrfs statistics")?;
+    if state["nestedSubvolumes"] != 1
+        || state["devices"] != 1
+        || state["deviceErrors"]["corruption"] != 0
+    {
+        return Err(bad(
+            "unexpected snapshot boundary or missing single-device counters",
+        ));
+    }
     let (key, snap) = v.save("before").ctx("snapshot")?;
     let (s, info) = v.snapshot(&key)?;
     let ro_error = s.create("deny-write").err().and_then(|e| e.raw_os_error());
@@ -289,7 +298,7 @@ fn exercise(v: &Volume) -> Result<Value> {
     Ok(
         json!({"dense_stored":dense_result.stored,"capacity":v.data.space()?.total,"source":changed.id,"snapshot":snap.id,
         "readonly_errno":ro_error,"old_content_preserved":true,"writable_clone":true,
-        "nested_excluded":true,"capabilities":capabilities,"compression":stats,"key":key,"uuid":hex(&snap.uuid)}),
+        "nested_excluded":true,"health":state,"capabilities":capabilities,"compression":stats,"key":key,"uuid":hex(&snap.uuid)}),
     )
 }
 struct ScratchDir<'a>(&'a str);
@@ -409,6 +418,8 @@ fn trial(base: &str, data: &str) -> Result<Value> {
             || j["snapshots"][0]["label"] != "guest-check"
             || manage(&["restore", "anything", "anything"]).is_ok()
             || manage(&["remove", "foo"]).is_ok()
+            || manage(&["scrub"]).is_ok()
+            || manage(&["compare", "foo", "bar"]).is_ok()
         {
             return Err(bad("live command gate"));
         }
@@ -503,7 +514,10 @@ pub fn init() -> ! {
     }
     use std::io::Write;
     std::io::stdout().flush().ok();
+    // Flush the emulated PL011 transmit queue as well as userspace. A
+    // poweroff can otherwise cut the last JSON object at the FIFO boundary.
     unsafe {
+        libc::tcdrain(libc::STDOUT_FILENO);
         libc::sync();
         libc::reboot(libc::RB_POWER_OFF);
     }
