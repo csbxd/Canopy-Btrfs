@@ -1,0 +1,824 @@
+[
+  {
+    "branch": "android11-5.4",
+    "commit": "91d385eb2a413918a037a93089f8e29910fdf707",
+    "version": "5.4.302",
+    "arm64_gki_defconfig": {
+      "BTRFS_FS": "absent",
+      "F2FS_FS": "y",
+      "EXT4_FS": "y",
+      "FS_ENCRYPTION": "y",
+      "FS_ENCRYPTION_INLINE_CRYPT": "y",
+      "FS_VERITY": "y",
+      "DM_DEFAULT_KEY": "y"
+    },
+    "config_sha256": "ff4e406cc5e5e1db23bc7e8348df551c1bce333b0bb11164b9d4ff095987cd73",
+    "source_files": 102,
+    "source_sha256": "110fad0004e1177176d4934fd7ec4455fcfb8929b00b0b4b453874d92217907b",
+    "btrfs_matches": {
+      "snap": {
+        "count": 1,
+        "anchors": [
+          "ioctl.c:5581"
+        ]
+      },
+      "info": {
+        "count": 1,
+        "anchors": [
+          "ioctl.c:5698"
+        ]
+      },
+      "destroy_id": {
+        "count": 0,
+        "anchors": []
+      },
+      "zstd": {
+        "count": 8,
+        "anchors": [
+          "compression.c:39",
+          "compression.h:106",
+          "disk-io.c:2954",
+          "ioctl.c:1644",
+          "props.c:286",
+          "props.c:304"
+        ]
+      },
+      "compression_property": {
+        "count": 1,
+        "anchors": [
+          "props.c:315"
+        ]
+      },
+      "verity": {
+        "count": 0,
+        "anchors": []
+      },
+      "fscrypt_names": {
+        "count": 0,
+        "anchors": []
+      },
+      "fscrypt": {
+        "count": 0,
+        "anchors": []
+      },
+      "project_quota": {
+        "count": 0,
+        "anchors": []
+      },
+      "casefold": {
+        "count": 0,
+        "anchors": []
+      }
+    }
+  },
+  {
+    "branch": "android12-5.10",
+    "commit": "1a83dacb829f807df81b2883709da2005a4d72e5",
+    "version": "5.10.276",
+    "arm64_gki_defconfig": {
+      "BTRFS_FS": "absent",
+      "F2FS_FS": "y",
+      "EXT4_FS": "y",
+      "FS_ENCRYPTION": "y",
+      "FS_ENCRYPTION_INLINE_CRYPT": "y",
+      "FS_VERITY": "y",
+      "DM_DEFAULT_KEY": "y"
+    },
+    "config_sha256": "38300833fad7136ed71e5461be175d07e1d9cc022905147ad57dc39a71689537",
+    "source_files": 107,
+    "source_sha256": "798a73956534c715e3d5cac79f835b6e85ba267d3a10767563709d6659c9e996",
+    "btrfs_matches": {
+      "snap": {
+        "count": 1,
+        "anchors": [
+          "ioctl.c:4932"
+        ]
+      },
+      "info": {
+        "count": 1,
+        "anchors": [
+          "ioctl.c:5051"
+        ]
+      },
+      "destroy_id": {
+        "count": 1,
+        "anchors": [
+          "ioctl.c:4940"
+        ]
+      },
+      "zstd": {
+        "count": 15,
+        "anchors": [
+          "compression.c:39",
+          "compression.c:77",
+          "compression.c:102",
+          "compression.c:122",
+          "compression.c:892",
+          "compression.c:908"
+        ]
+      },
+      "compression_property": {
+        "count": 1,
+        "anchors": [
+          "props.c:315"
+        ]
+      },
+      "verity": {
+        "count": 0,
+        "anchors": []
+      },
+      "fscrypt_names": {
+        "count": 0,
+        "anchors": []
+      },
+      "fscrypt": {
+        "count": 0,
+        "anchors": []
+      },
+      "project_quota": {
+        "count": 0,
+        "anchors": []
+      },
+      "casefold": {
+        "count": 0,
+        "anchors": []
+      }
+    }
+  },
+  {
+    "branch": "android13-5.10",
+    "commit": "a06fcf7c2c720f89d006f2679adec058833bc4db",
+    "version": "5.10.276",
+    "arm64_gki_defconfig": {
+      "BTRFS_FS": "absent",
+      "F2FS_FS": "y",
+      "EXT4_FS": "y",
+      "FS_ENCRYPTION": "y",
+      "FS_ENCRYPTION_INLINE_CRYPT": "y",
+      "FS_VERITY": "y",
+      "DM_DEFAULT_KEY": "y"
+    },
+    "config_sha256": "0addfcf8ab03e662cb62cd4c2500410c55d0bce51e61534ba252b956d613c046",
+    "source_files": 107,
+    "source_sha256": "5d7e7fe345f170cd8a26b25caabda16a04233d9bdbf372aa199dc1cfd63cd6a2",
+    "btrfs_matches": {
+      "snap": {
+        "count": 1,
+        "anchors": [
+          "ioctl.c:4932"
+        ]
+      },
+      "info": {
+        "count": 1,
+        "anchors": [
+          "ioctl.c:5051"
+        ]
+      },
+      "destroy_id": {
+        "count": 1,
+        "anchors": [
+          "ioctl.c:4940"
+        ]
+      },
+      "zstd": {
+        "count": 15,
+        "anchors": [
+          "compression.c:39",
+          "compression.c:77",
+          "compression.c:102",
+          "compression.c:122",
+          "compression.c:892",
+          "compression.c:908"
+        ]
+      },
+      "compression_property": {
+        "count": 1,
+        "anchors": [
+          "props.c:315"
+        ]
+      },
+      "verity": {
+        "count": 0,
+        "anchors": []
+      },
+      "fscrypt_names": {
+        "count": 0,
+        "anchors": []
+      },
+      "fscrypt": {
+        "count": 0,
+        "anchors": []
+      },
+      "project_quota": {
+        "count": 0,
+        "anchors": []
+      },
+      "casefold": {
+        "count": 0,
+        "anchors": []
+      }
+    }
+  },
+  {
+    "branch": "android13-5.15",
+    "commit": "f0804c70c8ba1d2b6e84a49c7d7c0e04be05e37b",
+    "version": "5.15.227",
+    "arm64_gki_defconfig": {
+      "BTRFS_FS": "absent",
+      "F2FS_FS": "y",
+      "EXT4_FS": "y",
+      "FS_ENCRYPTION": "y",
+      "FS_ENCRYPTION_INLINE_CRYPT": "y",
+      "FS_VERITY": "y",
+      "DM_DEFAULT_KEY": "y"
+    },
+    "config_sha256": "d1de113a57168751eb27cab6c4b1b6c8510560968e242839953cbaa5b92700bb",
+    "source_files": 112,
+    "source_sha256": "dfa0c9eceea2959c68587c8baaccd8dffe1dc47ff003c278db4745371010dcf3",
+    "btrfs_matches": {
+      "snap": {
+        "count": 1,
+        "anchors": [
+          "ioctl.c:4949"
+        ]
+      },
+      "info": {
+        "count": 1,
+        "anchors": [
+          "ioctl.c:5064"
+        ]
+      },
+      "destroy_id": {
+        "count": 1,
+        "anchors": [
+          "ioctl.c:4957"
+        ]
+      },
+      "zstd": {
+        "count": 15,
+        "anchors": [
+          "compression.c:40",
+          "compression.c:78",
+          "compression.c:103",
+          "compression.c:123",
+          "compression.c:952",
+          "compression.c:968"
+        ]
+      },
+      "compression_property": {
+        "count": 1,
+        "anchors": [
+          "props.c:329"
+        ]
+      },
+      "verity": {
+        "count": 10,
+        "anchors": [
+          "Makefile:39",
+          "ctree.h:3858",
+          "ctree.h:3860",
+          "super.c:1370",
+          "super.c:1371",
+          "super.c:2660"
+        ]
+      },
+      "fscrypt_names": {
+        "count": 0,
+        "anchors": []
+      },
+      "fscrypt": {
+        "count": 0,
+        "anchors": []
+      },
+      "project_quota": {
+        "count": 0,
+        "anchors": []
+      },
+      "casefold": {
+        "count": 0,
+        "anchors": []
+      }
+    }
+  },
+  {
+    "branch": "android14-5.15",
+    "commit": "1047c020f728e177fa41e559874b40ac510d72f0",
+    "version": "5.15.227",
+    "arm64_gki_defconfig": {
+      "BTRFS_FS": "absent",
+      "F2FS_FS": "y",
+      "EXT4_FS": "y",
+      "FS_ENCRYPTION": "y",
+      "FS_ENCRYPTION_INLINE_CRYPT": "y",
+      "FS_VERITY": "y",
+      "DM_DEFAULT_KEY": "y"
+    },
+    "config_sha256": "884857577aa4832485e4c9028c19e6c7ab7e7785fc0d027e57091a6ffc752739",
+    "source_files": 112,
+    "source_sha256": "aa3f711def9f9ac2957dd5463b5cae37fa86828910270c0d687368c61ecf473b",
+    "btrfs_matches": {
+      "snap": {
+        "count": 1,
+        "anchors": [
+          "ioctl.c:4949"
+        ]
+      },
+      "info": {
+        "count": 1,
+        "anchors": [
+          "ioctl.c:5064"
+        ]
+      },
+      "destroy_id": {
+        "count": 1,
+        "anchors": [
+          "ioctl.c:4957"
+        ]
+      },
+      "zstd": {
+        "count": 15,
+        "anchors": [
+          "compression.c:40",
+          "compression.c:78",
+          "compression.c:103",
+          "compression.c:123",
+          "compression.c:952",
+          "compression.c:968"
+        ]
+      },
+      "compression_property": {
+        "count": 1,
+        "anchors": [
+          "props.c:329"
+        ]
+      },
+      "verity": {
+        "count": 10,
+        "anchors": [
+          "Makefile:39",
+          "ctree.h:3858",
+          "ctree.h:3860",
+          "super.c:1370",
+          "super.c:1371",
+          "super.c:2660"
+        ]
+      },
+      "fscrypt_names": {
+        "count": 0,
+        "anchors": []
+      },
+      "fscrypt": {
+        "count": 0,
+        "anchors": []
+      },
+      "project_quota": {
+        "count": 0,
+        "anchors": []
+      },
+      "casefold": {
+        "count": 0,
+        "anchors": []
+      }
+    }
+  },
+  {
+    "branch": "android14-6.1",
+    "commit": "d183e54960abf0206eb2df410c2a9ab2c36b6030",
+    "version": "6.1.195",
+    "arm64_gki_defconfig": {
+      "BTRFS_FS": "absent",
+      "F2FS_FS": "y",
+      "EXT4_FS": "y",
+      "FS_ENCRYPTION": "y",
+      "FS_ENCRYPTION_INLINE_CRYPT": "y",
+      "FS_VERITY": "y",
+      "DM_DEFAULT_KEY": "y"
+    },
+    "config_sha256": "06e75949ccbb5aebbc3460d92b049e349639b49fc59229b252057470814a72be",
+    "source_files": 113,
+    "source_sha256": "74a08448ff19a70d180650a48355d8b6887b402660d62820be2e816ca944d5e4",
+    "btrfs_matches": {
+      "snap": {
+        "count": 1,
+        "anchors": [
+          "ioctl.c:5559"
+        ]
+      },
+      "info": {
+        "count": 1,
+        "anchors": [
+          "ioctl.c:5672"
+        ]
+      },
+      "destroy_id": {
+        "count": 1,
+        "anchors": [
+          "ioctl.c:5567"
+        ]
+      },
+      "zstd": {
+        "count": 17,
+        "anchors": [
+          "compression.c:44",
+          "compression.c:82",
+          "compression.c:107",
+          "compression.c:127",
+          "compression.c:941",
+          "compression.c:957"
+        ]
+      },
+      "compression_property": {
+        "count": 1,
+        "anchors": [
+          "props.c:372"
+        ]
+      },
+      "verity": {
+        "count": 10,
+        "anchors": [
+          "Makefile:40",
+          "ctree.h:4030",
+          "ctree.h:4032",
+          "super.c:1452",
+          "super.c:1453",
+          "super.c:2726"
+        ]
+      },
+      "fscrypt_names": {
+        "count": 84,
+        "anchors": [
+          "ctree.h:3200",
+          "ctree.h:3203",
+          "ctree.h:3234",
+          "ctree.h:3236",
+          "ctree.h:3241",
+          "ctree.h:3246"
+        ]
+      },
+      "fscrypt": {
+        "count": 0,
+        "anchors": []
+      },
+      "project_quota": {
+        "count": 0,
+        "anchors": []
+      },
+      "casefold": {
+        "count": 0,
+        "anchors": []
+      }
+    }
+  },
+  {
+    "branch": "android15-6.6",
+    "commit": "c0a5051a72853684b8d1badb447b68bed00a3f92",
+    "version": "6.6.165",
+    "arm64_gki_defconfig": {
+      "BTRFS_FS": "absent",
+      "F2FS_FS": "y",
+      "EXT4_FS": "y",
+      "FS_ENCRYPTION": "y",
+      "FS_ENCRYPTION_INLINE_CRYPT": "y",
+      "FS_VERITY": "y",
+      "DM_DEFAULT_KEY": "y"
+    },
+    "config_sha256": "aa6e33a954a295bb5b7c63be955ff83350303d9f461bc3a4cf37fa65d465a892",
+    "source_files": 138,
+    "source_sha256": "2720b66fd5b54d0df0b78148c0cc2fd95dc98e800fe4990ae7aa4dec7717b3ce",
+    "btrfs_matches": {
+      "snap": {
+        "count": 1,
+        "anchors": [
+          "ioctl.c:4655"
+        ]
+      },
+      "info": {
+        "count": 1,
+        "anchors": [
+          "ioctl.c:4768"
+        ]
+      },
+      "destroy_id": {
+        "count": 1,
+        "anchors": [
+          "ioctl.c:4663"
+        ]
+      },
+      "zstd": {
+        "count": 17,
+        "anchors": [
+          "compression.c:49",
+          "compression.c:106",
+          "compression.c:131",
+          "compression.c:151",
+          "compression.c:650",
+          "compression.c:666"
+        ]
+      },
+      "compression_property": {
+        "count": 1,
+        "anchors": [
+          "props.c:376"
+        ]
+      },
+      "verity": {
+        "count": 10,
+        "anchors": [
+          "Makefile:42",
+          "super.c:1147",
+          "super.c:1148",
+          "super.c:2423",
+          "sysfs.c:301",
+          "sysfs.c:331"
+        ]
+      },
+      "fscrypt_names": {
+        "count": 85,
+        "anchors": [
+          "btrfs_inode.h:430",
+          "btrfs_inode.h:433",
+          "btrfs_inode.h:458",
+          "dir-item.c:110",
+          "dir-item.c:215",
+          "dir-item.c:234"
+        ]
+      },
+      "fscrypt": {
+        "count": 0,
+        "anchors": []
+      },
+      "project_quota": {
+        "count": 0,
+        "anchors": []
+      },
+      "casefold": {
+        "count": 0,
+        "anchors": []
+      }
+    }
+  },
+  {
+    "branch": "android16-6.12",
+    "commit": "e7bfa0cef142bfc8d0d7da32134301e3d6f80098",
+    "version": "6.12.122",
+    "arm64_gki_defconfig": {
+      "BTRFS_FS": "absent",
+      "F2FS_FS": "y",
+      "EXT4_FS": "y",
+      "FS_ENCRYPTION": "y",
+      "FS_ENCRYPTION_INLINE_CRYPT": "y",
+      "FS_VERITY": "y",
+      "DM_DEFAULT_KEY": "y"
+    },
+    "config_sha256": "37f867f25181db61f2172673749bc2aa25ad3db949cf0cc5181443ee8f573948",
+    "source_files": 140,
+    "source_sha256": "298bbe4755fb0748fbf0849af8dee199d7dd20afe6a9dcef95efd1dd0d0a0d77",
+    "btrfs_matches": {
+      "snap": {
+        "count": 1,
+        "anchors": [
+          "ioctl.c:4773"
+        ]
+      },
+      "info": {
+        "count": 1,
+        "anchors": [
+          "ioctl.c:4885"
+        ]
+      },
+      "destroy_id": {
+        "count": 1,
+        "anchors": [
+          "ioctl.c:4781"
+        ]
+      },
+      "zstd": {
+        "count": 19,
+        "anchors": [
+          "compression.c:47",
+          "compression.c:104",
+          "compression.c:129",
+          "compression.c:149",
+          "compression.c:749",
+          "compression.c:765"
+        ]
+      },
+      "compression_property": {
+        "count": 1,
+        "anchors": [
+          "props.c:378"
+        ]
+      },
+      "verity": {
+        "count": 10,
+        "anchors": [
+          "Makefile:41",
+          "super.c:962",
+          "super.c:963",
+          "super.c:2483",
+          "sysfs.c:304",
+          "sysfs.c:336"
+        ]
+      },
+      "fscrypt_names": {
+        "count": 88,
+        "anchors": [
+          "btrfs_inode.h:542",
+          "btrfs_inode.h:545",
+          "btrfs_inode.h:570",
+          "dir-item.c:110",
+          "dir-item.c:215",
+          "dir-item.c:234"
+        ]
+      },
+      "fscrypt": {
+        "count": 0,
+        "anchors": []
+      },
+      "project_quota": {
+        "count": 0,
+        "anchors": []
+      },
+      "casefold": {
+        "count": 0,
+        "anchors": []
+      }
+    }
+  },
+  {
+    "branch": "android17-6.18",
+    "commit": "48a0ac47d03ce38abba8ab9322d634389ab8a71c",
+    "version": "6.18.39",
+    "arm64_gki_defconfig": {
+      "BTRFS_FS": "absent",
+      "F2FS_FS": "y",
+      "EXT4_FS": "y",
+      "FS_ENCRYPTION": "y",
+      "FS_ENCRYPTION_INLINE_CRYPT": "y",
+      "FS_VERITY": "y",
+      "DM_DEFAULT_KEY": "y"
+    },
+    "config_sha256": "8a1a706a7530b8834c2952b0797d56540b9ed5013c60085cfc16af9103297e10",
+    "source_files": 141,
+    "source_sha256": "69719e1c801ff0131dd910cd5d05b7fa1971e38c168642ca00022b8f5f4c5b3f",
+    "btrfs_matches": {
+      "snap": {
+        "count": 1,
+        "anchors": [
+          "ioctl.c:5249"
+        ]
+      },
+      "info": {
+        "count": 1,
+        "anchors": [
+          "ioctl.c:5361"
+        ]
+      },
+      "destroy_id": {
+        "count": 1,
+        "anchors": [
+          "ioctl.c:5257"
+        ]
+      },
+      "zstd": {
+        "count": 27,
+        "anchors": [
+          "compression.c:47",
+          "compression.c:102",
+          "compression.c:127",
+          "compression.c:147",
+          "compression.c:762",
+          "compression.c:778"
+        ]
+      },
+      "compression_property": {
+        "count": 1,
+        "anchors": [
+          "props.c:379"
+        ]
+      },
+      "verity": {
+        "count": 10,
+        "anchors": [
+          "Makefile:41",
+          "super.c:969",
+          "super.c:970",
+          "super.c:2490",
+          "sysfs.c:303",
+          "sysfs.c:335"
+        ]
+      },
+      "fscrypt_names": {
+        "count": 88,
+        "anchors": [
+          "btrfs_inode.h:561",
+          "btrfs_inode.h:564",
+          "btrfs_inode.h:588",
+          "dir-item.c:109",
+          "dir-item.c:212",
+          "dir-item.c:231"
+        ]
+      },
+      "fscrypt": {
+        "count": 0,
+        "anchors": []
+      },
+      "project_quota": {
+        "count": 0,
+        "anchors": []
+      },
+      "casefold": {
+        "count": 0,
+        "anchors": []
+      }
+    }
+  },
+  {
+    "branch": "android-mainline",
+    "commit": "2b61eb911346e930d0453e4b405b52f6c17df1f1",
+    "version": "7.3.0",
+    "arm64_gki_defconfig": {
+      "BTRFS_FS": "absent",
+      "F2FS_FS": "y",
+      "EXT4_FS": "y",
+      "FS_ENCRYPTION": "y",
+      "FS_ENCRYPTION_INLINE_CRYPT": "absent",
+      "FS_VERITY": "y",
+      "DM_DEFAULT_KEY": "y"
+    },
+    "config_sha256": "14479098f7b62e331be940fb2da13571302948ebc9b19ea6894d99c3c93c4b6d",
+    "source_files": 143,
+    "source_sha256": "b39cc162e3c5b57c5337852a238b7c35af44686ce33d40149a8eb40a42c6e5e3",
+    "btrfs_matches": {
+      "snap": {
+        "count": 1,
+        "anchors": [
+          "ioctl.c:5544"
+        ]
+      },
+      "info": {
+        "count": 1,
+        "anchors": [
+          "ioctl.c:5656"
+        ]
+      },
+      "destroy_id": {
+        "count": 1,
+        "anchors": [
+          "ioctl.c:5552"
+        ]
+      },
+      "zstd": {
+        "count": 27,
+        "anchors": [
+          "compression.c:46",
+          "compression.c:95",
+          "compression.c:115",
+          "compression.c:705",
+          "compression.c:721",
+          "compression.c:772"
+        ]
+      },
+      "compression_property": {
+        "count": 1,
+        "anchors": [
+          "props.c:389"
+        ]
+      },
+      "verity": {
+        "count": 10,
+        "anchors": [
+          "Makefile:40",
+          "super.c:979",
+          "super.c:980",
+          "super.c:2621",
+          "sysfs.c:192",
+          "sysfs.c:225"
+        ]
+      },
+      "fscrypt_names": {
+        "count": 88,
+        "anchors": [
+          "btrfs_inode.h:530",
+          "btrfs_inode.h:533",
+          "btrfs_inode.h:558",
+          "dir-item.c:108",
+          "dir-item.c:224",
+          "dir-item.c:243"
+        ]
+      },
+      "fscrypt": {
+        "count": 0,
+        "anchors": []
+      },
+      "project_quota": {
+        "count": 0,
+        "anchors": []
+      },
+      "casefold": {
+        "count": 0,
+        "anchors": []
+      }
+    }
+  }
+]

@@ -1,0 +1,18 @@
+{
+  "android-mainline": "2b61eb911346e930d0453e4b405b52f6c17df1f1",
+  "android11-5.4": "91d385eb2a413918a037a93089f8e29910fdf707",
+  "android12-5.10": "1a83dacb829f807df81b2883709da2005a4d72e5",
+  "android13-5.10": "a06fcf7c2c720f89d006f2679adec058833bc4db",
+  "android13-5.15": "f0804c70c8ba1d2b6e84a49c7d7c0e04be05e37b",
+  "android14-5.15": "1047c020f728e177fa41e559874b40ac510d72f0",
+  "android14-6.1": "d183e54960abf0206eb2df410c2a9ab2c36b6030",
+  "android15-6.6": "c0a5051a72853684b8d1badb447b68bed00a3f92",
+  "android16-6.12": "e7bfa0cef142bfc8d0d7da32134301e3d6f80098",
+  "android17-6.18": "48a0ac47d03ce38abba8ab9322d634389ab8a71c",
+  "platform-bootable-recovery": "80fbea7e9af1dd883f2046e9b299d6fe45a0f693",
+  "platform-frameworks-native": "2827a4a16b0340ecd07c2d5a6c89991799b362bb",
+  "platform-system-core": "68be0c2c0006a0740d0b1809abe4717308f90d15",
+  "platform-system-extras": "5578b78e335df1e6d19ddb5bdb26639d383cfdfb",
+  "platform-system-sepolicy": "d4a7f392598cee96d9479a8ac0f84259c19b043a",
+  "platform-system-vold": "11760521a2e86389c56620ec50e780e8b17e40ca"
+}

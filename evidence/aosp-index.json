@@ -1,0 +1,757 @@
+{
+  "platform/system/core/fs_mgr/fs_mgr.cpp": {
+    "url": "https://android.googlesource.com/platform/system/core/+/68be0c2c0006a0740d0b1809abe4717308f90d15/fs_mgr/fs_mgr.cpp",
+    "sha256": "e7774dbea2bb9206b939820512d0b6450768f093054921094cc4b8ef1d696737",
+    "lines": 2452,
+    "matches": {
+      "ext4": [
+        59,
+        92,
+        93,
+        148,
+        312,
+        313,
+        329,
+        336,
+        467,
+        477,
+        486,
+        489,
+        511,
+        516,
+        521,
+        526,
+        547,
+        552,
+        557,
+        562,
+        591,
+        601,
+        605,
+        1232
+      ],
+      "f2fs": [
+        81,
+        152,
+        610,
+        611,
+        626,
+        635,
+        1450,
+        1453,
+        1460,
+        1462
+      ],
+      "prjquota": [
+        388,
+        390,
+        397
+      ],
+      "fscrypt_policy_flag_iv_ino_lblk_64": [
+        466
+      ],
+      "fscrypt_policy_flag_iv_ino_lblk_32": [
+        466
+      ],
+      "vdc": [
+        1107,
+        1114,
+        1117,
+        1649,
+        1654
+      ],
+      "checkpoint_blk": [
+        1143,
+        1170,
+        1215
+      ],
+      "checkpoint_fs": [
+        1143,
+        1209
+      ],
+      "checkpoint=": [
+        1211
+      ],
+      "default-key": [
+        1240,
+        1241,
+        1243,
+        1247,
+        1380
+      ],
+      "formattable": [
+        1444,
+        1491,
+        1494,
+        1634,
+        1641,
+        1645,
+        1685
+      ],
+      "fs_mgr_mount_all": [
+        1470,
+        1521
+      ],
+      "mount_all": [
+        1548
+      ],
+      "fs_mgr_do_format": [
+        1673
+      ],
+      "mountfstab": [
+        1688
+      ],
+      "fs_mgr_do_mount": [
+        1776,
+        1802
+      ]
+    }
+  },
+  "platform/system/core/fs_mgr/fs_mgr_format.cpp": {
+    "url": "https://android.googlesource.com/platform/system/core/+/68be0c2c0006a0740d0b1809abe4717308f90d15/fs_mgr/fs_mgr_format.cpp",
+    "sha256": "e6f2b412eb096caa10ca2a156e845845c5eaaa7ed13742028d2b2409ef8daf3f",
+    "lines": 210,
+    "matches": {
+      "ext4": [
+        29,
+        73,
+        74,
+        76,
+        82,
+        203
+      ],
+      "fs_mgr_do_format": [
+        189
+      ],
+      "f2fs": [
+        199
+      ]
+    }
+  },
+  "platform/system/core/fs_mgr/libfstab/fstab.cpp": {
+    "url": "https://android.googlesource.com/platform/system/core/+/68be0c2c0006a0740d0b1809abe4717308f90d15/fs_mgr/libfstab/fstab.cpp",
+    "sha256": "7979fb019e73d831136db0784aa59dc0e79c0b8caf3a569d6e07612f3a768847",
+    "lines": 1006,
+    "matches": {
+      "f2fs": [
+        135,
+        165,
+        722
+      ],
+      "formattable": [
+        197,
+        197,
+        648
+      ],
+      "checkpoint=": [
+        204,
+        205
+      ],
+      "checkpoint_blk": [
+        204
+      ],
+      "checkpoint_fs": [
+        205
+      ],
+      "fsverity": [
+        208
+      ],
+      "fileencryption": [
+        274,
+        274,
+        275
+      ],
+      "ext4": [
+        666,
+        722,
+        724
+      ]
+    }
+  },
+  "platform/system/core/init/builtins.cpp": {
+    "url": "https://android.googlesource.com/platform/system/core/+/68be0c2c0006a0740d0b1809abe4717308f90d15/init/builtins.cpp",
+    "sha256": "bfe22c4ac2129eb8a976b0510113d5fd75258bb03cae72b845e7dd74a7d110b3",
+    "lines": 1353,
+    "matches": {
+      "fscrypt_init_extensions": [
+        77
+      ],
+      "fscrypt_key_ref": [
+        396
+      ],
+      "fscrypt_key_per_boot_ref": [
+        398
+      ],
+      "fscrypt_action": [
+        433
+      ],
+      "fs_mgr_mount_all": [
+        572,
+        589,
+        590,
+        603,
+        643
+      ],
+      "mount_all": [
+        610,
+        611,
+        617,
+        618,
+        618,
+        622,
+        625,
+        629,
+        633,
+        638,
+        643,
+        646,
+        647,
+        1317,
+        1319,
+        1320
+      ],
+      "vdc": [
+        1157
+      ],
+      "fscrypt_unencrypted_folder": [
+        1164
+      ],
+      "enablefilecrypto": [
+        1168
+      ],
+      "init_user0": [
+        1172,
+        1304
+      ],
+      "installkey": [
+        1306
+      ]
+    }
+  },
+  "platform/system/core/init/first_stage_mount.cpp": {
+    "url": "https://android.googlesource.com/platform/system/core/+/68be0c2c0006a0740d0b1809abe4717308f90d15/init/first_stage_mount.cpp",
+    "sha256": "1035e1eb3c9cd1067b17fd2c6c5f9f59bbd7f03e27dde3e0f04103a793c0ff3c",
+    "lines": 922,
+    "matches": {
+      "formattable": [
+        623,
+        625
+      ]
+    }
+  },
+  "platform/system/core/init/fscrypt_init_extensions.cpp": {
+    "url": "https://android.googlesource.com/platform/system/core/+/68be0c2c0006a0740d0b1809abe4717308f90d15/init/fscrypt_init_extensions.cpp",
+    "sha256": "4fa35131611b1d145436045ef9bf16a0ed934de176dfa57d87dce50130824034",
+    "lines": 137,
+    "matches": {
+      "fscrypt_init_extensions": [
+        17
+      ],
+      "fscrypt_key_mode": [
+        93
+      ]
+    }
+  },
+  "platform/system/core/rootdir/init.rc": {
+    "url": "https://android.googlesource.com/platform/system/core/+/68be0c2c0006a0740d0b1809abe4717308f90d15/rootdir/init.rc",
+    "sha256": "133923deca1bb776b83856eba406441849fb1903f8aa2f96940183ae976e205d",
+    "lines": 1344,
+    "matches": {
+      "mount_all": [
+        504,
+        511,
+        513
+      ],
+      "vdc": [
+        540,
+        648,
+        697
+      ],
+      "installkey": [
+        657
+      ],
+      "init_user0": [
+        1018
+      ],
+      "f2fs": [
+        1125,
+        1127,
+        1135
+      ]
+    }
+  },
+  "platform/system/vold/Checkpoint.cpp": {
+    "url": "https://android.googlesource.com/platform/system/vold/+/11760521a2e86389c56620ec50e780e8b17e40ca/Checkpoint.cpp",
+    "sha256": "73461c8fe1c328b48b094c489ac7279a3101ea02979c26349172eadb7dc2c439",
+    "lines": 843,
+    "matches": {
+      "fscrypt_deferred_fixate_ce_keys": [
+        92
+      ],
+      "checkpoint_blk": [
+        101,
+        113,
+        231,
+        405,
+        426
+      ],
+      "checkpoint_fs": [
+        101,
+        125,
+        223,
+        426,
+        429
+      ],
+      "f2fs": [
+        224
+      ],
+      "checkpoint=": [
+        225
+      ]
+    }
+  },
+  "platform/system/vold/FsCrypt.cpp": {
+    "url": "https://android.googlesource.com/platform/system/vold/+/11760521a2e86389c56620ec50e780e8b17e40ca/FsCrypt.cpp",
+    "sha256": "c944aa9d846f69e3e5368c712e57214837dd86b1e61deb3229381883dc53a47f",
+    "lines": 1158,
+    "matches": {
+      "fscrypt_unencrypted_folder": [
+        82
+      ],
+      "fscrypt_max_key_size": [
+        134
+      ],
+      "fscrypt_policy_flag_iv_ino_lblk_32": [
+        327,
+        370
+      ],
+      "installkey": [
+        350
+      ],
+      "f2fs": [
+        414
+      ],
+      "fscrypt_set_ce_key_protection": [
+        473,
+        786,
+        787,
+        791
+      ],
+      "fscrypt_initialize_systemwide_keys": [
+        534,
+        535
+      ],
+      "fscrypt_init_user0": [
+        545,
+        631,
+        632
+      ],
+      "fscrypt_key_mode": [
+        554
+      ],
+      "fscrypt_key_ref": [
+        557
+      ],
+      "fscrypt_key_per_boot_ref": [
+        566
+      ],
+      "fscrypt_prepare_user_storage": [
+        577,
+        605,
+        657,
+        884,
+        921,
+        922
+      ],
+      "fscrypt_init_user0_done": [
+        629,
+        662
+      ],
+      "fscrypt_create_user_keys": [
+        667,
+        668
+      ],
+      "fscrypt_destroy_user_keys": [
+        701,
+        702
+      ],
+      "fscrypt_deferred_fixate_ce_keys": [
+        864
+      ],
+      "fscrypt_get_unlocked_users": [
+        875
+      ],
+      "fscrypt_unlock_ce_storage": [
+        886,
+        887
+      ],
+      "fscrypt_lock_ce_storage": [
+        904,
+        905
+      ],
+      "fscrypt_destroy_user_storage": [
+        1050,
+        1051
+      ],
+      "fscrypt_destroy_volume_keys": [
+        1144,
+        1147
+      ]
+    }
+  },
+  "platform/system/vold/MetadataCrypt.cpp": {
+    "url": "https://android.googlesource.com/platform/system/vold/+/11760521a2e86389c56620ec50e780e8b17e40ca/MetadataCrypt.cpp",
+    "sha256": "d12c66735e682051ede9bd6424949d42a42f027047dd0bf0eee9a5a356ea3776",
+    "lines": 487,
+    "matches": {
+      "ext4": [
+        45,
+        385,
+        386
+      ],
+      "f2fs": [
+        46,
+        205,
+        387,
+        388
+      ],
+      "fs_mgr_do_mount": [
+        100,
+        106,
+        113
+      ],
+      "default-key": [
+        193,
+        197,
+        201,
+        361
+      ],
+      "fscrypt_mount_metadata_encrypted": [
+        290,
+        295,
+        306,
+        373
+      ],
+      "checkpoint_blk": [
+        330
+      ],
+      "mountfstab": [
+        349,
+        357,
+        407
+      ]
+    }
+  },
+  "platform/system/vold/KeyStorage.cpp": {
+    "url": "https://android.googlesource.com/platform/system/vold/+/11760521a2e86389c56620ec50e780e8b17e40ca/KeyStorage.cpp",
+    "sha256": "49beb72d802eedbb07e1e32db20bd1e5ef37e27497a4cf87e9378a2f65405615",
+    "lines": 702,
+    "matches": {}
+  },
+  "platform/system/vold/Utils.cpp": {
+    "url": "https://android.googlesource.com/platform/system/vold/+/11760521a2e86389c56620ec50e780e8b17e40ca/Utils.cpp",
+    "sha256": "c3325412262c666954e54deee5dbb97aa01db054c5869fcaf2555c6e75101a96",
+    "lines": 2007,
+    "matches": {
+      "fs_ioc_getflags": [
+        213,
+        437
+      ],
+      "fs_ioc_setflags": [
+        221,
+        444
+      ],
+      "fs_ioc_fsgetxattr": [
+        239
+      ],
+      "fs_ioc_fssetxattr": [
+        246
+      ],
+      "ext4": [
+        1260
+      ]
+    }
+  },
+  "platform/system/vold/VoldNativeService.cpp": {
+    "url": "https://android.googlesource.com/platform/system/vold/+/11760521a2e86389c56620ec50e780e8b17e40ca/VoldNativeService.cpp",
+    "sha256": "c89590ea53d022a7d1b9f147b11b48fc9e39a9e95c5e343282ce7b756623edf1",
+    "lines": 999,
+    "matches": {
+      "fscrypt_destroy_volume_keys": [
+        269
+      ],
+      "fscrypt_initialize_systemwide_keys": [
+        620
+      ],
+      "fscrypt_init_user0": [
+        627
+      ],
+      "mountfstab": [
+        630
+      ],
+      "fscrypt_mount_metadata_encrypted": [
+        636,
+        649
+      ],
+      "fscrypt_create_user_keys": [
+        665
+      ],
+      "fscrypt_destroy_user_keys": [
+        672
+      ],
+      "fscrypt_set_ce_key_protection": [
+        680
+      ],
+      "fscrypt_get_unlocked_users": [
+        687
+      ],
+      "fscrypt_unlock_ce_storage": [
+        696
+      ],
+      "fscrypt_lock_ce_storage": [
+        703
+      ],
+      "fscrypt_prepare_user_storage": [
+        714
+      ],
+      "fscrypt_destroy_user_storage": [
+        725
+      ]
+    }
+  },
+  "platform/system/extras/libfscrypt/fscrypt.cpp": {
+    "url": "https://android.googlesource.com/platform/system/extras/+/5578b78e335df1e6d19ddb5bdb26639d383cfdfb/libfscrypt/fscrypt.cpp",
+    "sha256": "aa5e37d45180fccf3a693e82b397351be746478c10db099f3750b6c9e554559a",
+    "lines": 394,
+    "matches": {
+      "fscrypt_mode_aes_256_heh": [
+        44,
+        63
+      ],
+      "fscrypt_mode_private": [
+        45,
+        58
+      ],
+      "fscrypt_mode_aes_256_xts": [
+        55,
+        56,
+        193
+      ],
+      "fscrypt_mode_adiantum": [
+        57,
+        64,
+        200,
+        201,
+        254,
+        255,
+        262
+      ],
+      "fscrypt_mode_aes_256_cts": [
+        62,
+        203,
+        245
+      ],
+      "fscrypt_mode_aes_256_hctr2": [
+        65
+      ],
+      "fscrypt_is_encrypted": [
+        129,
+        360
+      ],
+      "fscrypt_policy_v1": [
+        130,
+        305,
+        317,
+        319
+      ],
+      "fs_ioc_get_encryption_policy": [
+        135
+      ],
+      "fscrypt_policy_flag_iv_ino_lblk_64": [
+        156,
+        224,
+        271
+      ],
+      "fscrypt_policy_flag_iv_ino_lblk_32": [
+        159,
+        226,
+        272
+      ],
+      "fscrypt_policy_flags_pad_4": [
+        246
+      ],
+      "fscrypt_policy_flags_pad_16": [
+        248
+      ],
+      "fscrypt_policy_flag_direct_key": [
+        261,
+        273
+      ],
+      "fscrypt_policy_v2": [
+        306,
+        332
+      ],
+      "fscrypt_key_descriptor_size": [
+        312,
+        324
+      ],
+      "fscrypt_key_identifier_size": [
+        327,
+        347
+      ],
+      "fs_ioc_set_encryption_policy": [
+        362,
+        365
+      ]
+    }
+  },
+  "platform/bootable/recovery/recovery_utils/roots.cpp": {
+    "url": "https://android.googlesource.com/platform/bootable/recovery/+/80fbea7e9af1dd883f2046e9b299d6fe45a0f693/recovery_utils/roots.cpp",
+    "sha256": "d9b59a1f417e6e80d2a047baad81347ebc4cf0250206f1f1f4e156513299f51c",
+    "lines": 411,
+    "matches": {
+      "f2fs": [
+        160,
+        165,
+        168,
+        174,
+        176,
+        228,
+        328,
+        329
+      ],
+      "format_volume": [
+        203,
+        217,
+        221,
+        225,
+        229,
+        245,
+        265,
+        270,
+        322,
+        360,
+        370,
+        377,
+        378
+      ],
+      "formattable": [
+        213
+      ],
+      "ext4": [
+        228,
+        276,
+        276,
+        277,
+        280,
+        322
+      ]
+    }
+  },
+  "platform/bootable/recovery/install/wipe_data.cpp": {
+    "url": "https://android.googlesource.com/platform/bootable/recovery/+/80fbea7e9af1dd883f2046e9b299d6fe45a0f693/install/wipe_data.cpp",
+    "sha256": "0d0efa7d02b5f132f9ea387bf72a40ca365aee05e0dbf71d0a88d0343349386e",
+    "lines": 120,
+    "matches": {
+      "format_volume": [
+        53
+      ],
+      "wipedata": [
+        83
+      ]
+    }
+  },
+  "platform/frameworks/native/cmds/installd/InstalldNativeService.cpp": {
+    "url": "https://android.googlesource.com/platform/frameworks/native/+/2827a4a16b0340ecd07c2d5a6c89991799b362bb/cmds/installd/InstalldNativeService.cpp",
+    "sha256": "43e500ea730fda38f8a268368c9da2fe72dbccee78d96370ffb6678e2b7d5430",
+    "lines": 4065,
+    "matches": {
+      "fsverity": [
+        22
+      ],
+      "fs_ioc_enable_verity": [
+        4056
+      ]
+    }
+  },
+  "platform/frameworks/native/cmds/installd/QuotaUtils.cpp": {
+    "url": "https://android.googlesource.com/platform/frameworks/native/+/2827a4a16b0340ecd07c2d5a6c89991799b362bb/cmds/installd/QuotaUtils.cpp",
+    "sha256": "dd0ee4d0df70d41c3913f8e4a4bee28633e6c53b7d9377aaab848307302c302d",
+    "lines": 146,
+    "matches": {
+      "q_getquota": [
+        70,
+        90,
+        110,
+        130
+      ],
+      "prjquota": [
+        110
+      ]
+    }
+  },
+  "platform/frameworks/native/cmds/installd/utils.cpp": {
+    "url": "https://android.googlesource.com/platform/frameworks/native/+/2827a4a16b0340ecd07c2d5a6c89991799b362bb/cmds/installd/utils.cpp",
+    "sha256": "333d971d0f02e4c915a0b0e4b856de3f9b2cae90220126a4bf4c7c75b5534f8f",
+    "lines": 1449,
+    "matches": {
+      "fs_ioc_fsgetxattr": [
+        440
+      ],
+      "fs_ioc_fssetxattr": [
+        446
+      ],
+      "fs_ioc_getflags": [
+        452
+      ],
+      "fs_ioc_setflags": [
+        459
+      ]
+    }
+  },
+  "platform/system/sepolicy/private/genfs_contexts": {
+    "url": "https://android.googlesource.com/platform/system/sepolicy/+/d4a7f392598cee96d9479a8ac0f84259c19b043a/private/genfs_contexts",
+    "sha256": "8631ad087da5e4e2e81ce3a179b9d9ddf31532e9f4d3b6de32bd6d177512f3f1",
+    "lines": 347,
+    "matches": {
+      "ext4": [
+        155,
+        223,
+        224,
+        225,
+        226,
+        227,
+        228,
+        229
+      ],
+      "f2fs": [
+        156,
+        217,
+        218,
+        219,
+        220,
+        221,
+        222
+      ]
+    }
+  },
+  "platform/system/sepolicy/public/file.te": {
+    "url": "https://android.googlesource.com/platform/system/sepolicy/+/d4a7f392598cee96d9479a8ac0f84259c19b043a/public/file.te",
+    "sha256": "3268dd604481f98036cd733602796ea588985e1e8d920edf9a4b8d520ec5e8ca",
+    "lines": 667,
+    "matches": {}
+  },
+  "platform/system/sepolicy/private/file_contexts": {
+    "url": "https://android.googlesource.com/platform/system/sepolicy/+/d4a7f392598cee96d9479a8ac0f84259c19b043a/private/file_contexts",
+    "sha256": "158cd31652c64d822bc5f829d9bbf3997e1ba013f853445fce78b7e77b16abf0",
+    "lines": 961,
+    "matches": {
+      "f2fs": [
+        255
+      ],
+      "vdc": [
+        350
+      ]
+    }
+  }
+}
