@@ -5,6 +5,7 @@ use crate::{
     btrfs::*,
     lab::{mount, umount},
     live::manage,
+    recovery_sample::*,
     sys::*,
     volume::*,
 };
@@ -17,19 +18,15 @@ use std::{
 
 #[path = "receive_test.rs"]
 mod receive_test;
+#[cfg(feature = "recovery")]
+#[path = "recovery_trial.rs"]
+mod recovery_trial;
 
 const DISK: &str = "/dev/vda";
 const TOP_DIR: &str = "/mnt/canopy";
 const SPARE: &str = "@trial";
 const JOURNAL: &str = "canopy-state";
 const NEXT: &str = "canopy-state.new";
-const POLICY: [&str; 3] = ["zstd", "lzo", "zlib"];
-const ROLES: [&str; 3] = ["system", "media", "user"];
-
-fn ensure(valid: bool, msg: &'static str) -> Result<()> {
-    if valid { Ok(()) } else { Err(bad(msg)) }
-}
-
 fn validate_environment() -> Result<String> {
     ensure(
         std::process::id() == 1
@@ -44,21 +41,22 @@ fn validate_environment() -> Result<String> {
     let stage = stages.next().ok_or_else(|| invalid("missing test stage"))?;
     ensure(
         stages.next().is_none()
-            && matches!(
-                stage,
-                "receive"
-                    | "first"
-                    | "update"
-                    | "before"
-                    | "after"
-                    | "undo"
-                    | "arm"
-                    | "trial"
-                    | "fallback"
-                    | "rearm"
-                    | "commit"
-                    | "verify"
-            ),
+            && ((cfg!(feature = "recovery") && stage.starts_with("guard-"))
+                || matches!(
+                    stage,
+                    "receive"
+                        | "first"
+                        | "update"
+                        | "before"
+                        | "after"
+                        | "undo"
+                        | "arm"
+                        | "trial"
+                        | "fallback"
+                        | "rearm"
+                        | "commit"
+                        | "verify"
+                )),
         "unknown stage",
     )?;
     for _ in 0..50 {
@@ -81,12 +79,6 @@ fn store(dir: &Fd, name: &str, bytes: &[u8]) -> Result<()> {
     file.write_all(bytes)?;
     file.sync_file()
 }
-fn bytes(version: usize) -> Vec<u8> {
-    format!("Canopy userdata trial #{version:02}\n")
-        .as_bytes()
-        .repeat(32768)
-}
-
 fn change_version(version: usize) -> Result<()> {
     manage(&["policy", POLICY[version - 1]])?;
     let data = Fd::root("/data")?;
@@ -99,39 +91,6 @@ fn change_version(version: usize) -> Result<()> {
     store(&data, "new", &bytes(version))?;
     data.rename("new", "payload", 0)?;
     data.sync_fs()
-}
-
-fn verify(dir: &Fd, version: usize) -> Result<u64> {
-    let how = POLICY[version - 1];
-    ensure(
-        dir.read_property()?.as_deref() == Some(how),
-        "wrong directory compression policy",
-    )?;
-    for role in ROLES {
-        let mut saved = Vec::new();
-        dir.dir(role)?
-            .reader("state")?
-            .take(128)
-            .read_to_end(&mut saved)?;
-        ensure(
-            saved == format!("{role}/{version}").as_bytes(),
-            "wrong directory version",
-        )?;
-    }
-    let mut file = dir.reader("payload")?;
-    let info = file.measure()?;
-    let expected = bytes(version);
-    ensure(
-        info.logical == expected.len() as u64
-            && info.encoded == info.logical
-            && info.methods == [8, 4, 2][version - 1]
-            && info.stored < info.logical,
-        "wrong extent encoding",
-    )?;
-    let mut data = Vec::new();
-    file.read_to_end(&mut data)?;
-    ensure(data == expected, "payload differs")?;
-    Ok(info.stored)
 }
 
 fn mount_active(top: &Fd) -> Result<Fd> {
@@ -198,33 +157,15 @@ fn selection(phase: &str, active: &str, other: &str, original: &str, trial: &str
     Ok(active != wanted)
 }
 
-fn check_snapshot(v: &Volume) -> Result<(String, Info)> {
-    let entries = v.status(ACTIVE)?;
-    let history = entries["snapshots"]
-        .as_array()
-        .ok_or_else(|| bad("no snapshots"))?;
-    ensure(
-        history.len() == 1 && history[0]["kept"] == true,
-        "lost keep marker",
-    )?;
-    let name = history[0]["name"].as_str().ok_or_else(|| bad("no label"))?;
-    let (snapshot, info) = v.snapshot(name)?;
-    verify(&snapshot, 1)?;
-    ensure(
-        snapshot
-            .create("immutable")
-            .err()
-            .and_then(|e| e.raw_os_error())
-            == Some(libc::EROFS),
-        "snapshot is writable",
-    )?;
-    Ok((name.to_owned(), info))
-}
-
 pub fn run() -> Result<Value> {
     let stage = validate_environment()?;
     fs::create_dir_all(TOP_DIR)?;
     fs::create_dir("/data")?;
+    #[cfg(feature = "recovery")]
+    if stage.starts_with("guard-") {
+        mount(DISK, TOP_DIR, "btrfs", "subvolid=5,notreelog")?;
+        return recovery_trial::run(Fd::root(TOP_DIR)?, &stage);
+    }
     mount(DISK, TOP_DIR, "btrfs", "subvolid=5")?;
     let top = Fd::root(TOP_DIR)?;
     if stage == "receive" {

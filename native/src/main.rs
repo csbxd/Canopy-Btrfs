@@ -15,6 +15,24 @@ mod live;
 mod lkl;
 #[cfg(all(feature = "guest", not(feature = "lkl")))]
 mod metadata;
+#[cfg(all(feature = "recovery", not(feature = "lkl"), not(feature = "embedded")))]
+mod recovery;
+#[cfg(all(
+    feature = "recovery-lab",
+    target_os = "android",
+    not(feature = "lkl"),
+    not(feature = "embedded")
+))]
+mod recovery_device;
+#[cfg(all(
+    any(
+        feature = "guest",
+        all(target_os = "android", feature = "recovery-lab")
+    ),
+    not(feature = "lkl"),
+    not(feature = "embedded")
+))]
+mod recovery_sample;
 #[cfg(feature = "embedded")]
 mod seed;
 mod sys;
@@ -155,12 +173,24 @@ fn run(args: &[&str], _input: &mut dyn Read) -> Result<Option<Value>> {
     if args == ["avd-measure"] {
         return lab::android_sample().map(Some);
     }
+    #[cfg(all(feature = "recovery", not(feature = "embedded")))]
+    if let ["recovery", cmd @ ..] = args {
+        return recovery::run_at("/mnt/canopy", "/data", cmd, |_| {}).map(Some);
+    }
     if let ["data", cmd @ ..] = args {
         return live::manage(cmd);
     }
     #[cfg(feature = "embedded")]
     if let ["kernel", cmd @ ..] = args {
         return lab::persistent(cmd, _input);
+    }
+    #[cfg(all(
+        feature = "recovery-lab",
+        target_os = "android",
+        not(feature = "embedded")
+    ))]
+    if args == ["recovery-lab"] {
+        return recovery_device::lab_image().map(Some);
     }
     if args == ["device-lab"] {
         return lab::device().map(Some);

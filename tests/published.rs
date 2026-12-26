@@ -1482,3 +1482,70 @@ fn interrupted_android_trials_return_to_the_original() {
         assert_android_trial_restart(version);
     }
 }
+
+#[test]
+fn the_same_fault_images_are_accounted_for_in_offline_and_phone_trials() {
+    let handset = json("device/rmx3701-recovery.json");
+    assert_eq!(handset["physical_data_fs"], "f2fs");
+    assert_eq!(handset["physical_userdata_migrated"], false);
+    assert_eq!(handset["physical_power_cut"], false);
+    assert_eq!(handset["temporary_fixture_removed"], true);
+    assert_eq!(handset["screen_fix_files_unchanged"], 13);
+    let mobile = handset["results"].as_array().unwrap();
+    assert_eq!(mobile.len(), 8);
+    for name in ["nine", "510"] {
+        let series = json(&format!("recovery/offline-{name}.json"));
+        assert_eq!(series["offline_controller"], true);
+        assert_eq!(series["same_userdata_image"], true);
+        let rows = series["runs"].as_array().unwrap();
+        assert_eq!(rows.len(), 17);
+        let mut previous = "empty";
+        let mut faults = 0;
+        for (i, r) in rows.iter().enumerate() {
+            assert_eq!(r["at_boot"], previous);
+            previous = r["phase"].as_str().unwrap();
+            assert_eq!(r["offline_check"], true);
+            if r["qemu_interrupted"] == true {
+                let replay = &mobile[faults];
+                faults += 1;
+                assert_eq!(replay["interruption_step"], i);
+                assert_eq!(replay["fault"], r["fault"]);
+                if name == "nine" {
+                    assert_eq!(r["branch"], replay["producer"]);
+                }
+                assert_eq!(replay["phase_before"], r["phase"]);
+                for key in [
+                    "transport_both_directions_verified",
+                    "isolated_loop",
+                    "mount_guard",
+                    "offline_check",
+                    "same_after_retry",
+                    "read_only_checkpoint",
+                ] {
+                    assert_eq!(replay[key], true, "{key}");
+                }
+                assert_eq!(replay["active_version"], if i == 13 { 3 } else { 2 });
+                assert_eq!(
+                    replay["alternate_version"],
+                    match i {
+                        13 => 2,
+                        11 => 3,
+                        _ => 1,
+                    }
+                );
+                assert_eq!(replay["snapshot_version"], 1);
+            } else {
+                assert_eq!(r["active_id"], if i == 14 { 263 } else { 256 });
+                assert_eq!(r["verified_version"], if i == 14 { 3 } else { 2 });
+                assert_eq!(r["verified_snapshot_version"], 1);
+                assert_eq!(r["snapshot_kept"], true);
+                if i > 0 {
+                    assert_eq!(r["live_mount_refused"], true);
+                }
+            }
+        }
+        assert_eq!(faults, 8);
+        assert_eq!(rows[16]["retained_roots"], 6);
+        assert_eq!(previous, "returned");
+    }
+}

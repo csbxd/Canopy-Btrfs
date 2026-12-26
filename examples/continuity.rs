@@ -25,7 +25,8 @@ const BRANCHES: [(&str, &str); 9] = [
 ];
 // Stage, kernel index, expected state on exit, selected root, version read
 // from a real /data mount (0 for offline-only steps), simulated interruption.
-const PLAN: [(&str, usize, &str, u64, u64, bool); 12] = [
+type Step = (&'static str, usize, &'static str, u64, u64, bool);
+const PLAN: [Step; 12] = [
     ("first", 0, "created", 256, 1, false),
     ("update", 1, "original", 256, 2, false),
     ("before", 2, "pending", 256, 0, true),
@@ -38,6 +39,26 @@ const PLAN: [(&str, usize, &str, u64, u64, bool); 12] = [
     ("commit", 8, "accepted", 258, 3, true),
     ("verify", 0, "accepted", 258, 3, false),
     ("verify", 8, "accepted", 258, 3, false),
+];
+
+const OFFLINE: [Step; 17] = [
+    ("guard-setup", 0, "armed", 256, 2, false),
+    ("guard-before", 1, "switching", 0, 0, true),
+    ("guard-recover1", 2, "armed", 256, 2, false),
+    ("guard-rename", 3, "switching", 0, 0, true),
+    ("guard-recover2", 4, "armed", 256, 2, false),
+    ("guard-after", 5, "switching", 0, 0, true),
+    ("guard-before-back", 6, "reverting", 0, 0, true),
+    ("guard-after-back", 7, "reverting", 0, 0, true),
+    ("guard-recover3", 8, "armed", 256, 2, false),
+    ("guard-mount", 0, "testing", 0, 0, true),
+    ("guard-recover4", 1, "armed", 256, 2, false),
+    ("guard-trial", 2, "testing", 0, 0, true),
+    ("guard-recover5", 3, "armed", 256, 2, false),
+    ("guard-commit", 8, "accepted", 0, 0, true),
+    ("guard-confirm", 0, "accepted", 263, 3, false),
+    ("guard-return", 5, "returned", 256, 2, false),
+    ("guard-final", 8, "returned", 256, 2, false),
 ];
 
 struct Kernel {
@@ -142,8 +163,8 @@ fn record(log: &str, cut: bool) -> Result<Option<Value>> {
     need(matches.next().is_none(), "multiple results")?;
     Ok(Some(serde_json::from_str(json.trim())?))
 }
-fn boot(index: usize, k: &Kernel) -> Result<Value> {
-    let (step, _, phase, active, version, cut) = PLAN[index];
+fn boot(index: usize, k: &Kernel, plan: Step) -> Result<Value> {
+    let (step, _, phase, active, version, cut) = plan;
     let logfile = format!("{index:02}-{step}.txt");
     eprintln!("{index:02} {} {step}", k.label);
     let legacy = k.release.starts_with("5.4.");
@@ -182,7 +203,7 @@ fn boot(index: usize, k: &Kernel) -> Result<Value> {
             if let Some(r) = record(&String::from_utf8_lossy(&data), cut)?
                 && cut
             {
-                // The test guest parks after syncfs. No OS shutdown request.
+                // The guest parks at the specified step. No OS shutdown request.
                 // Never signal a PID supplied by the caller.
                 vm.0.kill()?;
                 need(vm.0.wait()?.signal() == Some(9), "QEMU was not interrupted")?;
@@ -196,16 +217,35 @@ fn boot(index: usize, k: &Kernel) -> Result<Value> {
         report["step"] == step
             && report["kernel"] == k.release
             && report["phase"] == phase
-            && report["snapshot_id"] == 257
-            && report["active_id"] == active
-            && report["interrupt_requested"] == cut
-            && report["snapshot_kept"] == true
-            && report["snapshot_readonly"] == true
-            && report["verified_snapshot_version"] == 1
-            && report["verified_version"].as_u64().unwrap_or_default() == version
-            && report["automatic_rollback"] == matches!(step, "undo" | "fallback"),
-        "unexpected test result",
+            && report["interrupt_requested"] == cut,
+        "unexpected boot result",
     )?;
+    if cut && step.starts_with("guard-") {
+        need(report["fault"].is_string(), "missed intended interruption")?;
+        let saved = format!("{index:02}-fault.img");
+        let status = Command::new("cp")
+            .args([
+                "--reflink=auto",
+                "--sparse=always",
+                "--no-clobber",
+                "userdata.img",
+                &saved,
+            ])
+            .status()?;
+        need(status.success(), "could not preserve fault input")?;
+    } else {
+        need(
+            report["snapshot_id"] == 257
+                && report["active_id"] == active
+                && report["snapshot_kept"] == true
+                && report["snapshot_readonly"] == true
+                && report["verified_snapshot_version"] == 1
+                && report["verified_version"].as_u64().unwrap_or_default() == version
+                && report["automatic_rollback"]
+                    == (step.starts_with("guard-recover") || matches!(step, "undo" | "fallback")),
+            "unexpected storage result",
+        )?;
+    }
     let check = Command::new("btrfs")
         .args(["check", "--readonly", "userdata.img"])
         .output()?;
@@ -224,13 +264,20 @@ fn boot(index: usize, k: &Kernel) -> Result<Value> {
 }
 
 fn main() -> Result<()> {
-    let args = env::args_os()
+    let mut args = env::args_os()
         .skip(1)
         .map(PathBuf::from)
         .collect::<Vec<_>>();
+    let mode = args
+        .first()
+        .is_some_and(|v| v == Path::new("--offline-test"));
+    if mode {
+        args.remove(0);
+    }
+    let steps = if mode { &OFFLINE[..] } else { &PLAN[..] };
     need(
         matches!(args.len(), 3 | 11),
-        "continuity NEW_DIR INITRD ONE_KERNEL_OUTPUT or NEW_DIR INITRD NINE_KERNEL_OUTPUTS (oldest first)",
+        "continuity [--offline-test] NEW_DIR INITRD ONE_KERNEL_OUTPUT or NEW_DIR INITRD NINE_KERNEL_OUTPUTS (oldest first)",
     )?;
     let kernels = args[2..]
         .iter()
@@ -250,9 +297,9 @@ fn main() -> Result<()> {
         .output()?;
     need(make.status.success(), "unable to create new lab volume")?;
     let mut rows = Vec::new();
-    for (index, plan) in PLAN.iter().enumerate() {
+    for (index, plan) in steps.iter().enumerate() {
         let kernel = &kernels[if kernels.len() == 1 { 0 } else { plan.1 }];
-        let row = boot(index, kernel)?;
+        let row = boot(index, kernel, *plan)?;
         let phase = rows
             .last()
             .map(|r: &Value| &r["phase"])
@@ -261,12 +308,15 @@ fn main() -> Result<()> {
         need(row["at_boot"] == phase, "previous durable phase missing")?;
         rows.push(row);
     }
-    let report = json!({"fresh_image_bytes":512<<20,"same_userdata_image":true,"synthetic":true,
+    let report = json!({"offline_controller":mode,"fresh_image_bytes":512<<20,"same_userdata_image":true,"synthetic":true,
         "physical_device":false,"android_framework":false,"power_loss_simulated":false,
         "kernel_count":kernels.len(),"initramfs_sha256":hash(Path::new("test.gz"))?,
         "runs":rows});
     fs::write("result.json", serde_json::to_string_pretty(&report)? + "\n")?;
-    eprintln!("All 12 storage boots and offline checks completed.");
+    eprintln!(
+        "All {} storage boots and offline checks completed.",
+        steps.len()
+    );
     Ok(())
 }
 

@@ -64,7 +64,7 @@ fn code(n: i32) -> Result<i32> {
         Ok(n)
     }
 }
-fn private_namespace() -> Result<()> {
+pub(crate) fn private_namespace() -> Result<()> {
     // Do not propagate the ephemeral mounts into Android's init namespace.
     unsafe {
         code(libc::unshare(libc::CLONE_NEWNS))?;
@@ -105,7 +105,7 @@ pub(crate) fn umount(path: &str) -> Result<()> {
     }
     Ok(())
 }
-fn check_private(path: &str) -> Result<()> {
+pub(crate) fn check_private(path: &str) -> Result<()> {
     let st = fs::symlink_metadata(path)?;
     if !st.is_dir() || st.uid() != 0 || st.mode() & 0o077 != 0 {
         return err(libc::EPERM);
