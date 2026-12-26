@@ -1,0 +1,28 @@
+{
+  "carrier": "Btrfs",
+  "dm_default_key_tested": false,
+  "encoded_logical_bytes": 671744,
+  "file_extent_references": 18,
+  "hardware_wrapped_key_tested": false,
+  "image_bytes": 536870912,
+  "inner": "F2FS",
+  "inner_controls": {
+    "casefold_bit_roundtrip": true,
+    "casefold_errno": null,
+    "fscrypt_policy_errno": 61,
+    "fsgetxattr_errno": null,
+    "fssetxattr_errno": null,
+    "fsverity_enabled": true,
+    "fsverity_errno": null,
+    "project_quota_id_roundtrip": true
+  },
+  "kernel": "6.18.39-16k-canopy",
+  "keymint_tested": false,
+  "mount": "/data",
+  "new_and_old_versions_verified": true,
+  "offline_snapshot": true,
+  "page_size": 16384,
+  "policy": "AES-256-XTS/AES-256-CTS, PAD_16 + IV_INO_LBLK_64",
+  "referenced_extent_bytes": 8454144,
+  "synthetic_fscrypt_v2_domains": 2
+}
