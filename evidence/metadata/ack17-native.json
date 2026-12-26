@@ -1,0 +1,25 @@
+{
+  "android_iv_ino_lblk_64_accepted": false,
+  "android_iv_ino_lblk_64_errno": 22,
+  "dm_default_key_tested": true,
+  "encrypted_file": {
+    "encoded": 4194304,
+    "encrypted_extents": 32,
+    "extents": 32,
+    "logical": 4194304,
+    "methods": 8,
+    "referenced": 131072
+  },
+  "experimental_fscrypt": true,
+  "fs": "btrfs",
+  "hardware_inline_tested": false,
+  "kernel": "6.18.39-4k-canopy-fscrypt-lab",
+  "key_lifecycle_verified": true,
+  "mount": "/data",
+  "read_only_errno": 30,
+  "snapshot_after_remount": true,
+  "standard_v2_roundtrip": true,
+  "two_synthetic_keys": true,
+  "wrapped_key_tested": false,
+  "writable_clone": true
+}

@@ -110,11 +110,8 @@ pub fn experiment() -> Result<Value> {
     }
     fs::create_dir(OUTER)?;
     fs::create_dir(MNT)?;
-    let outer = OpenOptions::new()
-        .read(true)
-        .write(true)
-        .open("/lab/volume.img")?;
-    let (dev, node) = loop_device(&outer).ctx("outer loop")?;
+    let mut outer = crate::metadata::Disk::new()?;
+    let node = outer.path();
     mount(&node, OUTER, "btrfs", "subvolid=5").ctx("outer mount")?;
     let root = Fd::root(OUTER)?;
     root.make_subvolume("carrier", None, false)?;
@@ -146,6 +143,13 @@ pub fn experiment() -> Result<Value> {
     let usage = carrier.reader("data.img")?.measure()?;
     let snap = root.make_subvolume("offline", Some(&carrier), true)?;
     println!("CANOPY_LAYER offline read-only snapshot created");
+    drop(carrier);
+    drop(root);
+    umount(OUTER)?;
+    outer.cycle()?;
+    mount(&node, OUTER, "btrfs", "subvolid=5")?;
+    let root = Fd::root(OUTER)?;
+    let carrier = root.dir("carrier")?;
     with_inner("carrier", |inner| {
         de.add(&inner)?;
         ce.add(&inner)?;
@@ -176,14 +180,13 @@ pub fn experiment() -> Result<Value> {
     drop(carrier);
     drop(root);
     umount(OUTER)?;
-    drop(dev);
-    outer.sync_all()?;
+    let dm = outer.finish()?;
     Ok(
         json!({"carrier":"Btrfs","inner":"F2FS","mount":MNT,"offline_snapshot":snap.read_only,
         "new_and_old_versions_verified":true,"synthetic_fscrypt_v2_domains":2,
         "policy":"AES-256-XTS/AES-256-CTS, PAD_16 + IV_INO_LBLK_64",
         "hardware_wrapped_key_tested":false,"keymint_tested":false,
-        "dm_default_key_tested":false,"inner_controls":controls,
+        "dm_default_key_tested":dm,"inner_controls":controls,
         "image_bytes":inner_size(),"page_size":unsafe{libc::sysconf(libc::_SC_PAGESIZE)},"file_extent_references":usage.extents,
         "referenced_extent_bytes":usage.stored,"encoded_logical_bytes":usage.encoded}),
     )
@@ -211,11 +214,8 @@ pub fn native_experiment() -> Result<Value> {
     let base = "/mnt/canopy";
     fs::create_dir_all(base)?;
     fs::create_dir(MNT)?;
-    let img = OpenOptions::new()
-        .read(true)
-        .write(true)
-        .open("/lab/volume.img")?;
-    let (dev, node) = loop_device(&img)?;
+    let mut img = crate::metadata::Disk::new()?;
+    let node = img.path();
     mount(&node, base, "btrfs", "subvolid=5")?;
     let top = Fd::root(base)?;
     layout(&top)?;
@@ -274,7 +274,7 @@ pub fn native_experiment() -> Result<Value> {
     drop(v);
     umount(MNT)?;
     umount(base)?;
-    img.sync_data()?;
+    img.cycle()?;
     println!("CANOPY_NATIVE remount");
     mount(&node, base, "btrfs", "subvolid=5")?;
     mount(&node, MNT, "btrfs", "subvol=@userdata")?;
@@ -318,13 +318,12 @@ pub fn native_experiment() -> Result<Value> {
     drop(v);
     umount(MNT)?;
     umount(base)?;
-    drop(dev);
-    img.sync_all()?;
+    let dm = img.finish()?;
     Ok(
         json!({"mount":MNT,"kernel":fs::read_to_string("/proc/sys/kernel/osrelease")?.trim(),
         "experimental_fscrypt":true,"key_lifecycle_verified":true,"fs":"btrfs","standard_v2_roundtrip":true,
         "android_iv_ino_lblk_64_accepted":profile.is_ok(),"android_iv_ino_lblk_64_errno":profile_errno,
-        "wrapped_key_tested":false,"hardware_inline_tested":false,"two_synthetic_keys":true,
+        "dm_default_key_tested":dm,"wrapped_key_tested":false,"hardware_inline_tested":false,"two_synthetic_keys":true,
         "snapshot_after_remount":true,"writable_clone":true,"read_only_errno":denied,
         "encrypted_file":{"logical":usage.logical,"referenced":usage.stored,
           "encrypted_extents":usage.encrypted_extents,"extents":usage.extents,"encoded":usage.encoded,"methods":usage.methods}}),

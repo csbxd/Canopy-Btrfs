@@ -2,12 +2,14 @@
 mod btrfs;
 #[cfg(not(feature = "lkl"))]
 mod lab;
-#[cfg(feature = "guest")]
+#[cfg(all(feature = "guest", not(feature = "lkl")))]
 mod layer;
 #[cfg(not(feature = "lkl"))]
 mod live;
 #[cfg(feature = "lkl")]
 mod lkl;
+#[cfg(all(feature = "guest", not(feature = "lkl")))]
+mod metadata;
 #[cfg(feature = "embedded")]
 mod seed;
 mod sys;
@@ -152,7 +154,7 @@ fn run(args: &[&str], _input: &mut dyn Read) -> Result<Option<Value>> {
     Ok(Some(serde_json::json!({"fs":fs,"btrfs":driver})))
 }
 fn main() {
-    #[cfg(feature = "guest")]
+    #[cfg(all(feature = "guest", not(feature = "lkl")))]
     if std::process::id() == 1 {
         lab::init();
     }
