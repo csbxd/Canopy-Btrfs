@@ -33,6 +33,13 @@ fi
 for remap in "$HOME=/build-home" "${CARGO_HOME:-$HOME/.cargo}=/cargo" "$repo=/src" "$work=/build";do
     flags="${flags:+$flags$'\x1f'}--remap-path-prefix=$remap"
 done
+# Use the same diagnostic paths as the released crates.io build even
+# when dependencies come from a fully offline, versioned vendor directory.
+for tree in "${CARGO_HOME:-$HOME/.cargo}"/registry/src/* "$repo/dependencies/vendor";do
+    if [[ -d "$tree" ]];then
+        flags="${flags:+$flags$'\x1f'}--remap-path-prefix=$tree=/cargo/registry/src/index.crates.io-1949cf8c6b5b557f"
+    fi
+done
 export CARGO_ENCODED_RUSTFLAGS="$flags"
 mkdir -p "$work/arm64"
 case "$(uname -m)" in

@@ -6,7 +6,13 @@ Canopy 是一款面向 ARM64 Android 10 及以上设备的开源应用。默认�
 
 [整卷接管研究](docs/userdata.md) · [下载 APK](https://github.com/csbxd/Canopy-Btrfs/releases/download/v0.4.0/Canopy-0.4.0-arm64-v8a.apk) · [完整源码与校验](https://github.com/csbxd/Canopy-Btrfs/releases/tag/v0.4.0) · [离线报告](https://github.com/csbxd/Canopy-Btrfs/releases/download/v0.4.0/Canopy-GKI.html) · [使用与构建](app/README.md) · [Android 设备测试](evidence/device/app.md) · [内核实验](kernel/README.md) · [应用 UID 回归测试](tests/android/README.md)
 
-### RMX3701 挂载前启动实测
+### RMX3701 机内自动恢复
+
+[恢复实验 App 与原生模块](https://github.com/csbxd/Canopy-Btrfs/releases/tag/power-v0.1.0) · [使用与复现](power/README.md) · [四次非正常重启的记录](evidence/device/rmx3701-autonomous.json)
+
+**当前设备状态**　已经机主授权将验证过的 Btrfs 内核写入 boot_a。四次非正常重启共触发五次机内自动恢复，均读回全部 256 条已同步记录。原生模块在系统 F2FS 挂好后、Zygote 启动前运行。电脑没有中转卷数据。两份独立测试卷均通过只读 Scrub，屏幕修复服务正常。Android 系统 /data 保持 F2FS，尚未完成真实分区的直接替换，没有切断电池供电。
+
+### 此前的 RMX3701 挂载前临时实测
 
 [启动工具和离线报告](https://github.com/csbxd/Canopy-Btrfs/releases/tag/startup-v0.1.0) · [12 次真机启动和一次恢复原入口](docs/rmx3701-startup.md) · [真机时序与卷身份](evidence/device/rmx3701-startup.json) · [九套 ACK 内核的 260 次启动](evidence/recovery/startup-ack.json)
 
