@@ -12,7 +12,11 @@ use std::{
 pub fn manage(args: &[&str]) -> Result<Option<Value>> {
     if !matches!(
         args,
-        ["status"] | ["snapshot", _] | ["drop", _, _] | ["policy", _]
+        ["status"]
+            | ["snapshot", _]
+            | ["drop", _, _]
+            | ["policy", _]
+            | ["keep", _, _, "on" | "off"]
     ) {
         return Err(invalid("unsupported command on live userdata"));
     }

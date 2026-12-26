@@ -91,7 +91,8 @@ final class Storage {
         try {
             process = builder.start();
             final Process p = process;
-            boolean scan = args.length > 0 && (args[0].equals("scrub") || args[0].equals("compare"));
+            boolean scan = args.length > 0 && (args[0].equals("scrub") || args[0].equals("compare")
+                    || args[0].equals("compare-pair") || args[0].equals("optimize"));
             deadline = timer.schedule(() -> {
                 expired.set(true);
                 p.destroyForcibly();
@@ -132,7 +133,9 @@ final class Storage {
     }
     private static String explain(int code, String detail, int t) {
         String text = detail;
-        if (detail.contains("os error 2)"))
+        if (detail.contains("snapshot marked to keep"))
+            text = "该快照已标记保留。请先取消保留，再删除。";
+        else if (detail.contains("os error 2)"))
             text = "目标已不存在，请刷新后重试。";
         else if (detail.contains("os error 17"))
             text = "名称已存在，请另选名称。";

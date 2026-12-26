@@ -318,7 +318,7 @@ public final class MainActivity extends Activity {
                   + "请另"
                 + "外导出重要文件。\n\n透明压缩只应用于新建文件，实际效果随内容变化。区段占用按文件求和，可"
                   + "能"
-                + "重复计算共享区段。它不含元数据，也不等于删除快照能释放的空间。\n\nCanopy 0.3.0  ·  "
+                + "重复计算共享区段。它不含元数据，也不等于删除快照能释放的空间。\n\nCanopy 0.4.0  ·  "
                 + "GPL-2.0-only\ngithub.com/csbxd/Canopy-Btrfs");
     }
     private void drawPage() {
@@ -513,6 +513,81 @@ public final class MainActivity extends Activity {
         operate("正在逐字节对比", t, 1, () -> storage.doOp(t, "compare", name, uuid), null);
     }
 
+    private JSONObject snapshotByName(String key) {
+        for (int i = 0; i < snaps().length(); i++) {
+            JSONObject s = snaps().optJSONObject(i);
+            if (key.equals(s.optString("name"))) return s;
+        }
+        return null;
+    }
+    private String versionTitle(JSONObject snap) {
+        if (snap == null) return "当前卷";
+        if (snap.optString("label").trim().isEmpty()) return snapTitle(snap);
+        return snapTitle(snap) + "  #" + snap.optLong("subvol");
+    }
+    private void compareVersions(JSONObject left, JSONObject right) {
+        if (live() || left == null) return;
+        if (right == null) {
+            compareSnapshot(left);
+            return;
+        }
+        commit("正在逐字节对比", null, 1, "compare-pair", left.optString("name"),
+                left.optString("uuid"), right.optString("name"), right.optString("uuid"));
+    }
+    private void chooseVersion(boolean first, String original, String targetName) {
+        ArrayList<String> labels = new ArrayList<>();
+        ArrayList<JSONObject> versions = new ArrayList<>();
+        String current = first ? original : targetName;
+        String other = first ? targetName : original;
+        if (!first) {
+            labels.add("当前卷");
+            versions.add(null);
+        }
+        int selected = 0;
+        for (int i = 0; i < snaps().length(); i++) {
+            JSONObject snap = snaps().optJSONObject(i);
+            if (other.equals(snap.optString("name"))) continue;
+            if (current.equals(snap.optString("name"))) selected = labels.size();
+            labels.add(versionTitle(snap));
+            versions.add(snap);
+        }
+        if (versions.size() <= 1) {
+            message("没有其他可比较的版本");
+            return;
+        }
+        new AlertDialog.Builder(this)
+                .setTitle(first ? "选择起始快照" : "选择对比版本")
+                .setSingleChoiceItems(labels.toArray(new String[0]), selected, (dialog, index) -> {
+                    dialog.dismiss();
+                    JSONObject item = versions.get(index);
+                    if (first) compareVersions(item, snapshotByName(targetName));
+                    else compareVersions(snapshotByName(original), item);
+                })
+                .setNegativeButton("取消", null)
+                .show();
+    }
+    private void comparisonSelector(JSONObject comparison) {
+        String start = view, end = comparison.optString("target", CURRENT);
+        JSONObject left = snapshotByName(start), right = snapshotByName(end);
+        LinearLayout row = box(true);
+        TextView a = button(versionTitle(left), -1, false, () -> chooseVersion(true, start, end));
+        TextView b = button(versionTitle(right), -1, false, () -> chooseVersion(false, start, end));
+        for (TextView t : new TextView[]{a, b}) {
+            t.setMaxLines(2);
+            t.setEllipsize(TextUtils.TruncateAt.END);
+        }
+        a.setContentDescription("选择起始快照 " + versionTitle(left));
+        b.setContentDescription("选择对比版本 " + versionTitle(right));
+        flex(row, a);
+        if (right != null) {
+            fit(row, iconButton(Art.SWAP, "交换两个快照", () -> compareVersions(right, left)));
+        } else {
+            TextView arrow = centered("→", 18, muted, false);
+            add(row, arrow, dp(38), WRAP, 0, 0);
+        }
+        flex(row, b);
+        add(body, row, 12);
+    }
     private String changeTitle(String kind) {
         switch (kind) {
             case "added":
@@ -535,14 +610,19 @@ public final class MainActivity extends Activity {
     private void changeDetail(JSONObject row) {
         String name = row.optString("name"), kind = row.optString("kind");
         JSONObject old = row.optJSONObject("before"), now = row.optJSONObject("current");
+        String destination = state.optJSONObject("comparison").optString("target", CURRENT);
         String caption = changeTitle(kind);
         if ("storage".equals(kind)) caption += "，文件内容完全相同";
         AlertDialog.Builder dialog = new AlertDialog.Builder(this)
                                              .setTitle(name)
-                                             .setMessage(caption + "\n\n快照版本\n" + storedSummary(old)
-                                                     + "\n\n当前版本\n" + storedSummary(now))
+                                             .setMessage(caption + "\n\n" + versionTitle(snapshotByName(view)) + "\n" + storedSummary(old)
+                                                     + "\n\n" + versionTitle(snapshotByName(destination)) + "\n" + storedSummary(now))
                                              .setNegativeButton("关闭", null);
-        if (old != null) dialog.setPositiveButton("恢复快照文件", (d, w) -> recoverSingle(name));
+        if (old != null)
+            dialog.setPositiveButton(CURRENT.equals(destination) ? "恢复快照文件" : "恢复左侧文件",
+                    (d, w) -> recoverSingle(name));
+        if (!CURRENT.equals(destination) && now != null)
+            dialog.setNeutralButton("恢复右侧文件", (d, w) -> recoverFrom(name, destination));
         dialog.show();
     }
 
@@ -551,9 +631,10 @@ public final class MainActivity extends Activity {
         fit(r, iconButton(Art.BACK, "返回快照", () -> select(2)));
         fit(r, badge("只读对比"));
         flex(r, new View(this));
-        fit(r, link("浏览快照文件", () -> load(1, view)));
+        fit(r, link("浏览左侧快照", () -> load(1, view)));
         add(body, r, 0);
-        heading("快照对比", viewName() + "  →  当前卷");
+        heading("快照对比", "点按版本可切换。新增和删除均从左向右计算。");
+        comparisonSelector(comparison);
         JSONObject counts = comparison.optJSONObject("counts");
         JSONArray changes = comparison.optJSONArray("changes");
         LinearLayout summary = panel(16);
@@ -702,8 +783,10 @@ public final class MainActivity extends Activity {
         JSONObject s = snaps().optJSONObject(index);
         LinearLayout row = box(true);
         pad(row, 0, 8);
-        ImageView ic = icon(Art.LOCK, accent, 18);
-        ic.setBackground(curve(tint, 17));
+        boolean kept = s.optBoolean("kept");
+        ImageView ic = icon(kept ? Art.KEEP : Art.LOCK, kept ? accentText : accent, 18);
+        ic.setContentDescription(kept ? "已保留" : "只读");
+        ic.setBackground(curve(kept ? accent : tint, 17));
         add(row, ic, dp(34), dp(34), 0, 0);
         gap(row, 11);
         LinearLayout detail = box(false);
@@ -721,10 +804,23 @@ public final class MainActivity extends Activity {
     }
     private void snapshotsPage() {
         heading("快照", Storage.NAME[target] + "   ·   " + snaps().length() + " / 128 份只读快照");
-        add(body, button("创建快照", Art.ADD, true, this::createSnapshot), 16);
+        LinearLayout actions = box(true);
+        flex(actions, button("创建快照", Art.ADD, true, this::createSnapshot));
+        if (!live() && snaps().length() > 1) {
+            gap(actions, 9);
+            flex(actions, button("对比两份", Art.SWAP, false,
+                    () -> compareVersions(snaps().optJSONObject(1), snaps().optJSONObject(0))));
+        }
+        add(body, actions, 16);
         if (snaps().length() > 0) {
             LinearLayout list = panel(14);
-            for (int i = 0; i < snaps().length(); i++) snapshotRow(list, i);
+            int count = 0;
+            for (int i = 0; i < snaps().length(); i++) {
+                if (snaps().optJSONObject(i).optBoolean("kept")) count++;
+                snapshotRow(list, i);
+            }
+            add(body, text("已保留 " + count + " 份。点按快照可标记保留，防止在本应用中误删。",
+                    12, muted, false), 13);
         } else {
             LinearLayout b = panel(14);
             rowTitle(b, "保存此刻的卷状态", Art.SNAP);
@@ -932,8 +1028,9 @@ public final class MainActivity extends Activity {
         int t = target;
         String v = error != null && history() ? CURRENT : view;
         if (error == null && history() && state != null && state.optJSONObject("comparison") != null) {
-            String uuid = state.optJSONObject("comparison").optString("uuid");
-            operate("正在逐字节对比", t, 1, () -> storage.doOp(t, "compare", v, uuid), null);
+            JSONObject comparison = state.optJSONObject("comparison");
+            String key = comparison.optString("target", CURRENT);
+            compareVersions(snapshotByName(v), snapshotByName(key));
             return;
         }
         operate("正在读取卷状态", t, tab, () -> {
@@ -1079,9 +1176,18 @@ public final class MainActivity extends Activity {
     }
     private void snapshotActions(JSONObject item) {
         String key = item.optString("name"), uuid = item.optString("uuid"), title = snapTitle(item);
-        String[] options = live()
-                ? new String[] {"快照信息", "删除快照"}
-                : new String[] {"浏览只读文件", "与当前卷对比", "恢复到此版本", "快照信息", "删除快照"};
+        boolean kept = item.optBoolean("kept");
+        ArrayList<String> actions = new ArrayList<>();
+        if (!live()) {
+            actions.add("浏览只读文件");
+            actions.add("与当前卷对比");
+            if (snaps().length() > 1) actions.add("与另一份快照对比");
+            actions.add("恢复到此版本");
+        }
+        actions.add(kept ? "取消保留" : "标记保留");
+        actions.add("快照信息");
+        if (!kept) actions.add("删除快照");
+        String[] options = actions.toArray(new String[0]);
         new AlertDialog.Builder(this)
                 .setTitle(title)
                 .setItems(options,
@@ -1091,6 +1197,11 @@ public final class MainActivity extends Activity {
                                 load(1, key);
                             else if (op.equals("与当前卷对比"))
                                 compareSnapshot(item);
+                            else if (op.equals("与另一份快照对比"))
+                                chooseVersion(false, key, CURRENT);
+                            else if (op.equals("标记保留") || op.equals("取消保留"))
+                                commit("正在更新保留标记", kept ? "已取消保留" : "已标记保留",
+                                        tab, "keep", key, uuid, kept ? "off" : "on");
                             else if (op.equals("恢复到此版本")) {
                                 confirm("恢复到「" + title + "」",
                                         "当前卷中的文件及压缩策略会切换到此版本。操作前会自动保留当前状态的"
@@ -1108,7 +1219,7 @@ public final class MainActivity extends Activity {
                                                 + item.optLong("generation") + "\nUUID\n" + uuid)
                                         .setPositiveButton("关闭", null)
                                         .show();
-                            } else {
+                            } else if (op.equals("删除快照") && !kept) {
                                 confirm("删除「" + title + "」",
                                         "这份快照将无法再恢复。不会删除当前文件，共享区段可能继续占用空间"
                                                 + "。",
@@ -1143,13 +1254,15 @@ public final class MainActivity extends Activity {
         b.show();
     }
     private void recoverSingle(String name) {
-        String id = view;
+        recoverFrom(name, view);
+    }
+    private void recoverFrom(String name, String id) {
         for (int i = 0; i < snaps().length(); i++) {
             JSONObject item = snaps().optJSONObject(i);
             if (!id.equals(item.optString("name"))) continue;
             String uuid = item.optString("uuid");
             confirm("只恢复这个文件",
-                    "将「" + name
+                    "从「" + versionTitle(item) + "」将「" + name
                             + "」复制回当前卷。如果已有同名文件，会先创建安全快照。其他文件保持原样。",
                     "恢复", false,
                     () -> commit("正在恢复文件", "已恢复至当前卷", 1, "recover-file", id, uuid, name));

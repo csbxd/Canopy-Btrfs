@@ -250,3 +250,60 @@ fn branching_history_survives_repeated_restores() {
     assert_eq!(remaining["snapshots"].as_array().unwrap().len(), 13);
     lab.check();
 }
+
+#[test]
+fn compare_two_historical_snapshots_and_keep_one_by_identity() {
+    let lab = Lab::new();
+    lab.write(b"left", None);
+    let first = lab.run(&["snapshot", "duplicate"]);
+    let left = &first["snapshots"][0];
+    let a = left["name"].as_str().unwrap();
+    let u = left["uuid"].as_str().unwrap();
+    lab.write(b"next", None);
+    lab.run(&["policy", "lzo"]);
+    let next = lab.run(&["snapshot", "duplicate"]);
+    let right = &next["snapshots"][0];
+    let b = right["name"].as_str().unwrap();
+    let v = right["uuid"].as_str().unwrap();
+    lab.write(b"this is the active file", None);
+    lab.run(&["policy", "none"]);
+    let result = lab.run(&["compare-pair", a, u, b, v]);
+    let diff = &result["comparison"];
+    assert_eq!(result["policy"], "none");
+    assert_eq!(diff["beforePolicy"], "zstd");
+    assert_eq!(diff["currentPolicy"], "lzo");
+    assert_eq!(diff["currentBytes"], 4);
+    assert_eq!(diff["beforeBytes"], 4);
+    assert_eq!(diff["counts"]["modified"], 1);
+    assert_eq!(diff["targetUuid"], v);
+    assert_eq!(diff["target"], b);
+    for args in [
+        &["compare-pair", a, v, b, u][..],
+        &["compare-pair", a, u, b, u],
+        &["compare-pair", a, u, a, u],
+        &["keep", a, v, "on"],
+        &["keep", a, u, "yes"],
+    ] {
+        assert!(!lab.exec(args).output().unwrap().status.success());
+    }
+    for _ in 0..2 {
+        let state = lab.run(&["keep", a, u, "on"]);
+        assert_eq!(state["snapshots"][1]["kept"], true);
+        assert_eq!(state["snapshots"][0]["kept"], false);
+        let output = lab.exec(&["drop", a, u]).output().unwrap();
+        assert!(!output.status.success());
+        assert!(String::from_utf8_lossy(&output.stderr).contains("marked to keep"));
+    }
+    assert_eq!(lab.read("current"), b"this is the active file");
+    lab.run(&["drop", b, v]);
+    lab.run(&["restore", a, u]);
+    assert_eq!(lab.read("current"), b"left");
+    assert!(!lab.exec(&["drop", a, u]).output().unwrap().status.success());
+    lab.run(&["keep", a, u, "off"]);
+    lab.run(&["drop", a, u]);
+    assert_eq!(
+        lab.run(&["status"])["snapshots"].as_array().unwrap().len(),
+        1
+    );
+    lab.check();
+}

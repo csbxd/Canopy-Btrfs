@@ -10,7 +10,7 @@ import android.view.View;
 final class Art extends Drawable {
     static final int HOME = 0, FILE = 1, SNAP = 2, DEVICE = 3, ADD = 4, IN = 5, OUT = 6, ARROW = 7,
                      HELP = 8, REFRESH = 9, LOCK = 10, STACK = 11, BACK = 12, CHECK = 13, ZIP = 14,
-                     EDIT = 15, TRASH = 16;
+                     EDIT = 15, TRASH = 16, KEEP = 17, SWAP = 18;
     final int kind, color, size;
     Art(int kind, int color, int size) {
         this.kind = kind;
@@ -122,6 +122,14 @@ final class Art extends Drawable {
             case EDIT:
                 path(c, p, 4, 16, 16, 4, 20, 8, 8, 20, 3, 21, 4, 16);
                 c.drawLine(13, 7, 17, 11, p);
+                break;
+            case KEEP:
+                path(c, p, 5, 21, 5, 4, 6, 3, 18, 3, 19, 4, 19, 21, 12, 16, 5, 21);
+                path(c, p, 9, 9, 11, 11, 15, 7);
+                break;
+            case SWAP:
+                path(c, p, 3, 8, 20, 8, 16, 4);
+                path(c, p, 21, 16, 4, 16, 8, 20);
                 break;
             case TRASH:
                 path(c, p, 5, 7, 7, 21, 17, 21, 19, 7);

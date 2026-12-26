@@ -46,7 +46,15 @@ fn op(volume: Volume, args: &[&str], input: &mut dyn Read) -> Result<Option<Valu
         ["status"] | ["init"] => return Ok(Some(volume.status(ACTIVE)?)),
         ["status", id] => return Ok(Some(volume.status(id)?)),
         ["scrub"] => return volume.scrub().map(Some),
-        ["compare", key, uuid] => return volume.compare(key, uuid).map(Some),
+        ["compare", key, uuid] => return volume.compare(key, uuid, None).map(Some),
+        ["compare-pair", left, left_uuid, right, right_uuid] => {
+            return volume
+                .compare(left, left_uuid, Some((right, right_uuid)))
+                .map(Some);
+        }
+        ["keep", name, uuid, flag @ ("on" | "off")] => {
+            volume.set_kept(name, uuid, *flag == "on")?
+        }
         ["snapshot", label] => {
             volume.save(label).ctx("create read-only snapshot")?;
         }

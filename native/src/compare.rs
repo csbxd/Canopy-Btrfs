@@ -34,16 +34,23 @@ fn difference(pair: &Pair, same_data: impl FnOnce() -> Result<bool>) -> Result<&
 }
 
 impl Volume {
-    pub fn compare(&self, key: &str, uuid: &str) -> Result<Value> {
+    pub fn compare(&self, key: &str, uuid: &str, target: Option<(&str, &str)>) -> Result<Value> {
         self.private()?;
         let (snapshot, _) = self.checked(key, uuid)?;
+        let second = target
+            .map(|(name, other_uuid)| self.checked(name, other_uuid))
+            .transpose()?;
+        if target.is_some_and(|(_, other_uuid)| other_uuid == uuid) {
+            return Err(invalid("choose two different snapshots"));
+        }
+        let right = second.as_ref().map_or(&self.data, |(dir, _)| dir);
         let mut pairs = BTreeMap::<String, Pair>::new();
         let (mut old_total, mut new_total) = (Usage::default(), Usage::default());
         for (name, usage, _) in self.files(&snapshot)? {
             old_total.add(&usage);
             pairs.entry(name).or_default().0 = Some(usage);
         }
-        for (name, usage, _) in self.files(&self.data)? {
+        for (name, usage, _) in self.files(right)? {
             new_total.add(&usage);
             pairs.entry(name).or_default().1 = Some(usage);
         }
@@ -52,7 +59,7 @@ impl Volume {
         for (name, pair) in pairs {
             let kind = difference(&pair, || {
                 let id = blob(&name)?;
-                bytes_match(snapshot.reader(&id)?, self.data.reader(&id)?)
+                bytes_match(snapshot.reader(&id)?, right.reader(&id)?)
             })?;
             counts[kind] = json!(counts[kind].as_u64().unwrap_or(0) + 1);
             if kind != "same" {
@@ -62,10 +69,12 @@ impl Volume {
         let mut state = self.status(key)?;
         state["comparison"] = json!({
             "uuid":uuid,"counts":counts,"changes":changes,
+            "target":target.map_or(ACTIVE,|pair|pair.0),
+            "targetUuid":target.map(|pair|pair.1),
             "beforeBytes":old_total.logical,"currentBytes":new_total.logical,
             "beforeStored":old_total.stored,"currentStored":new_total.stored,
             "beforePolicy":snapshot.read_property()?.as_deref().unwrap_or("none"),
-            "currentPolicy":state["policy"]
+            "currentPolicy":right.read_property()?.as_deref().unwrap_or("none")
         });
         Ok(state)
     }

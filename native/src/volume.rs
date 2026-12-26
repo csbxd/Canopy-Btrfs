@@ -124,6 +124,8 @@ pub fn layout(top: &Fd) -> Result<()> {
 
 #[path = "compare.rs"]
 mod compare;
+#[path = "keep.rs"]
+mod keep;
 
 fn bytes_match(mut a: Fd, mut b: Fd) -> Result<bool> {
     let mut left = a.stat()?.size;
@@ -235,6 +237,9 @@ impl Volume {
     }
     pub fn delete_snapshot(&self, name: &str, expected: &str) -> Result<()> {
         let (child, info) = self.checked(name, expected)?;
+        if self.kept_snapshots()?.contains(expected) {
+            return Err(invalid("snapshot marked to keep"));
+        }
         drop(child);
         self.history.destroy_checked(name, &info, !self.live)
     }
@@ -486,12 +491,14 @@ impl Volume {
         } else if view != ACTIVE {
             return err(libc::EPERM);
         }
+        let kept = self.kept_snapshots()?;
         let mut snaps = Vec::new();
         for (id, s) in self.snapshots()? {
             let (ms, text) = label(&id)?;
             snaps.push(
                 json!({"name":id,"subvol":s.id,"uuid":hex(&s.uuid),"label":text,
-                "time":ms,"created":s.created,"readOnly":s.read_only,"generation":s.generation}),
+                "time":ms,"created":s.created,"readOnly":s.read_only,"generation":s.generation,
+                "kept":kept.contains(&hex(&s.uuid))}),
             );
         }
         Ok(
