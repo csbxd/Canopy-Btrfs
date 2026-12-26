@@ -24,6 +24,11 @@ cd "$scratch"
 printf '%s\n' "$round" >round
 cp -- "$src" volume
 cp -- "$binary" worker
+# gen_init_cpio -t only covers directories and special files. Give all
+# ordinary inputs a repeatable mtime as well, without touching the sources.
+epoch=${SOURCE_DATE_EPOCH:-0}
+[[ "$epoch" =~ ^(0|[1-9][0-9]{0,9})$ ]] && (( epoch <= 4294967295 )) || exit 1
+touch --date="@$epoch" -- round volume worker
 cat >list <<'LIST'
 nod /dev/null 0666 0 0 c 1 3
 dir /canopy-lab 0700 0 0

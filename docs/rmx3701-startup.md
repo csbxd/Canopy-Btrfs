@@ -103,3 +103,27 @@ JOBS=3 tests/startup-kernels.sh build/check-matrix build/canopy-recover \
 ```
 
 每个内核独立执行 17 次中断与恢复、9 次异常输入和拒绝检查，再轮换内核执行同两组，共 260 次启动。170 次实际进入外部协调器的完整挂载核对，包括新进程重试、拒绝错误顶层、核验正确根和拒绝对活动卷再次选卷。剩余轮次在挂载之前中断或按预期停止。所有轮次均执行只读文件系统检查。使用普通 ACK 4 KiB 测试内核和合成盘，未运行 Android 框架。
+
+## 在宿主机复核临时启动镜像
+
+[开源的离线组装工具](../examples/rmx_ram.rs)随主分支提供，晚于 startup-v0.1.0 的源码归档。使用本地已有且通过设备兼容性验证的实验内核、原始 legacy LZ4 格式的 ramdisk 和受限的附加 CPIO。它只生成一个新文件，不连接手机。工具针对上述测试配置，检查内核与已测摘要是否一致，不适合其他 ROM、内核或者其他手机。它不判断所提供的原始 ramdisk 是否适配设备。
+
+12 轮中每轮先重建额外的 CPIO，再用 AOSP mkbootimg 生成开发镜像，跟当轮实际启动文件逐字节比较。[两次比较全部一致](../evidence/device/rmx3701-assembly.json)。版本头沿用实验输入的 v4、12.0.0 和 2026-11 字段，运行时系统为 Android 16。两者来源不同。原始 ramdisk 解压后的全部字节作为前缀保留，不向引导镜像中写入自定义脚本或任意命令行参数。
+
+使用最新主分支、已发布的 `canopy-preboot`、AOSP 的 mkbootimg、Python 3、GNU coreutils 和 lz4。在本地已有上述实验输入的前提下，以下示例只创建测试文件。
+
+```bash
+mkdir -p -m700 build/ram-example
+lab/mkimage.sh build/ram-example/seed.raw rmx3701-lab
+cargo run --locked --example ram_image -- pack \
+  build/ram-example/seed.raw build/ram-example/seed.sparse
+SOURCE_DATE_EPOCH=0 tools/ram-overlay.sh "$KERNEL_OUT/usr/gen_init_cpio" \
+  "$CANOPY_PREBOOT" seed build/ram-example/seed.sparse build/ram-example/lab.cpio
+MKBOOTIMG="$AOSP_MKBOOTIMG" cargo run --locked --example rmx_ram -- \
+  "$TESTED_KERNEL_IMAGE" "$ORIGINAL_RAMDISK_LZ4" \
+  build/ram-example/lab.cpio build/ram-example/developer.img
+```
+
+`KERNEL_OUT` 指测试内核构建目录，`CANOPY_PREBOOT` 指本版临时入口，`AOSP_MKBOOTIMG` 可以是 AOSP 的 mkbootimg.py 文件或已安装的可执行程序。其余两个变量分别指本地已经测试过的内核 Image 和原始压缩 ramdisk，均为普通文件。不要将生成的镜像公开或写入分区。
+
+`gen_init_cpio -t` 不控制普通文件的时间戳。脚本只在临时目录中统一三个副本的时间，默认用 0。复核较早的镜像时需使用对应原始时间戳、同一份卷现场、相同的程序和工具版本。新建 Btrfs 卷会产生另一套标识，不能以相同逻辑容量替代相同输入。

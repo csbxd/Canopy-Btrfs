@@ -270,3 +270,26 @@ fn release_binary_and_return_to_previous_ram_boot() {
     assert_eq!(old["screen_files_unchanged"], 13);
     assert_eq!(old["launch_status"], "ok");
 }
+
+#[test]
+fn offline_rebuilds_correspond_to_each_physical_input() {
+    let a: Value =
+        serde_json::from_str(include_str!("../evidence/device/rmx3701-assembly.json")).unwrap();
+    let evidence = phone();
+    let reports = a["runs"].as_array().unwrap();
+    assert_eq!(reports.len(), evidence["runs"].as_array().unwrap().len());
+    for row in reports {
+        let n = row["boot"].as_u64().unwrap() as usize;
+        for k in ["input_sha256", "worker_sha256", "round"] {
+            assert_eq!(row[k], evidence["runs"][n - 1][k]);
+        }
+        assert_eq!(row["base_entries"], 15);
+        assert_eq!(row["additional_entries"], 5);
+        assert_eq!(row["cpio_byte_match"], true);
+        assert_eq!(row["developer_image_byte_match"], true);
+        assert_eq!(row["image_bytes"].as_u64().unwrap() % 4096, 0);
+    }
+    assert_eq!(a["phone_access"], false);
+    assert_eq!(a["firmware_distributed"], false);
+    assert_eq!(a["rejected"].as_array().unwrap().len(), 11);
+}
