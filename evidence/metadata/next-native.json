@@ -1,4 +1,10 @@
 {
+  "additional_controls": {
+    "reflink_errno": null,
+    "reflink_same_policy": true,
+    "verity_enable_measure_reopen": false,
+    "verity_errno": 95
+  },
   "android_iv_ino_lblk_64_accepted": false,
   "android_iv_ino_lblk_64_errno": 22,
   "dm_default_key_tested": true,

@@ -61,3 +61,7 @@ cargo run --locked --example kmi -- baseline/vmlinux.symvers experiment/vmlinux.
 仍然要分别比较两种版本工具的结果。旧式 genksyms 根据预处理源码计算版本，预留字段展开的联合体也可能产生差异。对第一套使用的相同基线文件，这个版本的 [genksyms 对照](../evidence/experimental/ack17-api-genksyms.json)仍有 7,161 个已有导出的记录差异。不能因为使用了预留空间，就宣称模块二进制兼容。不要改写符号校验值、跳过版本检查或强行装载模块。
 
 `experimental/compare-interfaces.sh build/dwarf-check` 将分别构建使用 DWARF、标准稳定模式和相同实验配置的 ACK 对照与改动内核，执行符号核对及两种客体试验。需要 libdw、libelf 开发头文件与充足的构建空间。传入第二个参数 `prepare-only` 可只生成两份源树并检查最终摘要。可参考 [Linux 模块 DWARF 版本机制](https://docs.kernel.org/kbuild/gendwarfksyms.html)。两个工具产生的版本值不能相互混比，必须比较各自同配置下的成对结果。
+
+补充试验在同一加密目录内执行了 reflink，并对独立文件请求启用、读取和重挂载后复核 fs-verity 度量。当前各组结果的 additional_controls 字段分别记录这两项。7.1 与 7.3 对加密文件明确返回 EOPNOTSUPP，保留该限制。6.18 客体的成功不等于 APK 签名链已经验证。
+
+DWARF 结构对照另需 Python 包 pyelftools。layout.py 读取两份真实的 inline_crypt.o，对比 bio、bio_crypt_ctx、blk_crypto_config、blk_crypto_key 和 fscrypt_operations 的大小、已有成员偏移及位域宽度，并单列新增成员。这项检查只覆盖五种结构。

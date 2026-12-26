@@ -26,6 +26,7 @@ for profile in base api; do
   CANOPY_EXPERIMENT="dw-$profile" "$repo/kernel/build-ack.sh" "$src" "$root/$profile" 4
 done
 cmp "$root/base/.config" "$root/api/.config"
+python3 "$here/layout.py" "$root/base/fs/crypto/inline_crypt.o" "$root/api/fs/crypto/inline_crypt.o" > "$root/layout.json"
 cargo run --locked --manifest-path "$repo/Cargo.toml" --example kmi -- \
   "$root/base/vmlinux.symvers" "$root/api/vmlinux.symvers" \
   "$root/control/gki/aarch64/symbols" > "$root/compare.json"

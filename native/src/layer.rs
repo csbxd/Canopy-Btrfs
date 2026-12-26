@@ -192,6 +192,75 @@ pub fn experiment() -> Result<Value> {
     )
 }
 
+// Keep these controls on new files, under one ordinary v2 test policy.
+// They are not Android's APK signature verification or an authenticity claim.
+fn verity_digest(file: &Fd) -> Result<[u8; 32]> {
+    let mut res = [0u8; 68];
+    res[2..4].copy_from_slice(&64u16.to_le_bytes());
+    // FS_IOC_MEASURE_VERITY, u16 algorithm, u16 capacity, flexible result.
+    unsafe { file.ioctl(0xc0046686, &mut res) }?;
+    if res[..4] != [1, 0, 32, 0] {
+        return Err(bad("unexpected fs-verity digest metadata"));
+    }
+    Ok(res[4..36].try_into().unwrap())
+}
+struct Controls {
+    clone_errno: Option<i32>,
+    verity_errno: Option<i32>,
+    digest: Option<[u8; 32]>,
+}
+impl Controls {
+    fn prepare(dir: &Fd, sample: &[u8]) -> Result<Self> {
+        let original = dir.reader("安卓测试.txt")?;
+        let copy = dir.create("reflink.txt")?;
+        let clone_errno = copy
+            .reflink_from(&original)
+            .err()
+            .map(|e| e.raw_os_error().unwrap_or(-1));
+        copy.sync_file()?;
+        drop(copy);
+        let mut sealed = dir.create("verified.bin")?;
+        sealed.write_all(&sample[..192 << 10])?;
+        sealed.sync_file()?;
+        drop(sealed);
+        let sealed = dir.reader("verified.bin")?;
+        let mut arg = [0u8; 128];
+        put32(&mut arg, 0, 1);
+        put32(&mut arg, 4, 1);
+        put32(&mut arg, 8, 4096);
+        // FS_IOC_ENABLE_VERITY with version 1, SHA-256 and 4 KiB blocks.
+        let enabled = unsafe { sealed.ioctl(0x40806685, &mut arg) };
+        let verity_errno = enabled.err().map(|e| e.raw_os_error().unwrap_or(-1));
+        let digest = if verity_errno.is_none() {
+            Some(verity_digest(&sealed)?)
+        } else {
+            None
+        };
+        dir.sync_fs()?;
+        Ok(Self {
+            clone_errno,
+            verity_errno,
+            digest,
+        })
+    }
+    fn check(&self, dir: &Fd, sample: &[u8]) -> Result<()> {
+        if self.clone_errno.is_none() {
+            check(dir.reader("reflink.txt")?, sample)?;
+        }
+        let sealed = dir.reader("verified.bin")?;
+        if let Some(digest) = self.digest {
+            if verity_digest(&sealed)? != digest {
+                return Err(bad("fs-verity measurement changed"));
+            }
+        }
+        check(sealed, &sample[..192 << 10])
+    }
+    fn result(&self) -> Value {
+        json!({"reflink_same_policy":self.clone_errno.is_none(),"reflink_errno":self.clone_errno,
+               "verity_enable_measure_reopen":self.digest.is_some(),"verity_errno":self.verity_errno})
+    }
+}
+
 fn key_status(dir: &Fd, id: &[u8; 16], expected: u32) -> Result<()> {
     // FS_IOC_GET_ENCRYPTION_KEY_STATUS only returns state, never key data.
     let mut arg = [0u8; 128];
@@ -261,6 +330,8 @@ pub fn native_experiment() -> Result<Value> {
     {
         return Err(bad("expected encrypted Zstd file extents"));
     }
+    let extra = Controls::prepare(&v.data.dir("device")?, &sample).ctx("advanced controls")?;
+    println!("CANOPY_NATIVE controls {}", extra.result());
     let (name, snap) = v.save("offline-check")?;
     let live = v.data.dir("credential")?;
     live.unlink("安卓测试.txt")?;
@@ -289,6 +360,9 @@ pub fn native_experiment() -> Result<Value> {
     key_status(&data, &id, 2)?;
     key_status(&data, &other, 1)?;
     check(data.dir("device")?.reader("安卓测试.txt")?, &sample)?;
+    extra
+        .check(&data.dir("device")?, &sample)
+        .ctx("active controls")?;
     second.add(&data)?;
     key_status(&data, &other, 2)?;
     check(
@@ -301,7 +375,13 @@ pub fn native_experiment() -> Result<Value> {
         return Err(bad("snapshot identity changed"));
     }
     check(s.dir("credential")?.reader("安卓测试.txt")?, &sample)?;
+    extra
+        .check(&s.dir("device")?, &sample)
+        .ctx("snapshot controls")?;
     let clone = v.top.dir("clone")?;
+    extra
+        .check(&clone.dir("device")?, &sample)
+        .ctx("clone controls")?;
     check(clone.dir("device")?.reader("安卓测试.txt")?, &sample)?;
     check(clone.dir("credential")?.reader("安卓测试.txt")?, &sample)?;
     let denied = s
@@ -321,7 +401,7 @@ pub fn native_experiment() -> Result<Value> {
     let dm = img.finish()?;
     Ok(
         json!({"mount":MNT,"kernel":fs::read_to_string("/proc/sys/kernel/osrelease")?.trim(),
-        "experimental_fscrypt":true,"key_lifecycle_verified":true,"fs":"btrfs","standard_v2_roundtrip":true,
+        "experimental_fscrypt":true,"additional_controls":extra.result(),"key_lifecycle_verified":true,"fs":"btrfs","standard_v2_roundtrip":true,
         "android_iv_ino_lblk_64_accepted":profile.is_ok(),"android_iv_ino_lblk_64_errno":profile_errno,
         "dm_default_key_tested":dm,"wrapped_key_tested":false,"hardware_inline_tested":false,"two_synthetic_keys":true,
         "snapshot_after_remount":true,"writable_clone":true,"read_only_errno":denied,

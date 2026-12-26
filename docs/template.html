@@ -109,7 +109,7 @@ footer{padding:24px 0 42px;font-size:13px;color:var(--muted)}
 <table id="matrix"><thead><tr><th>ACK 分支</th><th>页大小</th><th>只读快照</th><th>离线回退</th><th>fscrypt 查询</th><th>fs-verity</th><th>项目 ID</th><th>casefold</th><th>分层恢复</th><th>DM 重建</th></tr></thead><tbody></tbody></table>
 </div>
 <div id="case" aria-live="polite"></div>
-<div class="legend"><span>ENOTTY 表示该文件系统没有实现此次策略查询接口。</span><span>DM 重建额外测试 dm-default-key 映射。各项均使用合成密钥，不涉及真实 KeyMint。</span></div>
+<div class="legend"><span>ENOTTY 表示该文件系统没有实现此次策略查询接口。</span><span>DM 重建额外测试 dm-default-key 映射。加密测试使用合成密钥，不涉及真实 KeyMint。</span></div>
 </section>
 <section id="bytes">
 <div class="row"><h2>压缩效果取决于内容</h2><div class="controls" id="data-controls"><button data-file="corpus.txt" aria-pressed="true">变化日志</button><button data-file="corpus.gz" aria-pressed="false">已压缩的 gzip 包</button></div></div>
@@ -119,7 +119,7 @@ footer{padding:24px 0 42px;font-size:13px;color:var(--muted)}
 <section id="crypt">
 <h2>实验内核中的加密与快照</h2>
 <p>在 Btrfs 上启用标准 fscrypt v2，写入 4 MiB Zstd 样本，创建快照和可写克隆。完全卸载，再挂载后分别装载两把临时密钥，核对当前、快照、克隆三个版本。</p>
-<div class="overflow"><table><thead><tr><th>客体内核</th><th>双密钥</th><th>已加密区段</th><th>区段占用</th><th>重挂后读回</th><th>IV_INO_LBLK_64</th></tr></thead><tbody id="experiments"></tbody></table></div>
+<div class="overflow"><table><thead><tr><th>客体内核</th><th>双密钥</th><th>已加密区段</th><th>区段占用</th><th>重挂读回</th><th>Reflink</th><th>加密文件 fs-verity</th><th>IV_INO_LBLK_64</th></tr></thead><tbody id="experiments"></tbody></table></div>
 <p class="callout"><strong>不可直接迁移手机。</strong> 设备所需的优化标志返回 EINVAL。所有测试都没有验证真实硬件封装密钥、UFS 密钥槽或 Android 凭据解锁，不能据此更改手机加密参数。</p>
 </section>
 <section id="app">
@@ -187,6 +187,8 @@ group("#page-controls",b=>render(Number(b.dataset.page)));group("#data-controls"
 data.experiment.forEach(r=>{
  const tr=node("tr"),u=r.encrypted_file;tr.append(node("td",r.kernel,"mono"));
  val(tr,r.key_lifecycle_verified);tr.append(node("td",u.encrypted_extents+" / "+u.extents),node("td",bytes(u.referenced)));val(tr,r.snapshot_after_remount);
+ val(tr,r.additional_controls.reflink_same_policy);
+ val(tr,r.additional_controls.verity_enable_measure_reopen,"通过","EOPNOTSUPP");
  val(tr,r.android_iv_ino_lblk_64_accepted,"支持","EINVAL");$("#experiments").append(tr);
 });
 render(0);chart("corpus.txt");

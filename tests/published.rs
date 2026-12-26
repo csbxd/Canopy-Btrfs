@@ -79,6 +79,8 @@ fn lab_does_not_claim_production_compatibility() {
         "experimental/upstream-v7.json",
         "experimental/ack17.json",
         "experimental/next.json",
+        "experimental/ack17-api.json",
+        "metadata/ack17-api-native.json",
         "metadata/ack17-native.json",
         "metadata/next-native.json",
     ] {
@@ -91,6 +93,13 @@ fn lab_does_not_claim_production_compatibility() {
         assert_eq!(row["android_iv_ino_lblk_64_errno"], 22);
         assert_eq!(row["read_only_errno"], 30);
         assert_eq!(row["snapshot_after_remount"], true);
+        let ctrl = &row["additional_controls"];
+        assert_eq!(ctrl["reflink_same_policy"], true);
+        let ack17 = row["kernel"].as_str().unwrap().starts_with("6.18.");
+        assert_eq!(ctrl["verity_enable_measure_reopen"], ack17);
+        if !ack17 {
+            assert_eq!(ctrl["verity_errno"], 95);
+        }
         let details = &row["encrypted_file"];
         assert_eq!(details["logical"], 4 << 20);
         assert_eq!(details["encoded"], details["logical"]);
