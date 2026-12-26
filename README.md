@@ -1,14 +1,32 @@
 # Canopy · Android 上的 Btrfs 实验室
 
-研究 Android GKI 上的 Btrfs 快照、透明压缩与整卷 `userdata` 接管。项目保留两条独立的验证路径，一条在应用私有磁盘镜像内运行真正的 Btrfs，另一条用带 Btrfs 的 ARM64 内核验证原生子卷与挂载行为。
+Canopy 是一款 ARM64 Android 应用，也是一个可复现的存储实验项目。默认在应用私有镜像里运行 Linux 6.18 的 Btrfs 实现，无需 Root。可以导入、导出、创建只读快照、单文件恢复、整卷恢复、透明压缩、重写压缩、reflink 快速复制，也可将私有卷从 512 MiB 扩容至 4 GiB。
 
-**目前没有可用于生产设备的整卷迁移工具。** 现有 Android FBE、硬件封装密钥、升级检查点和存储配额都需要逐项验证。清空数据或只替换 fstab 无法补齐这些接口。请勿用本项目格式化手机分区。
+[下载发布版](https://github.com/csbxd/Canopy-Btrfs/releases) · [使用与构建](app/README.md) · [Android 设备测试](evidence/device/app.md) · [内核实验](kernel/README.md) · [应用 UID 回归测试](tests/android/README.md)
+
+<p align="center">
+  <img src="docs/screens/overview.png" width="31%" alt="卷概览与透明压缩">
+  <img src="docs/screens/files.png" width="31%" alt="独立卷中的文件与压缩统计">
+  <img src="docs/screens/snapshots.png" width="31%" alt="只读快照与时间">
+</p>
+
+## 管理范围
+
+| 入口 | 适用条件 | 范围 |
+|---|---|---|
+| 应用私有卷 | Android 10+、ARM64，无需 Root | 只管理主动导入的文件。卸载前请导出重要内容 |
+| 内核实验卷 | 内核支持 Btrfs 且经用户授权 Root | 用 Android 内核挂载独立镜像，与私有卷分开 |
+| 系统 /data | 系统已完成 Btrfs 移植并按要求提供管理挂载点 | 管理活动子卷快照和新建文件的目录压缩策略，不开放在线整卷回滚 |
+
+**目前没有可用于生产设备的整卷迁移工具。** 真实 RMX3701 临时启动过内建 Btrfs 的定制 5.10.276，设备原来的加密 F2FS 没有改变。普通 APK 无法补齐 fscrypt、硬件封装密钥、升级检查点及项目配额支持。请勿用本项目格式化手机分区。
 
 ## 可以复查的证据
 
 - [分支对照表](evidence/ACK.md) 覆盖 Android 11 到 Android 17 的九条 ACK 分支，另列 android-mainline。每个源码链接固定到提交。
 - [内核核对结果](evidence/ack-audit.json) 包含 arm64 配置项、源码摘要和匹配位置。6.1 起出现的文件名辅助代码不能证明 Btrfs 已注册 fscrypt 加密操作。
 - [Android 16 用户空间索引](evidence/aosp-index.json) 指向 init、fs_mgr、vold、installd、recovery 和 SELinux 对应的源文件与行号。
+- [真机原生实测](evidence/device/README.md) 与 [QEMU 测试](evidence/qemu) 区分 Android 原生挂载、模拟的 /data、独立镜像和实际整机迁移。
+- [实验性原生 fscrypt 验证](experimental/README.md) 仅面向一次性客体，不包含在 APK 或手机测试内核中。
 - [实验配置](kernel/btrfs.config) 仅供自建测试内核使用。系统可挂载 Btrfs 并不意味着 Android 可以安全地把它用作 `/data`。
 
 ## 复跑源码核对
