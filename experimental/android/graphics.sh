@@ -41,7 +41,14 @@ function prepare_virtual_graphics() {
         done
     done
     e2fsck -pf vendor.img
-    resize2fs -f vendor.img 32768
+    local blocks=32768
+    # A regular file in the verified, disposable virtual vendor image.
+    # The test package is installed by PackageManager on first boot only.
+    if [[ "$profile" = f2fs && -f "$out/app.enabled" ]];then
+        cp -- "$out/seed/Canopy.apk" Canopy.apk
+        blocks=33792
+    fi
+    resize2fs -f vendor.img "$blocks"
     debugfs -R "ea_get -f alloc.label /bin/hw/$hal.ranchu security.selinux" vendor.img
     debugfs -R 'ea_get -f vendor.label /build.prop security.selinux' vendor.img
     debugfs -R 'ea_get -f hal.label /lib64/hw/mapper.ranchu.so security.selinux' vendor.img
@@ -61,6 +68,9 @@ function prepare_virtual_graphics() {
         echo "$src $path $label_file" >>gfx/verify
     }
     {
+        if [[ "$profile" = f2fs && -f "$out/app.enabled" ]];then
+            add_guest_file Canopy.apk /etc/Canopy.apk 0644 label
+        fi
         add_guest_file gfx.prop /build.prop 0600 vendor.label replace
         add_guest_file allocator.rc "$configs" 0644 label replace
         add_guest_file mapper.xml "$gralloc_xml" 0644 label replace

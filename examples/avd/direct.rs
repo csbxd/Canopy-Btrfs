@@ -8,6 +8,9 @@ const APK_V2: &str = "34495ee00701b23c979b34a57f95155ea0bc7d06902646692c106d7b19
 const MANAGER_V2: &str = "241021c5c51c5efbcb66d4e4a48ab13d9c5da23a714aa9de1c2af6e197d4e2f2";
 const APK_V3: &str = "c8da01122aec558c3b0af0abaeea03231e6fee9e6b8af67c8c7362370ea798b2";
 const MANAGER_V3: &str = "c83338312e3bc2dfb2136e655bff796f8e1334bb358926d05b2c5e7c21528cde";
+pub fn validate_apk(apk: &Path) -> Result<()> {
+    manager_for(apk).map(|_| ())
+}
 fn manager_for(apk: &Path) -> Result<&'static str> {
     require(apk.is_file(), "expected signed Canopy APK file")?;
     match sha(apk)?.as_str() {
@@ -292,7 +295,7 @@ pub fn check(s: &mut UnixStream, stage: &str, kernel: &str, options: &str) -> Re
     let mut exercised = None;
     let checked = (|| -> Result<Value> {
         if app::requested() {
-            exercised = Some(app::exercise(s, stage)?);
+            exercised = Some(app::exercise(s, stage, false)?);
         }
         if stage == "first" {
             // mkfs --rootdir preserves the unprivileged host owner's numeric UID.

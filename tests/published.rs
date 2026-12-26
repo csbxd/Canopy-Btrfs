@@ -985,3 +985,42 @@ fn background_users_across_native_products() {
         }
     }
 }
+
+#[test]
+fn a_full_f2fs_checkpoint_includes_the_unchanged_release_apk_and_its_volume() {
+    let trial = check_legacy_f2fs("android12-5.10", "f2fs-app");
+    let marker = check_legacy_f2fs("android12-5.10", "f2fs");
+    assert_eq!(trial["build"], marker["build"]);
+    let native = json("android/desktop-app-v3.json");
+    let boots = trial["runs"].as_array().unwrap();
+    for (i, row) in boots.iter().enumerate() {
+        let app = &row["app"];
+        for key in [
+            "private_policy_before",
+            "private_policy_after",
+            "package",
+            "apk_sha256",
+            "started",
+            "sample_bytes",
+            "used_root_in_app",
+        ] {
+            assert_eq!(
+                app[key], native["runs"][i]["native_btrfs"]["app"][key],
+                "{key}"
+            );
+        }
+        assert_eq!(app["private_after_sha256"].as_str().unwrap().len(), 64);
+    }
+    for (a, b) in [(0, 1), (1, 2), (0, 3), (2, 4)] {
+        assert_eq!(
+            boots[a]["app"]["private_after_sha256"],
+            boots[b]["app"]["private_before_sha256"]
+        );
+    }
+    for i in [0, 3] {
+        assert_ne!(
+            boots[i]["app"]["private_after_sha256"],
+            boots[2]["app"]["private_after_sha256"]
+        );
+    }
+}

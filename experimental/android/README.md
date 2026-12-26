@@ -226,7 +226,7 @@ cargo run --locked --example avd -- --roundtrip branch SDK.zip build/cross-ack \
 | Android 16 | 6.12.122 | [五次桌面启动](../../evidence/android/ack16-f2fs.json) |
 | Android 17 | 6.18.39 | [五次桌面启动](../../evidence/android/desktop-f2fs-v2.json) |
 
-5.10.276 与 RMX3701 版本号相同，但该机还依赖厂商硬件封装。测试没有使用其内核、驱动、按键、存储或加密材料。6.6、6.12、6.18 还独立运行了 Btrfs 原生挂载下的后台用户实验，见 [6.6](../../evidence/android/ack15-users.json)、[6.12](../../evidence/android/ack16-users.json)和 [6.18](../../evidence/android/users-btrfs.json)。原先的前台切换失败记录仍单列。
+5.10.276 与 RMX3701 版本号相同，但该机还依赖厂商硬件封装。测试没有使用其内核、驱动、存储或加密材料。6.6、6.12、6.18 还独立运行了 Btrfs 原生挂载下的后台用户实验，见 [6.6](../../evidence/android/ack15-users.json)、[6.12](../../evidence/android/ack16-users.json)和 [6.18](../../evidence/android/users-btrfs.json)。原先的前台切换失败记录仍单列。
 
 在前述 SDK、图形组件和构建工具就绪后，以下命令可复跑 5.10、5.15 和 6.1。5.10 使用 LLVM 12，另两代使用 LLVM 22。可用 LAYERED_ARCHIVE 指定从固定提交取得的可信内核源码归档。脚本只核对已登记的 gki_defconfig 摘要，不能验证任意第三方归档。
 
@@ -236,3 +236,14 @@ experimental/android/layered.sh "$ref" "build/$ref"
 cargo run --locked --example avd -- --desktop f2fs SDK.zip "build/$ref-f2fs" "build/$ref/obj"
 jq -s '.[0]+{build:.[1]}' "build/$ref-f2fs/result.json" "build/$ref/build.json"
 ```
+
+### 在 5.10 对照盘上恢复签名应用
+
+[第二组 5.10.276 记录](../../evidence/android/android12-5.10-f2fs-app.json)使用与前表中 Android 12 对照相同的内核。为便于离线安装，将核对过摘要的 0.3.0 APK 作为普通文件加入只读虚拟 vendor。只在首次开机调用一次包管理器。其余四次开机核对安装包、打开应用之前的私有卷摘要、实际界面设置和关机状态。测试使用以下命令。
+
+```bash
+cargo run --locked --example avd -- --app f2fs SDK.zip build/f2fs-app \
+  build/android12-5.10/obj Canopy-0.3.0-arm64-v8a.apk
+```
+
+五次都进了桌面。恢复的克隆读回 Zstd 和初次的应用镜像，随后改为 Zlib。再次启动原盘仍读到 LZO，打开前的 512 MiB 镜像与第三次关机前一致。快照覆盖的是完整的加密 F2FS 虚拟盘，由主机在关机后创建。Canopy 只在自己的私有卷上运行。

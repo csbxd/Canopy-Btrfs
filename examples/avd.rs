@@ -418,6 +418,11 @@ fn stage(
         } else {
             None
         };
+        let layered_app = if fs_type == "f2fs" && app::requested() {
+            Some(app::exercise(&mut shell, name, true)?)
+        } else {
+            None
+        };
         let boot_completed = guest(&mut shell, "getprop sys.boot_completed")? == "1";
         let ce = guest(&mut shell, "getprop sys.user.0.ce_available")? == "true";
         let mut row = json!({"name":name,"kernel":kernel,"fs":fs_type,"mount_options":fields[3],
@@ -428,6 +433,9 @@ fn stage(
         if let Some(observed) = framework {
             require(boot_completed && ce, "lost boot or CE state")?;
             row["framework"] = observed;
+        }
+        if let Some(observed) = layered_app {
+            row["app"] = observed;
         }
         if let Some(observed) = users {
             row["background_user"] = observed;
@@ -455,21 +463,10 @@ fn native_matrix() -> Result<Value> {
     let trial = stage("trial", disk, "btrfs", Some(FIRST), Some("three"))?;
     let original = stage("verify", disk, "btrfs", Some(SECOND), None)?;
     if app::requested() {
-        // Compare before reopening the app, which may advance its private
-        // filesystem's generation even on a status read.
-        for (a, b) in [
-            (&initial, &updated),
-            (&updated, &prepared),
-            (&initial, &trial),
-            (&prepared, &original),
-        ] {
-            let from = &a["native_btrfs"]["app"]["private_after_sha256"];
-            let to = &b["native_btrfs"]["app"]["private_before_sha256"];
-            require(
-                from.is_string() && from == to,
-                "private app data did not follow its Android branch",
-            )?;
-        }
+        app::verify_history(
+            [&initial, &updated, &prepared, &trial, &original]
+                .map(|row| &row["native_btrfs"]["app"]),
+        )?;
     }
     let a = &prepared["native_btrfs"]["selection"];
     let b = &trial["native_btrfs"]["selection"];
@@ -509,6 +506,11 @@ fn matrix(fs_type: &str) -> Result<Value> {
     run("btrfs", &["subvolume", "snapshot", "checkpoint", "clone"])?;
     let clone = stage("restored", "clone/userdata.raw", fs_type, Some(FIRST), None)?;
     let final_check = stage("final", active, fs_type, Some(SECOND), None)?;
+    if app::requested() {
+        app::verify_history(
+            [&initial, &update, &current, &clone, &final_check].map(|row| &row["app"]),
+        )?;
+    }
     Ok(
         json!({"host_snapshot":"read-only Btrfs subvolume holding the whole virtual userdata disk",
         "metadata_in_snapshot":false,"sdk_archive_sha256":SDK,"hardware_wrapped_key_tested":false,
@@ -528,6 +530,14 @@ fn main() -> Result<()> {
         kernel_cycle::targets(&mut args)?
     } else {
         vec![]
+    };
+    let layered_app = if app && args.len() == 5 && args[0] == "f2fs" {
+        let apk = PathBuf::from(&args[4]).canonicalize()?;
+        direct::validate_apk(&apk)?;
+        args.pop();
+        Some(apk)
+    } else {
+        None
     };
     let (archive, output, product) = match &args[..] {
         [profile, archive, output] if profile == "ext4" || profile == "reject" => {
@@ -552,7 +562,10 @@ fn main() -> Result<()> {
         }
     };
     if app {
-        require(args[0] == "branch", "--app requires the branch profile")?;
+        require(
+            args[0] == "branch" || layered_app.is_some(),
+            "--app requires branch or f2fs with a pinned APK",
+        )?;
     }
     if full {
         require(product.is_some(), "--desktop requires the virtual product")?;
@@ -573,6 +586,11 @@ fn main() -> Result<()> {
     }
     if users {
         fs::write("users.enabled", b"exercise secondary user")?;
+    }
+    if let Some(apk) = layered_app {
+        mkdir("seed")?;
+        fs::copy(apk, "seed/Canopy.apk")?;
+        direct::validate_apk(Path::new("seed/Canopy.apk"))?;
     }
     extract(&archive)?;
     run("btrfs", &["subvolume", "create", "active"])?;

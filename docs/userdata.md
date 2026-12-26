@@ -145,6 +145,10 @@ RMX3701 使用 4 KiB 内存页。镜像的 Btrfs sectorsize、Btrfs nodesize、�
 
 [Android 15 代 ACK 6.6.165](../experimental/android/ack15/README.md)还采用旧版页面和区段映射接口。在同一份 Android 16 SDK 用户空间上，[Btrfs 原生启动](../evidence/android/ack15-app.json)和 [F2FS 整盘恢复](../evidence/android/ack15-f2fs.json)各完成五次桌面启动。实验中的普通用户、应用私有卷摘要和文件版本检查通过。不过，6.6 的 ARM64 符号列表中有 22 项导出记录改变，不能直接用于设备。两次原始基线中的 debugfs 警告和另行构建的虚拟产品分开记录。
 
+### 和 RMX3701 同版本的 5.10.276 能做到哪一步
+
+在 Android 12 ACK 5.10.276 和 Android 16 SDK 组合里，先验证关机后由主机 Btrfs 创建和恢复整个 F2FS 磁盘文件的[五次冷启动](../evidence/android/android12-5.10-f2fs.json)。再换一份新盘，用同一个核对过摘要的 Image，安装与真机一致的 [Canopy 0.3.0](../evidence/android/android12-5.10-f2fs-app.json)。试用分支恢复了最初的 Zstd 设置和完全相同的应用镜像，原盘保留后来的 LZO。内层始终为 F2FS，用户目录策略为 0x0a。这个通用虚拟产品没有手机的厂商模块和硬件封装密钥。密文仍占用外层空间，应用的透明压缩发生在私有卷内。
+
 ### 旧内核能否使用新内核创建的克隆
 
 [三内核往返](../evidence/android/roundtrip.json)把 Android 16 的 system、vendor、userdata 和 metadata 保持在相同的测试产品内。第一次用 6.6 创建只读快照。6.12 写入新设置后，6.18 从旧快照创建可写克隆。重新用 6.6 启动克隆，应用打开前的整个私有卷摘要与第一次相同。改动克隆后，用 6.18 切回原卷，原来的 LZO 和原卷摘要保持不变。五次都进入桌面并解锁无密码用户 0。该结果覆盖三个修改过的 4 KiB 内核之间的特定读写序列。没有运行 OTA 更新引擎，也没有更换凭据、密钥版本或系统槽。

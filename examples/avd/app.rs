@@ -149,9 +149,45 @@ fn private_hash(s: &mut UnixStream) -> Result<String> {
     Ok(value.to_owned())
 }
 
-pub fn exercise(s: &mut UnixStream, stage: &str) -> Result<Value> {
+/// Compare before reopening the app, which may advance its private
+/// filesystem's generation even on a status read.
+pub fn verify_history(boots: [&Value; 5]) -> Result<()> {
+    for (prior, next) in [(0, 1), (1, 2), (0, 3), (2, 4)] {
+        let from = &boots[prior]["private_after_sha256"];
+        let to = &boots[next]["private_before_sha256"];
+        require(
+            from.is_string() && from == to,
+            "private app data did not follow its Android branch",
+        )?;
+    }
+    require(
+        boots[0]["private_after_sha256"] != boots[2]["private_after_sha256"]
+            && boots[3]["private_after_sha256"] != boots[2]["private_after_sha256"],
+        "restored and original versions must be distinct",
+    )
+}
+
+#[test]
+fn history_rejects_the_wrong_branch() {
+    let row = |a, b| json!({"private_before_sha256":a,"private_after_sha256":b});
+    let boots = [
+        row("", "a"),
+        row("a", "b"),
+        row("b", "c"),
+        row("a", "d"),
+        row("c", "e"),
+    ];
+    assert!(verify_history(boots.each_ref()).is_ok());
+    for i in 1..5 {
+        let mut changed = boots.clone();
+        changed[i]["private_before_sha256"] = json!("other");
+        assert!(verify_history(changed.each_ref()).is_err());
+    }
+}
+
+pub fn exercise(s: &mut UnixStream, stage: &str, layered: bool) -> Result<Value> {
     s.set_read_timeout(Some(Duration::from_secs(35)))?;
-    let result = exercise_inner(s, stage);
+    let result = exercise_inner(s, stage, layered);
     if result.is_err()
         && let Ok(log) = exchange(
             s,
@@ -164,12 +200,17 @@ pub fn exercise(s: &mut UnixStream, stage: &str) -> Result<Value> {
     result
 }
 
-fn exercise_inner(s: &mut UnixStream, stage: &str) -> Result<Value> {
+fn exercise_inner(s: &mut UnixStream, stage: &str, layered: bool) -> Result<Value> {
     if stage == "first" {
         let length = fs::metadata("seed/Canopy.apk")?.len();
+        let source = if layered {
+            "/vendor/etc/Canopy.apk"
+        } else {
+            "/mnt/canopy/Canopy.apk"
+        };
         let install = direct::admin(
             s,
-            &format!("cat /mnt/canopy/Canopy.apk | pm install -S {length} 2>&1 | cat"),
+            &format!("cat {source} | pm install -S {length} 2>&1 | cat"),
         )?;
         require(
             install.lines().any(|l| l.trim() == "Success"),
@@ -203,9 +244,9 @@ fn exercise_inner(s: &mut UnixStream, stage: &str) -> Result<Value> {
         &format!("activity start: {start}"),
     )?;
     let before = match stage {
-        "first" | "update" | "trial" => "Zstd",
-        "prepare" | "verify" => "LZO",
-        _ => return Err(io::Error::other("expected native branch sequence")),
+        "first" | "update" | "trial" | "restored" => "Zstd",
+        "prepare" | "verify" | "current" | "final" => "LZO",
+        _ => return Err(io::Error::other("expected app test sequence")),
     };
     wait_for(s, stage, before, stage != "first")?;
     if stage == "first" {
@@ -214,7 +255,7 @@ fn exercise_inner(s: &mut UnixStream, stage: &str) -> Result<Value> {
     }
     let new = match stage {
         "update" => Some(("LZO", Action::Lzo)),
-        "trial" => Some(("Zlib", Action::Zlib)),
+        "trial" | "restored" => Some(("Zlib", Action::Zlib)),
         _ => None,
     };
     if let Some((policy, choice)) = new {
