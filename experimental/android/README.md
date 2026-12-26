@@ -47,3 +47,37 @@ cargo run --locked --example avd -- f2fs SDK.zip NEW_DIRECTORY KERNEL_OUT
 只使用测试产品独立生成的临时 AVB 签名。保留 SDK 的 system 公钥链和已有只读系统分区，重建测试 vendor 的 SHA-256 校验树。虚拟盘省略可选的 FEC 冗余。打包工具分别验证两条签名、逻辑分区校验树和新引导文件摘要。QEMU 使用直接内核引导，这不能验证设备 bootloader、硬件信任根、回滚计数器或手机密钥。测试脚本不连接 ADB，不包含刷写命令，不应将虚拟产品用于任何真机。
 
 该路径使用一次性 AOSP userdebug 虚拟机内的调试权限建立管理挂载，确认在该客体中运行的程序来自公开 APK 的校验版本。它不会对手机授予权限。实验程序和配置是否足以启动 Android、创建快照与重复读写，需以对应的运行记录为准。工具就绪本身不能当作通过证据。
+
+## 直接挂载 Btrfs 的第一组通过记录
+
+在 [6.18.39 虚拟产品的五轮结果](../../evidence/android/avd36-btrfs.json)中，Android 自己的 `vold` 建立了元数据映射，`/data` 是读写的 `@userdata`，挂载参数含 `compress=zstd:3`。每轮均观察到文件加密、元数据加密、SELinux Enforcing、用户 0 的两个 DE 目录策略、实际挂载类型、测试文件标签及正常卸载。v2 策略标志为 0x02。对应的 [F2FS 对照](../../evidence/android/avd36-f2fs.json)为 0x0a。此处没有使用或模拟真机的硬件封装能力。
+
+这里有两类独立的快照。
+
+- **客体内的原生快照**由 0.2.0 签名 APK 内的 Rust 管理程序创建。在 Android 的 `/data/local/tmp` 写入版本一和一个 4 MiB 全零文件，再给整个活动子卷打只读快照。更新活动文件后，在后续开机中读取快照里的旧版及测试文件并核对摘要。最后在活动盘上按名称和 UUID 删除快照并核对列表。4 MiB 全零文件的 32 个区段均标记为加密和 Zstd，引用 128 KiB。这个高重复率样本只验证功能。
+- **客体外的整盘检查点**由主机在关机后建立。后来用于启动旧版本的是这份虚拟磁盘的可写克隆，元数据盘保持不变。此实验没有对在线系统做回滚，也没有证明快照能跨锁屏凭据或密钥变更恢复。
+
+这组试验的验收点仍是用户 0 设备加密存储就绪，未要求桌面或凭据加密存储就绪。结果中两个相应字段为 false。虚拟产品与未修改的 ACK、认证 GKI 和真机内核有显著差异。
+
+### 文件改写与直接 I/O
+
+初次运行时，截断至零后写回、覆盖文件头及覆盖中间 4 KiB 均未通过。开发树给文件区段另存一条以逻辑偏移为索引的元数据。截断和拆分时该记录应与原区段同时删除、移动或复制。[测试补丁](extent-items.patch)按实际删除的区段批次处理附属记录，保留仍被引用的左右片段。旧数据和新数据不会因为偏移相同而复用同一条过期记录。没有改变加密算法、策略或密钥管理。
+
+修复后首次启动又在挂载 APEX 的 loop 读取上出现校验错误，整轮作废。本实验对加密文件的直接读写请求使用 Btrfs 原有的缓冲路径，NOWAIT 返回 EAGAIN。数据校验仍开启。不能据此宣称支持零拷贝直接 I/O。多盘、日志回放、非正常断电、极限空间、长期随机负载及生产升级均未由这一组测试覆盖。
+
+### 复跑
+
+除上面的 SDK 和工具外，需要 [内核构建依赖](../../kernel/README.md)、libdw、libelf、`gendwarfksyms` 所需的主机工具、`btrfs-progs` 的 `mkfs.btrfs -u` 和 ARM64 musl Rust 目标。配置只用于 ARM64 虚拟机。以下命令从仓库根目录执行，输出应放在新的 Btrfs 工作目录中。初次构建可能需要几十 GiB。请先准备 [0.2.0 APK](https://github.com/csbxd/Canopy-Btrfs/releases/download/v0.2.0/Canopy-0.2.0-arm64-v8a.apk)。程序检查 APK 及其中的管理程序摘要，仓库不随附系统镜像或测试签名密钥。
+
+```bash
+experimental/android/kernel.sh build/android
+experimental/android/edits.sh build/android/obj build/edits
+cargo run --locked --example avd -- btrfs SDK.zip build/avd-btrfs \
+  build/android/obj Canopy-0.2.0-arm64-v8a.apk \
+  build/edits/target/aarch64-unknown-linux-musl/release/canopy
+cargo run --locked --example avd -- f2fs SDK.zip build/avd-f2fs build/android/obj
+```
+
+`experimental/android/kernel.sh build/source-review prepare-only` 可只核对源码。沿用[首轮和保留接口移植](../README.md)的固定提交，在其上额外校验文件系统变更的摘要。新增测试路径没有重新认证 Android KMI。
+
+[八组独立测试记录](../../evidence/android/extent-edits.json)分别覆盖截断后重写、开头覆盖、中间覆盖、追加、整文件重写、组合操作、超过 300 个区段的缩短以及不压缩的对齐 O_DIRECT 请求。每次都重新生成空白卷，核对写入后以及卸载重挂后的字节。重挂后还要从只读快照和可写克隆读回同一份数据。

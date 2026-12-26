@@ -52,7 +52,7 @@ if [[ ! -e "$out/.config" ]]; then
             [[ "$pages" == 4 ]]
             "${conf[@]}" -e VIRTIO_MMIO -e VIRTIO_BLK -e VIRTIO_CONSOLE -e VIRTIO_INPUT \
               -e VIRTIO_DMA_SHARED_BUFFER -e HW_RANDOM_VIRTIO -e VIRTIO_PCI \
-              -e DRM_VIRTIO_GPU -e DRM_VIRTIO_GPU_KMS -e VIRTIO_VSOCKETS \
+              -e DMABUF_HEAPS_SYSTEM -e DRM_VIRTIO_GPU -e DRM_VIRTIO_GPU_KMS -e VIRTIO_VSOCKETS \
               -e ZRAM -e ZSMALLOC -e VIRTIO_NET -e BOOT_CONFIG -e RD_LZ4 \
               -e DEBUG_INFO_BTF -e EXT4_FS_SECURITY -e EROFS_FS -e FUSE_FS
         fi

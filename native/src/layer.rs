@@ -273,6 +273,125 @@ fn key_status(dir: &Fd, id: &[u8; 16], expected: u32) -> Result<()> {
     }
     Ok(())
 }
+/// Verify ordinary rewrite, truncate, append and partial-update semantics on
+/// a new throwaway encrypted file, including the state after a clean remount.
+fn update_sample(phase: &str) -> Result<Vec<u8>> {
+    let mut bytes = vec![0x51; 128 * 1024];
+    let mut file = OpenOptions::new()
+        .read(true)
+        .write(true)
+        .create_new(true)
+        .open("/data/device/edits")?;
+    println!("CANOPY_EDIT {phase} initial");
+    file.write_all(&bytes)?;
+    file.sync_all()?;
+    let persist = |f: &mut File, expected: &[u8]| -> Result<()> {
+        f.sync_all()?;
+        f.rewind()?;
+        let mut actual = Vec::new();
+        f.read_to_end(&mut actual)?;
+        if actual != expected {
+            return Err(bad("live rewrite mismatch"));
+        }
+        Ok(())
+    };
+    if matches!(phase, "all" | "truncate") {
+        println!("CANOPY_EDIT truncate and rewrite");
+        file.set_len(0)?;
+        file.sync_all()?;
+        file.rewind()?;
+        bytes.fill(0x52);
+        file.write_all(&bytes)?;
+        persist(&mut file, &bytes)?;
+    }
+    if matches!(phase, "all" | "middle") {
+        println!("CANOPY_EDIT middle 4k replacement");
+        file.seek(SeekFrom::Start(16384))?;
+        bytes[16384..20480].fill(0x53);
+        file.write_all(&bytes[16384..20480])?;
+        persist(&mut file, &bytes)?;
+    }
+    if matches!(phase, "all" | "start") {
+        println!("CANOPY_EDIT leading 4k replacement");
+        file.rewind()?;
+        bytes[..4096].fill(0x54);
+        file.write_all(&bytes[..4096])?;
+        persist(&mut file, &bytes)?;
+    }
+    if matches!(phase, "all" | "append") {
+        println!("CANOPY_EDIT trim and append");
+        file.set_len(32768)?;
+        file.sync_all()?;
+        file.seek(SeekFrom::End(0))?;
+        bytes.truncate(32768);
+        bytes.resize(131072, 0x55);
+        file.write_all(&bytes[32768..])?;
+        persist(&mut file, &bytes)?;
+    }
+    if matches!(phase, "all" | "full") {
+        println!("CANOPY_EDIT whole rewrite");
+        file.rewind()?;
+        bytes.fill(0x56);
+        file.write_all(&bytes)?;
+        persist(&mut file, &bytes)?;
+    }
+    if phase == "bulk" {
+        // Enough Zstd extents to span multiple leaves of both key types.
+        bytes.resize(40 << 20, 0x67);
+        file.rewind()?;
+        file.write_all(&bytes)?;
+        persist(&mut file, &bytes)?;
+        let count = Fd::root("/data/device")?
+            .reader("edits")?
+            .measure()?
+            .extents;
+        if count < 300 {
+            return Err(bad("need at least 300 extents in the bulk test"));
+        }
+        println!("CANOPY_EDIT shrinking {count} extents, then overwriting");
+        file.set_len(16384)?;
+        file.sync_all()?;
+        bytes.truncate(16384);
+        bytes.resize(256 << 10, 0x71);
+        file.seek(SeekFrom::End(0))?;
+        file.write_all(&bytes[16384..])?;
+        persist(&mut file, &bytes)?;
+    }
+    if phase == "direct" {
+        use std::os::unix::fs::OpenOptionsExt;
+        let mut aligned = vec![0; bytes.len() + 4096];
+        let off = aligned.as_ptr().align_offset(4096);
+        let aligned = &mut aligned[off..off + bytes.len()];
+        let mut direct = OpenOptions::new()
+            .read(true)
+            .write(true)
+            .custom_flags(libc::O_DIRECT)
+            .open("/data/device/edits")?;
+        // Avoid a compression-only fallback masking the encrypted I/O path.
+        Fd::root("/data/device")?.reader("edits")?.property(None)?;
+        for (n, chunk) in bytes.chunks_mut(4096).enumerate() {
+            chunk.fill((n + 1) as u8);
+        }
+        aligned.copy_from_slice(&bytes);
+        direct.write_all(aligned)?;
+        persist(&mut file, &bytes)?;
+        direct.sync_all()?;
+        let usage = Fd::root("/data/device")?.reader("edits")?.measure()?;
+        if usage.encrypted_extents == 0 || usage.encoded != 0 {
+            return Err(bad("expected non-compressed encrypted data"));
+        }
+        direct.rewind()?;
+        aligned.fill(0);
+        direct.read_exact(aligned)?;
+        if aligned != bytes {
+            return Err(bad("O_DIRECT readback"));
+        }
+        println!("CANOPY_EDIT O_DIRECT request verified with buffered fallback");
+    }
+    drop(file);
+    Ok(bytes)
+}
+
 /// Guest-only, with separate directories for standard v2 and the Android
 /// policy probe. Never infer device compatibility from the standard profile.
 pub fn native_experiment() -> Result<Value> {
@@ -331,6 +450,15 @@ pub fn native_experiment() -> Result<Value> {
     {
         return Err(bad("expected encrypted Zstd file extents"));
     }
+    let mutation = [
+        "all", "truncate", "middle", "start", "append", "full", "bulk", "direct",
+    ]
+    .into_iter()
+    .find(|name| Path::new(&format!("/lab/edits-{name}")).exists());
+    let edited = mutation
+        .map(update_sample)
+        .transpose()
+        .ctx("encrypted file update")?;
     let extra = Controls::prepare(&v.data.dir("device")?, &sample).ctx("advanced controls")?;
     println!("CANOPY_NATIVE controls {}", extra.result());
     let (name, snap) = v.save("offline-check")?;
@@ -385,6 +513,12 @@ pub fn native_experiment() -> Result<Value> {
         .ctx("clone controls")?;
     check(clone.dir("device")?.reader("安卓测试.txt")?, &sample)?;
     check(clone.dir("credential")?.reader("安卓测试.txt")?, &sample)?;
+    if let Some(content) = edited {
+        for dir in [&v.data, &s, &clone] {
+            check(dir.dir("device")?.reader("edits")?, &content)?;
+        }
+        println!("CANOPY_EDIT verified remounted active, snapshot and clone");
+    }
     let denied = s
         .dir("credential")?
         .create("denied")
@@ -402,7 +536,7 @@ pub fn native_experiment() -> Result<Value> {
     let dm = img.finish()?;
     Ok(
         json!({"mount":MNT,"kernel":fs::read_to_string("/proc/sys/kernel/osrelease")?.trim(),
-        "experimental_fscrypt":true,"additional_controls":extra.result(),"key_lifecycle_verified":true,"fs":"btrfs","standard_v2_roundtrip":true,
+        "edit_case":mutation,"experimental_fscrypt":true,"additional_controls":extra.result(),"key_lifecycle_verified":true,"fs":"btrfs","standard_v2_roundtrip":true,
         "android_iv_ino_lblk_64_accepted":profile.is_ok(),"android_iv_ino_lblk_64_errno":profile_errno,
         "dm_default_key_tested":dm,"wrapped_key_tested":false,"hardware_inline_tested":false,"two_synthetic_keys":true,
         "snapshot_after_remount":true,"writable_clone":true,"read_only_errno":denied,

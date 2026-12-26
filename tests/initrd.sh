@@ -38,5 +38,10 @@ if [[ "$mode" == layer || "$mode" == layer16 ]];then
 fi
 if [[ "$mode" == native-v7 ]];then
     echo 'file /lab/experimental-v7 marker 0400 0 0' >>list
+    case "${CANOPY_EDITS:-}" in
+       all|truncate|middle|start|append|full|bulk|direct) echo "file /lab/edits-$CANOPY_EDITS marker 0400 0 0" >>list;;
+       '') ;;
+       *) exit 2;;
+    esac
 fi
 "$gen" list | gzip -1n > "$out"

@@ -244,6 +244,7 @@ fn android_cold_boot_preserves_both_userdata_versions() {
     for (fs, policy) in [
         ("ext4", "v2 modes 1/4 flags 0x2"),
         ("f2fs", "v2 modes 1/4 flags 0xa"),
+        ("btrfs", "v2 modes 1/4 flags 0x2"),
     ] {
         let data = json(&format!("android/avd36-{fs}.json"));
         assert_eq!(data["metadata_in_snapshot"], false);
@@ -261,6 +262,28 @@ fn android_cold_boot_preserves_both_userdata_versions() {
         for row in rows {
             assert_eq!(row["fs"], fs);
             assert_eq!(row["user0_de_policy"], policy);
+            if fs == "btrfs" {
+                let n = &row["native_btrfs"];
+                let data = &n["sample"];
+                assert!(
+                    row["mount_options"]
+                        .as_str()
+                        .unwrap()
+                        .split(',')
+                        .any(|o| o == "subvol=/@userdata")
+                );
+                assert_eq!(n["snapshot_sample_sha256"], *old);
+                assert_eq!(n["read_only"], true);
+                assert_eq!(n["policy"], "zstd");
+                assert_eq!(n["dropped"], row["name"] == "final");
+                assert_eq!(data["policy_version"], 2);
+                assert_eq!(data["methods"], 8);
+                assert_eq!(data["encoded"], 4 << 20);
+                assert_eq!(data["encrypted_extents"], data["extents"]);
+                assert_eq!(data["extents"], 32);
+                assert_eq!(data["referenced"], 128 << 10);
+            }
+
             for k in [
                 "init_user0",
                 "metadata_encryption",
@@ -287,4 +310,27 @@ fn wrong_android_filesystem_must_be_observed_as_a_failure() {
     assert_eq!(refusal["test_disk_unchanged"], true);
     assert_eq!(refusal["offline_check_passed"], true);
     assert_eq!(refusal["ext4_probe_accepted"], false);
+}
+
+#[test]
+fn every_edit_has_an_independent_remount_check() {
+    let evidence = json("android/extent-edits.json");
+    let mut expected = BTreeSet::from([
+        "truncate", "start", "middle", "full", "append", "all", "direct", "bulk",
+    ]);
+    for run in evidence["cases"].as_array().unwrap() {
+        assert!(expected.remove(run["edit_case"].as_str().unwrap()));
+        for field in [
+            "dm_default_key_tested",
+            "snapshot_after_remount",
+            "writable_clone",
+            "key_lifecycle_verified",
+            "standard_v2_roundtrip",
+        ] {
+            assert_eq!(run[field], true, "{field}");
+        }
+        assert_eq!(run["read_only_errno"], 30);
+        assert_eq!(run["wrapped_key_tested"], false);
+    }
+    assert!(expected.is_empty());
 }

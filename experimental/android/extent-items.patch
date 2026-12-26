@@ -1,0 +1,339 @@
+--- a/fs/btrfs/file.c
++++ b/fs/btrfs/file.c
+@@ -114,6 +114,117 @@
+ }
+ 
+ /*
++ * The experimental on-disk format stores an opaque companion item for
++ * each encrypted extent, indexed by the file offset.  Drop only the
++ * companions of the actual data items removed in this batch.  The two key
++ * types are not adjacent and can live in different leaves.  Release the
++ * data path before searching for the companion items, and take a fresh
++ * COW path for each leaf.  As with btrfs_del_items(), the caller must
++ * abort the transaction on error.
++ */
++int btrfs_del_file_items(struct btrfs_trans_handle *trans, struct btrfs_root *root,
++			 struct btrfs_path *path, int slot, int nr)
++{
++	struct extent_buffer *leaf = path->nodes[0];
++	struct btrfs_key key;
++	u64 *offsets = NULL;
++	int count = 0;
++	int ret;
++
++	for (int i = slot; i < slot + nr; i++) {
++		struct btrfs_file_extent_item *fi;
++
++		btrfs_item_key_to_cpu(leaf, &key, i);
++		if (key.type != BTRFS_EXTENT_DATA_KEY)
++			continue;
++		fi = btrfs_item_ptr(leaf, i, struct btrfs_file_extent_item);
++		if (btrfs_file_extent_encryption(leaf, fi) != BTRFS_ENCRYPTION_FSCRYPT)
++			continue;
++		if (!offsets) {
++			offsets = kmalloc_array(nr, sizeof(*offsets), GFP_NOFS);
++			if (!offsets)
++				return -ENOMEM;
++		}
++		offsets[count++] = key.offset;
++	}
++
++	ret = btrfs_del_items(trans, root, path, slot, nr);
++	if (ret || !count)
++		goto out;
++
++	/* The batch is for one inode, with strictly increasing offsets. */
++	btrfs_release_path(path);
++	key.type = BTRFS_FSCRYPT_CTX_KEY;
++	for (int first = 0; first < count; ) {
++		int batch = 1;
++
++		key.offset = offsets[first];
++		ret = btrfs_search_slot(trans, root, &key, path, -1, 1);
++		if (ret) {
++			if (ret > 0)
++				ret = -EUCLEAN;
++			break;
++		}
++		leaf = path->nodes[0];
++		slot = path->slots[0];
++		while (first + batch < count && slot + batch < btrfs_header_nritems(leaf)) {
++			struct btrfs_key next;
++
++			btrfs_item_key_to_cpu(leaf, &next, slot + batch);
++			if (next.objectid != key.objectid || next.type != key.type ||
++			    next.offset != offsets[first + batch])
++				break;
++			batch++;
++		}
++		ret = btrfs_del_items(trans, root, path, slot, batch);
++		btrfs_release_path(path);
++		if (ret)
++			break;
++		first += batch;
++	}
++out:
++	kfree(offsets);
++	return ret;
++}
++
++/*
++ * A surviving right fragment points to the same disk extent. Preserve
++ * its companion verbatim at its new offset. A middle overwrite keeps the
++ * left fragment too, so in that case the original item must stay put.
++ */
++static int move_right_companion(struct btrfs_trans_handle *trans, struct btrfs_root *root,
++				struct btrfs_path *path, u64 ino, u64 from, u64 to, bool keep)
++{
++	struct btrfs_key key = {
++		.objectid = ino,
++		.type = BTRFS_FSCRYPT_CTX_KEY,
++		.offset = from,
++	};
++	struct extent_buffer *leaf;
++	u8 item[BTRFS_MAX_EXTENT_CTX_SIZE];
++	u32 size;
++	int ret;
++
++	btrfs_release_path(path);
++	ret = btrfs_search_slot(trans, root, &key, path, keep ? 0 : -1, !keep);
++	if (ret)
++		return ret < 0 ? ret : -EUCLEAN;
++	leaf = path->nodes[0];
++	size = btrfs_item_size(leaf, path->slots[0]);
++	if (!size || size > sizeof(item))
++		return -EUCLEAN;
++	read_extent_buffer(leaf, item, btrfs_item_ptr_offset(leaf, path->slots[0]), size);
++	if (!keep) {
++		ret = btrfs_del_item(trans, root, path);
++		if (ret)
++			return ret;
++	}
++	btrfs_release_path(path);
++	key.offset = to;
++	return btrfs_insert_item(trans, root, &key, item, size);
++}
++
++/*
+  * this is very complex, but the basic idea is to drop all extents
+  * in the range start - end.  hint_block is filled in with a block number
+  * that would be a good hint to the block allocator for this file.
+@@ -144,7 +255,7 @@
+ 	u64 extent_offset = 0;
+ 	u64 extent_end = 0;
+ 	u64 last_end = args->start;
+-	u64 first_ctx = 1, last_ctx = 0;
++	u64 right_ctx = U64_MAX;
+ 	int del_nr = 0;
+ 	int del_slot = 0;
+ 	int extent_type;
+@@ -326,6 +437,8 @@
+ 					break;
+ 				}
+ 			}
++			if (btrfs_file_extent_encryption(leaf, fi) == BTRFS_ENCRYPTION_FSCRYPT)
++				right_ctx = key.offset;
+ 			key.offset = args->start;
+ 		}
+ 		/*
+@@ -346,6 +459,9 @@
+ 
+ 			memcpy(&new_key, &key, sizeof(new_key));
+ 			new_key.offset = args->end;
++			if (right_ctx == U64_MAX &&
++			    btrfs_file_extent_encryption(leaf, fi) == BTRFS_ENCRYPTION_FSCRYPT)
++				right_ctx = key.offset;
+ 			btrfs_set_item_key_safe(trans, path, &new_key);
+ 
+ 			extent_offset += args->end - key.offset;
+@@ -402,12 +518,6 @@
+ 				del_nr++;
+ 			}
+ 
+-			if (btrfs_file_extent_encryption(leaf, fi) == BTRFS_ENCRYPTION_FSCRYPT) {
+-				if (first_ctx > last_ctx)
+-					first_ctx = key.offset;
+-				last_ctx = key.offset;
+-			}
+-
+ 			if (update_refs &&
+ 			    extent_type == BTRFS_FILE_EXTENT_INLINE) {
+ 				args->bytes_found += extent_end - key.offset;
+@@ -441,7 +551,7 @@
+ 				goto next_slot;
+ 			}
+ 
+-			ret = btrfs_del_items(trans, root, path, del_slot,
++			ret = btrfs_del_file_items(trans, root, path, del_slot,
+ 					      del_nr);
+ 			if (unlikely(ret)) {
+ 				btrfs_abort_transaction(trans, ret);
+@@ -466,7 +576,14 @@
+ 		 * path->slots[0] for our insertion (if args->replace_extent).
+ 		 */
+ 		path->slots[0] = del_slot;
+-		ret = btrfs_del_items(trans, root, path, del_slot, del_nr);
++		ret = btrfs_del_file_items(trans, root, path, del_slot, del_nr);
++		if (ret)
++			btrfs_abort_transaction(trans, ret);
++	}
++
++	if (!ret && right_ctx != U64_MAX) {
++		ret = move_right_companion(trans, root, path, ino, right_ctx,
++					   args->end, right_ctx < args->start);
+ 		if (ret)
+ 			btrfs_abort_transaction(trans, ret);
+ 	}
+@@ -497,64 +614,6 @@
+ 		args->extent_inserted = true;
+ 	}
+ 
+-	if (first_ctx <= last_ctx) {
+-		int slot, nritems;
+-
+-		btrfs_release_path(path);
+-
+-		key.objectid = ino;
+-		key.type = BTRFS_FSCRYPT_CTX_KEY;
+-		key.offset = first_ctx;
+-
+-		ret = btrfs_search_slot(trans, root, &key, path, modify_tree, !!modify_tree);
+-		if (ret < 0)
+-			goto out_ctx;
+-next_leaf:
+-		leaf = path->nodes[0];
+-		slot = path->slots[0];
+-
+-		del_slot = slot;
+-		del_nr = 0;
+-		nritems = btrfs_header_nritems(leaf);
+-		while (slot < nritems) {
+-			btrfs_item_key_to_cpu(leaf, &key, slot);
+-			if (key.objectid > ino ||
+-			    key.type > BTRFS_FSCRYPT_CTX_KEY ||
+-			    key.offset > last_ctx)
+-				break;
+-			del_nr++;
+-			slot++;
+-		}
+-		if (del_nr) {
+-			ret = btrfs_del_items(trans, root, path, del_slot, del_nr);
+-			if (unlikely(ret)) {
+-				btrfs_abort_transaction(trans, ret);
+-				goto out_ctx;
+-			}
+-
+-			if (slot == nritems) {
+-				ret = btrfs_next_leaf(root, path);
+-				if (!ret)
+-					goto next_leaf;
+-				if (ret > 0)
+-					ret = 0;
+-			}
+-		}
+-out_ctx:
+-		if (args->path && args->extent_inserted) {
+-			int err;
+-
+-			btrfs_release_path(path);
+-
+-			key.objectid = ino;
+-			key.type = BTRFS_EXTENT_DATA_KEY;
+-			key.offset = args->start;
+-			err = btrfs_search_slot(trans, root, &key, path, 0, 0);
+-			if (err && ret >= 0)
+-				ret = err;
+-		}
+-	}
+-
+ 	if (!args->path)
+ 		btrfs_free_path(path);
+ 	else if (!args->extent_inserted)
+--- a/fs/btrfs/file.h
++++ b/fs/btrfs/file.h
+@@ -23,6 +23,8 @@
+ extern const struct file_operations btrfs_file_operations;
+ 
+ int btrfs_sync_file(struct file *file, loff_t start, loff_t end, int datasync);
++int btrfs_del_file_items(struct btrfs_trans_handle *trans, struct btrfs_root *root,
++			 struct btrfs_path *path, int slot, int nr);
+ int btrfs_drop_extents(struct btrfs_trans_handle *trans,
+ 		       struct btrfs_root *root, struct btrfs_inode *inode,
+ 		       struct btrfs_drop_extents_args *args);
+--- a/fs/btrfs/inode-item.c
++++ b/fs/btrfs/inode-item.c
+@@ -13,6 +13,7 @@
+ #include "accessors.h"
+ #include "extent-tree.h"
+ #include "file-item.h"
++#include "file.h"
+ 
+ struct btrfs_inode_ref *btrfs_find_name_in_backref(const struct extent_buffer *leaf,
+ 						   int slot,
+@@ -422,6 +423,18 @@
+ }
+ 
+ /*
++ * Truncation stops at EXTENT_DATA_KEY, above the per-extent companions.
++ * A full inode removal walks all key types and removes them itself.
++ */
++static int del_truncate_items(struct btrfs_trans_handle *trans, struct btrfs_root *root,
++			      struct btrfs_path *path, int slot, int nr, u32 min_type)
++{
++	if (min_type == BTRFS_EXTENT_DATA_KEY)
++		return btrfs_del_file_items(trans, root, path, slot, nr);
++	return btrfs_del_items(trans, root, path, slot, nr);
++}
++
++/*
+  * Remove inode items from a given root.
+  *
+  * @trans:		A transaction handle.
+@@ -681,9 +694,8 @@
+ 		    path->slots[0] != pending_del_slot ||
+ 		    refill_delayed_refs_rsv) {
+ 			if (pending_del_nr) {
+-				ret = btrfs_del_items(trans, root, path,
+-						pending_del_slot,
+-						pending_del_nr);
++				ret = del_truncate_items(trans, root, path, pending_del_slot,
++					 pending_del_nr, control->min_type);
+ 				if (unlikely(ret)) {
+ 					btrfs_abort_transaction(trans, ret);
+ 					break;
+@@ -719,7 +731,8 @@
+ 	if (ret >= 0 && pending_del_nr) {
+ 		int ret2;
+ 
+-		ret2 = btrfs_del_items(trans, root, path, pending_del_slot, pending_del_nr);
++		ret2 = del_truncate_items(trans, root, path, pending_del_slot,
++					 pending_del_nr, control->min_type);
+ 		if (unlikely(ret2)) {
+ 			btrfs_abort_transaction(trans, ret2);
+ 			ret = ret2;
+--- a/fs/btrfs/direct-io.c
++++ b/fs/btrfs/direct-io.c
+@@ -862,7 +862,8 @@
+ 	 *
+ 	 * Thus only RAID0 and SINGLE can go true zero-copy direct IO.
+ 	 */
+-	if (data_profile != BTRFS_BLOCK_GROUP_RAID0 && data_profile != 0)
++	if (IS_ENCRYPTED(inode) ||
++	    (data_profile != BTRFS_BLOCK_GROUP_RAID0 && data_profile != 0))
+ 		goto buffered;
+ 
+ relock:
+@@ -1069,6 +1070,13 @@
+ 	ssize_t read = 0;
+ 	ssize_t ret;
+ 
++	/*
++	 * The experimental per-extent implementation only supports the
++	 * buffered completion path in this product.  In particular, loop
++	 * requests from apexd must use the same validation as filemap reads.
++	 */
++	if (IS_ENCRYPTED(inode))
++		return (iocb->ki_flags & IOCB_NOWAIT) ? -EAGAIN : 0;
+ 	if (fsverity_active(inode))
+ 		return 0;
+ 
