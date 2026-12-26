@@ -1,0 +1,376 @@
+{
+  "schema": 1,
+  "model": "RMX3701",
+  "rom": "RMX3701_16.0.5.1310(EX01)",
+  "kernel": "5.10.276-android12-9-o-ds",
+  "hardware": true,
+  "actual_abrupt_restarts": 4,
+  "automatic_handlers": 5,
+  "ordinary_control_restarts": 3,
+  "hardware_power_removed": false,
+  "android_shutdown_before_restart": false,
+  "unflushed_replacement_before_restart": true,
+  "reset": "one-time operator-requested Linux restart while the kernel test mount was live",
+  "kernel_shutdown_callbacks_possible": true,
+  "host_mediated_disk_transfer": false,
+  "host_launched_recovery": false,
+  "operator_used_adb": true,
+  "data_scope": "two independent synthetic test volumes on internal storage",
+  "original_android_data": "f2fs",
+  "android_data_after": "f2fs",
+  "physical_userdata_replaced": false,
+  "userdata_wiped": false,
+  "crypto_policy_changed": false,
+  "same_template_different_files_and_root_uuids": true,
+  "nominal_bytes_per_disk": 1004885045248,
+  "installation": {
+    "flashed": [
+      "boot_a"
+    ],
+    "installed_before_restart": 2,
+    "old_boot_verified_locally": true,
+    "full_partition_readback_bytes": 201326592,
+    "readback_matches_pretested_ram_image": true,
+    "original_ramdisk_preserved": true,
+    "kernel_config_matches": true,
+    "slot_successful": true,
+    "screen_fix_files": 13,
+    "unchanged_screen_checks": 21,
+    "screen_service_success": true,
+    "boot_image_published": false
+  },
+  "build_sha256": {
+    "power_apk": "e633b089f087ce719f2b1b5f75928e8ef99cd3d205fa50c8912eacc97f7b38ef",
+    "kernel_module": "134d3bbacf4d1b248ab4ea6e01fa1d5ed8021627166c774326a181db9871ed82",
+    "app_worker": "4a8f041c2404e1816b25796c66594aed38cb449a6eb5f34a749d0847a767c431",
+    "native_worker": "80f742650ca2f642b1de9f97f894ad7e5fb50cb7444ba5c065d22cb100c639ff"
+  },
+  "release_builds": {
+    "app_build2_in_final_restart": true,
+    "native_ui_updated_before_last_restart": true,
+    "identical_native_service_code_across_runs": true
+  },
+  "inactive_module_did_not_provision": true,
+  "normal_reboot_no_duplicate": true,
+  "qa_driver_removed": true,
+  "events": [
+    {
+      "restart": 1,
+      "handler": "app LKL",
+      "trigger": "android.intent.action.LOCKED_BOOT_COMPLETED",
+      "trigger_proven_by_system_log": true,
+      "automatic": true,
+      "boot_count_delta": 1,
+      "user_already_unlocked": true,
+      "start_uptime_ms": 40912,
+      "duration_ms": 1890,
+      "mode": "trial",
+      "before": "testing",
+      "action": "auto-return",
+      "active_before": 258,
+      "active_after": 256,
+      "version": 2,
+      "rows_written_and_synced": 256,
+      "visible_at_interruption": 257,
+      "read_back_rows": 256,
+      "bytes_compared": 1048576,
+      "verified_snapshot": true,
+      "alternate": {
+        "id": 258,
+        "version": 3,
+        "rows": 256
+      },
+      "same_inode": true,
+      "same_original_uuid": true,
+      "same_fsid": true,
+      "previous_writes": "native Btrfs over 4096-byte direct loop",
+      "fresh_kernel_witness": true,
+      "health": {
+        "deviceErrors": {
+          "corruption": 0,
+          "flush": 0,
+          "generation": 0,
+          "read": 0,
+          "write": 0
+        },
+        "devices": 1,
+        "nestedSubvolumes": 0,
+        "nodeSize": 16384,
+        "sectorSize": 4096
+      }
+    },
+    {
+      "restart": 2,
+      "handler": "native Btrfs",
+      "trigger": "post-fs-data",
+      "automatic": true,
+      "native_sequence": 1,
+      "kernel_log_us": {
+        "system_f2fs": 6181793,
+        "post_fs_data": 6187049,
+        "btrfs_scan": 7371964,
+        "zygote": 7837812
+      },
+      "start_uptime_ms": 7337,
+      "duration_ms": 38,
+      "mode": "ordinary",
+      "before": "normal",
+      "action": "no-trial",
+      "active_before": 256,
+      "active_after": 256,
+      "version": 2,
+      "rows_written_and_synced": 256,
+      "visible_at_interruption": 257,
+      "read_back_rows": 256,
+      "bytes_compared": 1048576,
+      "verified_snapshot": true,
+      "alternate": null,
+      "same_inode": true,
+      "same_original_uuid": true,
+      "same_fsid": true,
+      "previous_writes": "native Btrfs over 4096-byte direct loop",
+      "fresh_kernel_witness": true,
+      "same_boot_retry": true,
+      "verified_mount": true,
+      "released": true,
+      "health": {
+        "deviceErrors": {
+          "corruption": 0,
+          "flush": 0,
+          "generation": 0,
+          "read": 0,
+          "write": 0
+        },
+        "devices": 1,
+        "nestedSubvolumes": 0,
+        "nodeSize": 16384,
+        "sectorSize": 4096
+      }
+    },
+    {
+      "restart": 3,
+      "handler": "native Btrfs",
+      "trigger": "post-fs-data",
+      "automatic": true,
+      "native_sequence": 2,
+      "kernel_log_us": {
+        "system_f2fs": 6588179,
+        "post_fs_data": 6596781,
+        "btrfs_scan": 7868907,
+        "zygote": 8340232
+      },
+      "start_uptime_ms": 7834,
+      "duration_ms": 37,
+      "mode": "trial",
+      "before": "testing",
+      "action": "auto-return",
+      "active_before": 258,
+      "active_after": 256,
+      "version": 2,
+      "rows_written_and_synced": 256,
+      "visible_at_interruption": 257,
+      "read_back_rows": 256,
+      "bytes_compared": 1048576,
+      "verified_snapshot": true,
+      "alternate": {
+        "id": 258,
+        "version": 3,
+        "rows": 256
+      },
+      "same_inode": true,
+      "same_original_uuid": true,
+      "same_fsid": true,
+      "previous_writes": "native Btrfs over 4096-byte direct loop",
+      "fresh_kernel_witness": true,
+      "same_boot_retry": true,
+      "verified_mount": true,
+      "released": true,
+      "health": {
+        "deviceErrors": {
+          "corruption": 0,
+          "flush": 0,
+          "generation": 0,
+          "read": 0,
+          "write": 0
+        },
+        "devices": 1,
+        "nestedSubvolumes": 0,
+        "nodeSize": 16384,
+        "sectorSize": 4096
+      }
+    },
+    {
+      "restart": 4,
+      "handler": "native Btrfs",
+      "trigger": "post-fs-data",
+      "automatic": true,
+      "native_sequence": 3,
+      "kernel_log_us": {
+        "system_f2fs": 6325961,
+        "post_fs_data": 6331600,
+        "btrfs_scan": 7522889,
+        "zygote": 7970346
+      },
+      "start_uptime_ms": 7486,
+      "duration_ms": 33,
+      "mode": "trial",
+      "before": "testing",
+      "action": "auto-return",
+      "active_before": 259,
+      "active_after": 256,
+      "version": 2,
+      "rows_written_and_synced": 256,
+      "visible_at_interruption": 257,
+      "read_back_rows": 256,
+      "bytes_compared": 1048576,
+      "verified_snapshot": true,
+      "alternate": {
+        "id": 259,
+        "version": 3,
+        "rows": 256
+      },
+      "same_inode": true,
+      "same_original_uuid": true,
+      "same_fsid": true,
+      "previous_writes": "native Btrfs over 4096-byte direct loop",
+      "fresh_kernel_witness": true,
+      "same_boot_retry": true,
+      "verified_mount": true,
+      "released": true,
+      "health": {
+        "deviceErrors": {
+          "corruption": 0,
+          "flush": 0,
+          "generation": 0,
+          "read": 0,
+          "write": 0
+        },
+        "devices": 1,
+        "nestedSubvolumes": 0,
+        "nodeSize": 16384,
+        "sectorSize": 4096
+      }
+    },
+    {
+      "restart": 4,
+      "handler": "app LKL",
+      "trigger": "android.intent.action.LOCKED_BOOT_COMPLETED",
+      "trigger_proven_by_system_log": true,
+      "automatic": true,
+      "boot_count_delta": 1,
+      "user_already_unlocked": true,
+      "start_uptime_ms": 40734,
+      "duration_ms": 1127,
+      "mode": "ordinary",
+      "before": "returned",
+      "action": "original",
+      "active_before": 256,
+      "active_after": 256,
+      "version": 2,
+      "rows_written_and_synced": 256,
+      "visible_at_interruption": 257,
+      "read_back_rows": 256,
+      "bytes_compared": 1048576,
+      "verified_snapshot": true,
+      "alternate": {
+        "id": 258,
+        "version": 3,
+        "rows": 256
+      },
+      "same_inode": true,
+      "same_original_uuid": true,
+      "same_fsid": true,
+      "previous_writes": "LKL worker exited before the phone restart",
+      "fresh_kernel_witness": false,
+      "health": {
+        "deviceErrors": {
+          "corruption": 0,
+          "flush": 0,
+          "generation": 0,
+          "read": 0,
+          "write": 0
+        },
+        "devices": 1,
+        "nestedSubvolumes": 0,
+        "nodeSize": 16384,
+        "sectorSize": 4096
+      }
+    }
+  ],
+  "followup_scrubs": [
+    {
+      "active": 256,
+      "health": {
+        "deviceErrors": {
+          "corruption": 0,
+          "flush": 0,
+          "generation": 0,
+          "read": 0,
+          "write": 0
+        },
+        "devices": 1,
+        "nestedSubvolumes": 0,
+        "nodeSize": 16384,
+        "sectorSize": 4096
+      },
+      "loop_read_only": true,
+      "mount_read_only": true,
+      "same_original": true,
+      "scope": "native",
+      "scrub": {
+        "allocationErrors": 0,
+        "checksumErrors": 0,
+        "clean": true,
+        "corrected": 0,
+        "dataBytes": 258048,
+        "discardedChecksums": 0,
+        "noChecksum": 0,
+        "readErrors": 0,
+        "repairRequested": false,
+        "superErrors": 0,
+        "treeBytes": 212992,
+        "uncorrectable": 0,
+        "unverified": 0,
+        "verifyErrors": 0
+      },
+      "tree_log_replay": false
+    },
+    {
+      "active": 256,
+      "health": {
+        "deviceErrors": {
+          "corruption": 0,
+          "flush": 0,
+          "generation": 0,
+          "read": 0,
+          "write": 0
+        },
+        "devices": 1,
+        "nestedSubvolumes": 0,
+        "nodeSize": 16384,
+        "sectorSize": 4096
+      },
+      "loop_read_only": true,
+      "mount_read_only": true,
+      "same_original": true,
+      "scope": "app",
+      "scrub": {
+        "allocationErrors": 0,
+        "checksumErrors": 0,
+        "clean": true,
+        "corrected": 0,
+        "dataBytes": 188416,
+        "discardedChecksums": 0,
+        "noChecksum": 0,
+        "readErrors": 0,
+        "repairRequested": false,
+        "superErrors": 0,
+        "treeBytes": 196608,
+        "uncorrectable": 0,
+        "unverified": 0,
+        "verifyErrors": 0
+      },
+      "tree_log_replay": false
+    }
+  ]
+}

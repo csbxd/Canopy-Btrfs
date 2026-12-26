@@ -9,7 +9,11 @@ commit=$(git -C "$repo" rev-parse --verify "$ref^{commit}")
 version=$(git -C "$repo" show "$commit:Cargo.toml"|sed -n 's/^version = "\([0-9.]*\)"$/\1/p')
 [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
 mkdir -p "$out"
-project="Canopy-$version"
+case "${3:-app}" in
+  app) project="Canopy-$version";recipe=app;title="Canopy $version";;
+  power) project=Canopy-Power-0.1.0;recipe=power;title="Canopy Power 0.1.0";;
+  *) echo 'Expected app or power' >&2;exit 2;;
+esac
 archive="$out/$project-sources.tar.gz"
 test ! -e "$archive"
 dir=$(mktemp -d "$out/.bundle-XXXXXXXX")
@@ -33,7 +37,7 @@ grep -Fxq 'directory = "dependencies/vendor"' "$dir/vendor.toml"
 mv "$dir/vendor.toml" .cargo/config.toml
 CARGO_NET_OFFLINE=true CARGO_HOME="$dir/check-home" cargo metadata --locked --offline --format-version=1 >/dev/null
 cat > SOURCE.md <<EOF
-# Canopy $version · Android 应用对应源码
+# $title · Android 对应源码
 
 提交 \`$commit\`，目标 arm64-v8a。项目自有代码按 GPL-2.0-only 发布，见 LICENSE。依赖及内核补丁沿用原许可证。
 
@@ -48,11 +52,17 @@ echo '$hash  dependencies/linux-lkl.tar.gz' | sha256sum -c -
 mkdir -p build/linux-lkl
 tar xzf dependencies/linux-lkl.tar.gz --strip-components=1 -C build/linux-lkl
 export CARGO_NET_OFFLINE=true
-app/all.sh build
+$recipe/all.sh build
 \`\`\`
 
 初始 Btrfs 模板含随机标识与时间戳。构建环境、签名和本机路径会影响二进制摘要。不同证书签名的 APK 无法直接覆盖发布版，请在卸载前导出重要文件。
 EOF
+if [[ "$recipe" == power ]];then
+    cat >>SOURCE.md <<'DOC'
+
+本版编译独立的恢复测试应用与 KernelSU 原生测试模块。输出为 build/app/CanopyPower.apk 和 build/kernel-lab.zip。两者配合使用时各有独立的合成卷，不能替换真实手机分区。实验条件、作用范围和自测见 [power/README.md](power/README.md)。源码包不包含设备引导镜像、厂商模块、屏幕修复文件或控制设备重启的程序。
+DOC
+fi
 epoch=$(git -C "$repo" log -1 --format=%ct "$commit")
 cd "$dir"
 tar --sort=name --mtime="@$epoch" --owner=0 --group=0 --numeric-owner -cf - "$project" | gzip -n -1 >source.tgz
