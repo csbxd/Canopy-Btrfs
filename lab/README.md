@@ -51,3 +51,13 @@ img=build/experiment.btrfs
 ## 跨版本磁盘格式
 
 开发主机上 btrfs-progs 7.3 可能默认启用 block-group-tree。一次 Android 13 / 5.10 客体拒绝读写挂载，日志报告不支持的只读兼容位 0x8。对照超级块得到 compat_ro_flags=0xb，正常旧格式为 0x3。模板生成工具会显式排除这个特性，读取超级块验证兼容位，再发布新文件。修正后，连续 32 份 256 MiB 模板的 compat、compat_ro、incompat 依次为 0、0x3、0x361，5.10 正常挂载。这里的白名单只用于全新模板，不可用于判定长期使用的卷是否损坏。实际使用 Zstd 和 LZO 后会出现相应的其他合法特性位。
+
+## 进程中断与低空间回归
+
+在完成 ARM64 LKL 构建并设置 CANOPY_LKL_LIB 后，从仓库根目录运行
+
+```sh
+cargo test --locked --features fault-tests --test interruption -- --test-threads=1
+```
+
+这组测试只对新建的 Linux 宿主私有镜像生效。测试子进程在临时文件同步、文件改名、安全快照提交、候选子卷创建、根目录交换和交换持久化这六个时点分别退出，不运行正常卸载处理。重新打开镜像后检查数据完整性、快照版本、再次恢复以及 btrfs check。另测竞争锁和预留空间不足时能否保留旧文件。它模拟用户空间进程中断，不能代替电源故障或闪存断电试验。测试钩子不进入 Android 构建。

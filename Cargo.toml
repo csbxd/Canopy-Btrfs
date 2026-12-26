@@ -15,6 +15,7 @@ default = []
 lkl = []
 guest = []
 embedded = []
+fault-tests = ["lkl"]
 
 [dependencies]
 libc = "0.2"

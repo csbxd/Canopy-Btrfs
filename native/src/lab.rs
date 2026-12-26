@@ -271,6 +271,57 @@ impl Drop for ScratchDir<'_> {
         }
     }
 }
+/// QEMU-only, synthetic Linux data tree. Switch to a writable candidate while
+/// /data is completely unmounted, inspect it, then put the original back.
+/// Both roots remain reachable after the exchange. Android live mode never
+/// calls this code and the APK does not include the guest feature.
+#[cfg(feature = "guest")]
+fn offline_selection(v: &Volume, node: &str, key: &str) -> Result<()> {
+    if std::process::id() != 1 || !Path::new("/canopy-guest").is_file() {
+        return err(libc::EPERM);
+    }
+    let before = v.data.info()?;
+    let (old, _) = v.snapshot(key)?;
+    let candidate = v.top.make_subvolume("@candidate", Some(&old), false)?;
+    drop(old);
+    v.top.rename(crate::btrfs::DATA, "@candidate", 2)?;
+    v.top.sync_fs()?;
+    mount(node, "/data", "btrfs", "subvol=@userdata")?;
+    {
+        let selected = Fd::root("/data")?;
+        if selected.info()?.uuid != candidate.uuid {
+            return Err(bad("wrong candidate"));
+        }
+        let previous = b"Android data on Btrfs. Example. ".repeat(131072);
+        verify_bytes(selected.reader("f-7a737464")?, &previous)?;
+        selected.create("candidate-only")?;
+        selected.sync_fs()?;
+    }
+    umount("/data")?;
+    v.top.rename(crate::btrfs::DATA, "@candidate", 2)?;
+    v.top.sync_fs()?;
+    mount(node, "/data", "btrfs", "subvol=@userdata")?;
+    {
+        let selected = Fd::root("/data")?;
+        if selected.info()?.uuid != before.uuid {
+            return Err(bad("wrong rollback root"));
+        }
+        verify_bytes(selected.reader("f-7a737464")?, b"changed")?;
+        if !selected
+            .dir("nested")?
+            .names(16)?
+            .iter()
+            .any(|s| s == "only-in-child")
+            || selected.names(64)?.iter().any(|s| s == "candidate-only")
+        {
+            return Err(bad("rollback contents"));
+        }
+    }
+    umount("/data")?;
+    v.top.destroy_checked("@candidate", &candidate, true)?;
+    Ok(())
+}
+
 fn trial(base: &str, data: &str) -> Result<Value> {
     let parent = if data == "/data" {
         fs::create_dir_all("/mnt")?;
@@ -349,6 +400,10 @@ fn trial(base: &str, data: &str) -> Result<Value> {
         return Err(bad("lost snapshot after remount"));
     }
     verify_bytes(v.file(ACTIVE, "zstd")?, b"changed")?;
+    #[cfg(feature = "guest")]
+    if data == "/data" {
+        offline_selection(&v, &path, key).ctx("offline root trial")?;
+    }
     v.delete_snapshot(key, uuid).ctx("delete")?;
     if v.snapshot(key).is_ok() {
         return Err(bad("snapshot still present"));
@@ -360,6 +415,10 @@ fn trial(base: &str, data: &str) -> Result<Value> {
 
     result.as_object_mut().unwrap().remove("key");
     result.as_object_mut().unwrap().remove("uuid");
+    #[cfg(feature = "guest")]
+    if data == "/data" {
+        result["offline_switch_and_rollback"] = json!(true);
+    }
     result["remount_and_delete"] = json!(true);
     result["mount"] = json!(data);
     result["kernel"] = json!(fs::read_to_string("/proc/sys/kernel/osrelease")?.trim());

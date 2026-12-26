@@ -9,6 +9,16 @@ use std::{
     time::{SystemTime, UNIX_EPOCH},
 };
 
+// Test-only process interruption in an isolated Linux LKL worker.
+// Neither Android nor the guest kernel control path includes this code.
+#[cfg(all(feature = "fault-tests", target_os = "linux"))]
+fn interrupt_at(step: &str) {
+    if std::env::var("CANOPY_TEST_STOP").as_deref() == Ok(step) {
+        // Do not run destructors or cleanly unmount this throwaway test image.
+        unsafe { libc::_exit(86) };
+    }
+}
+
 pub const SNAP_LIMIT: usize = 128;
 pub const FILE_LIMIT: usize = 256;
 const RESERVE: u64 = 24 << 20;
@@ -315,12 +325,16 @@ impl Volume {
         let result = (|| {
             write(&mut temp)?;
             temp.sync_file()?;
+            #[cfg(all(feature = "fault-tests", target_os = "linux"))]
+            interrupt_at("file_synced");
             drop(temp);
             if let Some(original) = source {
                 equal_bytes(original, self.data.reader(TEMP)?)?;
             }
             self.data
                 .rename(TEMP, &target, if replace { 0 } else { 1 })?;
+            #[cfg(all(feature = "fault-tests", target_os = "linux"))]
+            interrupt_at("file_renamed");
             self.data.sync_fs()
         })();
         if result.is_err() {
@@ -398,9 +412,17 @@ impl Volume {
         // safety snapshot is durable before the atomic exchange. Until then
         // @userdata still names the original subvolume.
         let (backup, _) = self.save("恢复前自动快照")?;
+        #[cfg(all(feature = "fault-tests", target_os = "linux"))]
+        interrupt_at("backup");
         self.top.make_subvolume(PENDING, Some(&src), false)?;
+        #[cfg(all(feature = "fault-tests", target_os = "linux"))]
+        interrupt_at("candidate");
         self.top.rename(DATA, PENDING, 2)?; // RENAME_EXCHANGE
+        #[cfg(all(feature = "fault-tests", target_os = "linux"))]
+        interrupt_at("exchange");
         self.top.sync_fs()?;
+        #[cfg(all(feature = "fault-tests", target_os = "linux"))]
+        interrupt_at("commit");
         Ok(backup)
     }
     pub fn cleanup_private(&self) -> Result<()> {
