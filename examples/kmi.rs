@@ -11,10 +11,18 @@ use std::{
 type Set = BTreeSet<String>;
 type Map = BTreeMap<String, Vec<String>>;
 fn exports(file: &str) -> Result<Map> {
+    parse_exports(&fs::read_to_string(file)?)
+}
+fn parse_exports(raw: &str) -> Result<Map> {
     let mut seen = Map::new();
-    for line in fs::read_to_string(file)?.lines() {
+    for line in raw.lines() {
         let parts = line.split_whitespace().collect::<Vec<_>>();
-        if parts.len() < 4 || parts[2] != "vmlinux" {
+        if parts.len() < 4
+            || parts[2] != "vmlinux"
+            || !parts[0]
+                .strip_prefix("0x")
+                .is_some_and(|hex| hex.len() == 8 && hex.bytes().all(|b| b.is_ascii_hexdigit()))
+        {
             return Err(io::Error::other("expected vmlinux.symvers"));
         }
         let sig = std::iter::once(&parts[0])
@@ -30,6 +38,13 @@ fn exports(file: &str) -> Result<Map> {
     }
     Ok(seen)
 }
+fn zero_crc(table: &Map) -> Set {
+    table
+        .iter()
+        .filter(|(_, sig)| sig[0] == "0x00000000")
+        .map(|(name, _)| name.clone())
+        .collect()
+}
 fn names(path: &Path) -> Result<Set> {
     let raw = fs::read_to_string(path)?;
     Ok(raw
@@ -43,7 +58,7 @@ fn main() -> Result<()> {
     let args: Vec<_> = env::args().skip(1).collect();
     let [baseline, candidate, folder] = &args[..] else {
         return Err(io::Error::other(
-            "baseline.symvers candidate.symvers gki/aarch64/symbols",
+            "baseline.symvers candidate.symvers gki/aarch64/symbols (or - to skip lists)",
         ));
     };
     let a = exports(baseline)?;
@@ -57,13 +72,28 @@ fn main() -> Result<()> {
         .collect();
     let missing: Set = original.difference(&new).cloned().collect();
     let added: Set = new.difference(&original).cloned().collect();
+    // A matching zero may be a failed version generation in both builds.
+    // Preserve it in the raw metadata comparison, never count it as verified.
+    let zero_a = zero_crc(&a);
+    let zero_b = zero_crc(&b);
+    let verified = original
+        .intersection(&new)
+        .filter(|name| {
+            !changed.contains(*name) && !zero_a.contains(*name) && !zero_b.contains(*name)
+        })
+        .count();
     let summary = |pool: &Set| -> Value {
         json!({"listed":pool.len(),"in_baseline":pool.intersection(&original).count(),
           "changed":pool.intersection(&changed).count(),"missing":pool.intersection(&missing).count()})
     };
     let mut listed = Set::new();
     let mut by_file = BTreeMap::new();
-    for entry in fs::read_dir(folder)? {
+    let files = if folder == "-" {
+        None
+    } else {
+        Some(fs::read_dir(folder)?)
+    };
+    for entry in files.into_iter().flatten() {
         let path = entry?.path();
         if !path.is_file() {
             continue;
@@ -75,13 +105,26 @@ fn main() -> Result<()> {
         );
         listed.extend(set);
     }
-    if listed.is_empty() {
+    if folder != "-" && listed.is_empty() {
         return Err(io::Error::other("empty KMI list"));
     }
     let report = json!({"baseline_exports":a.len(),"candidate_exports":b.len(),
        "missing_count":missing.len(),"changed_count":changed.len(),"added_count":added.len(),
-       "arm64_lists_union":summary(&listed),"list_overlaps":by_file,
+       "baseline_zero_crc":zero_a,"candidate_zero_crc":zero_b,
+       "matching_nonzero_records":verified,
+       "arm64_lists_union":(!listed.is_empty()).then(||summary(&listed)),"list_overlaps":by_file,
        "missing":missing,"added":added,"changed":changed});
     println!("{}", serde_json::to_string_pretty(&report)?);
     Ok(())
+}
+
+#[test]
+fn symbol_versions_must_be_present_and_well_formed() {
+    let input = "0x00000000\tno_version\tvmlinux\tEXPORT_SYMBOL\n";
+    let table = parse_exports(input).unwrap();
+    assert_eq!(zero_crc(&table), Set::from(["no_version".into()]));
+    assert!(parse_exports(&input.repeat(2)).is_err());
+    assert!(parse_exports("0xabcdef0x a vmlinux EXPORT_SYMBOL").is_err());
+    assert!(parse_exports("0x00000001 b driver EXPORT_SYMBOL").is_err());
+    assert!(parse_exports("0x1234 a vmlinux EXPORT_SYMBOL").is_err());
 }

@@ -31,5 +31,22 @@ cargo run --locked --manifest-path "$repo/Cargo.toml" --example kmi -- \
   "$root/base/vmlinux.symvers" "$root/api/vmlinux.symvers" \
   "$root/control/gki/aarch64/symbols" > "$root/compare.json"
 jq '{baseline_exports,candidate_exports,changed_count,added_count,missing_count,arm64_lists_union}' "$root/compare.json"
+jq -e '(.matching_nonzero_records == .baseline_exports) and (.missing_count == 0)
+       and (.changed_count == 0) and (.candidate_zero_crc == [])' "$root/compare.json" >/dev/null
 "$here/test.sh" "$root/api" "$root/native"
 "$here/test.sh" "$root/api" "$root/mapped" dm-native-v7
+guest="$root/native/target/aarch64-unknown-linux-musl/release/canopy"
+for mode in direct dm-layer;do
+  "$repo/tests/initrd.sh" "$root/base/usr/gen_init_cpio" "$guest" "$root/$mode.gz" "$mode"
+  for profile in base api; do
+    dst="$root/$profile/$mode"
+    "$repo/tests/qemu.sh" "$root/$profile/arch/arm64/boot/Image" "$root/$mode.gz" "$dst.log" > "$dst.json"
+    if [[ "$mode" == direct ]]; then
+      errno=25
+      if [[ "$profile" == api ]];then errno=61;fi
+      jq -e --argjson errno "$errno" '.offline_switch_and_rollback and (.capabilities.fscrypt_policy_errno == $errno)' "$dst.json" >/dev/null
+    else
+      jq -e '.dm_default_key_tested and .new_and_old_versions_verified' "$dst.json" >/dev/null
+    fi
+  done
+done

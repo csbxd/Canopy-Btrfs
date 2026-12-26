@@ -44,7 +44,7 @@ if [[ ! -e "$out/.config" ]]; then
         "${conf[@]}" -e BTRFS_EXPERIMENTAL
         if [[ "$CANOPY_EXPERIMENT" = dw-* ]];then
             "${conf[@]}" -d DEBUG_INFO_NONE -d DEBUG_INFO_REDUCED -d DEBUG_INFO_SPLIT \
-              -e DEBUG_INFO_DWARF5 -d GENKSYMS -e GENDWARFKSYMS -d DEBUG_INFO_BTF -e DEBUG_INFO_COMPRESSED_NONE
+              -e DEBUG_INFO_DWARF5 -d GENKSYMS -e GENDWARFKSYMS -d DEBUG_INFO_BTF -d DEBUG_INFO_COMPRESSED_ZSTD -d DEBUG_INFO_COMPRESSED_ZLIB -e DEBUG_INFO_COMPRESSED_NONE
         fi
     fi
     make "${opts[@]}" olddefconfig
@@ -58,4 +58,11 @@ if [[ "${CANOPY_EXPERIMENT:-}" = dw-* ]];then
     grep -qx CONFIG_ANDROID_KABI_RESERVE=y "$out/.config"
 fi
 make "${opts[@]}" Image
+if [[ "${CANOPY_EXPERIMENT:-}" = dw-* ]];then
+    test -s "$out/vmlinux.symvers"
+    if grep -q '^0x00000000[[:space:]]' "$out/vmlinux.symvers";then
+        echo "Zero export CRC in the DWARF run. Check the build log and rebuild before comparing." >&2
+        exit 1
+    fi
+fi
 sha256sum "$out/arch/arm64/boot/Image"

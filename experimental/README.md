@@ -58,9 +58,24 @@ cargo run --locked --example kmi -- baseline/vmlinux.symvers experiment/vmlinux.
 
 这一版的第一次合成映射试验在读完成阶段发生客体错误，未采用该构建。将文件系统回调与原始请求的完成状态绑定后，重新编译并在全新映射上[重复三次通过](../evidence/experimental/ack17-api-mapped.json)，另有[不带映射的原生测试](../evidence/experimental/ack17-api.json)。仓库仅提供修正后的适配。它没有进入手机测试内核或 APK。
 
-仍然要分别比较两种版本工具的结果。旧式 genksyms 根据预处理源码计算版本，预留字段展开的联合体也可能产生差异。对第一套使用的相同基线文件，这个版本的 [genksyms 对照](../evidence/experimental/ack17-api-genksyms.json)仍有 7,161 个已有导出的记录差异。不能因为使用了预留空间，就宣称模块二进制兼容。不要改写符号校验值、跳过版本检查或强行装载模块。
+### 同系列成对比较
 
-`experimental/compare-interfaces.sh build/dwarf-check` 将分别构建使用 DWARF、标准稳定模式和相同实验配置的 ACK 对照与改动内核，执行符号核对及两种客体试验。需要 libdw、libelf 开发头文件与充足的构建空间。传入第二个参数 `prepare-only` 可只生成两份源树并检查最终摘要。可参考 [Linux 模块 DWARF 版本机制](https://docs.kernel.org/kbuild/gendwarfksyms.html)。两个工具产生的版本值不能相互混比，必须比较各自同配置下的成对结果。
+下表的“改变”包括版本值、符号类型或命名空间不同。“缺失”表示原有导出消失。旧式 genksyms 使用预处理后的源码，预留空间处展开的联合体同样会参与计算。稳定模式的 [gendwarfksyms](https://docs.kernel.org/kbuild/gendwarfksyms.html) 根据调试类型信息与目标内核的兼容性声明计算版本。两个工具的数值不能跨行直接互比。各行都只比较同一工具下的一对构建。
+
+| 对照与候选 | 工具 | 原有导出 | 改变 | 缺失 | 新增 | 两边均为零的版本值 |
+|---|---|---:|---:|---:|---:|---:|
+| [6.18 普通内核与首轮移植](../evidence/experimental/ack17-symbols.json) | genksyms | 17,341 | 783 | 0 | 8 | 4 |
+| [6.18 普通内核与保留接口的移植](../evidence/experimental/ack17-api-genksyms.json) | genksyms | 17,341 | 7,160 | 0 | 8 | 4 |
+| [7.3 普通内核与 v8 开发移植](../evidence/experimental/next-genksyms.json) | genksyms | 15,259 | 811 | 0 | 8 | 1 |
+| [6.18 同实验配置的对照与保留接口的移植](../evidence/experimental/dwarf-symbols.json) | 稳定模式 gendwarfksyms | 17,341 | 0 | 0 | 8 | 0 |
+
+6.18 的最后一对使用完全相同的 .config，均开启 BTRFS_EXPERIMENTAL、DEBUG_INFO_DWARF5、MODVERSIONS、GENDWARFKSYMS 和 ANDROID_KABI_RESERVE，并使用 KBUILD_GENDWARFKSYMS_STABLE=1。17,341 个原有导出均有非零并一致的版本记录，其中 9,664 个在 ARM64 符号清单并集中。[五种结构的调试信息](../evidence/experimental/dwarf-layout.json)显示结构大小、54 个原有字段的起始位置和位宽没有变化。新增字段也单列在记录中。[两组镜像的配置摘要及六次功能验证](../evidence/experimental/dwarf-runs.json)包括普通直挂、带元数据映射的分层测试和候选的两种加密直挂。
+
+复核时发现此前编译中断留下部分缺失的版本记录。删除不完整的目标文件，重新从源码编译，并把只在 Btrfs 的 bio.c 中使用的块加密定义移出公共 fscrypt 头文件。第一轮未完成的比较结果已剔除。现在的比较工具单列所有零版本值，计算匹配数时排除它们，DWARF 复现遇到零值直接失败。不要改写符号校验值、跳过版本检查或强行装载模块。
+
+这里没有运行完整 Kleaf ABI 监测，也没有把这些 6.18 内核与真实厂商模块配对。接口记录与少数结构布局一致，不能对代码行为、其他类型、设备 KMI 或硬件密钥作出保证。7.3 这一提交没有可用的同路径 ARM64 清单，复现时给 kmi 工具第三个参数传入 `-`，清单比较结果为 null。
+
+运行 `experimental/compare-interfaces.sh build/dwarf-check` 可构建最后一对内核，比较符号、结构和实际测试结果。需要 libdw、libelf 开发头文件、Python 包 pyelftools 和分层试验的工具。传入第二个参数 `prepare-only` 可只生成两份源树并检查适配文件摘要。
 
 补充试验在同一加密目录内执行了 reflink，并对独立文件请求启用、读取和重挂载后复核 fs-verity 度量。当前各组结果的 additional_controls 字段分别记录这两项。7.1 与 7.3 对加密文件明确返回 EOPNOTSUPP，保留该限制。6.18 客体的成功不等于 APK 签名链已经验证。
 

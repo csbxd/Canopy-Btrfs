@@ -116,6 +116,15 @@ RMX3701 使用 4 KiB 内存页。镜像的 Btrfs sectorsize、Btrfs nodesize、�
 
 与手机相比，仍缺少硬件密钥封装和解封、真实 UFS 密钥槽、基于锁屏凭据的密钥释放、升级后的密钥兼容性，以及完整 Android 服务的冷启动。这几项必须分别验证。
 
+### 实验移植与厂商模块接口
+
+在 Android 17 的 6.18.39 上，首轮移植会改变公共结构和函数。第二轮使用 ACK 提供的预留字段，并把块加密实现所需的头文件依赖收窄到具体源文件。两种工具对公共类型的处理不同，必须分别比较。
+
+- [genksyms 结果](../evidence/experimental/ack17-api-genksyms.json)显示第二轮仍有 7,160 条原有记录变化。两侧还有相同的 4 个零版本值，未算作有效匹配。
+- 在同一配置和稳定模式的 [DWARF 对照](../evidence/experimental/dwarf-symbols.json)中，17,341 个原有导出的非零版本、类型和命名空间均一致，新增 8 个导出。[5 种结构的 54 个原有成员](../evidence/experimental/dwarf-layout.json)位置和位宽一致。两种内核都完成了[直挂和分层回归](../evidence/experimental/dwarf-runs.json)。
+
+这些比较没有覆盖量产模块、全部结构、外设和行为兼容性。两套实验移植都不满足 RMX3701 的加密策略。参见[复现步骤、不同版本工具的边界及曾遇到的失败](../experimental/README.md)。
+
 ## 真正的 ROM 移植需要改哪些部分
 
 下表锁定 [Android 16 的 AOSP 源码版本](../tools/refs.json)。厂商 ROM 可能另有修改。这里给出代码入口与验收目标，不提供直接覆盖设备 fstab 的指令。

@@ -169,3 +169,72 @@ fn page_and_disk_geometry_are_independent() {
         assert_eq!(case["errno"], 22);
     }
 }
+
+#[test]
+fn stable_dwarf_pair_has_complete_versions_and_layout_evidence() {
+    let symbols = json("experimental/dwarf-symbols.json");
+    assert_eq!(symbols["baseline_exports"], 17_341);
+    assert_eq!(
+        symbols["matching_nonzero_records"],
+        symbols["baseline_exports"]
+    );
+    assert_eq!(symbols["changed_count"], 0);
+    assert_eq!(symbols["missing_count"], 0);
+    assert_eq!(symbols["added_count"], 8);
+    assert_eq!(symbols["arm64_lists_union"]["in_baseline"], 9_664);
+    for s in ["baseline_zero_crc", "candidate_zero_crc"] {
+        assert!(symbols[s].as_array().unwrap().is_empty());
+    }
+    let layout = json("experimental/dwarf-layout.json");
+    let types = layout.as_object().unwrap();
+    assert_eq!(types.len(), 5);
+    let mut total = 0;
+    for ty in types.values() {
+        assert_eq!(ty["before_bytes"], ty["after_bytes"]);
+        assert!(
+            ty["offset_or_bitfield_changes"]
+                .as_object()
+                .unwrap()
+                .is_empty()
+        );
+        total += ty["original_fields_checked"].as_u64().unwrap();
+    }
+    assert_eq!(total, 54);
+    let runs = json("experimental/dwarf-runs.json");
+    assert_eq!(runs["stable_gendwarfksyms"], true);
+    assert_eq!(runs["includes_production_vendor_modules"], false);
+    for (profile, policy_errno) in [("base", 25), ("api", 61)] {
+        let control = &runs[profile];
+        assert_eq!(
+            control["direct"]["capabilities"]["fscrypt_policy_errno"],
+            policy_errno
+        );
+        assert_eq!(control["direct"]["offline_switch_and_rollback"], true);
+        assert_eq!(control["dm_layer"]["dm_default_key_tested"], true);
+        assert_eq!(control["dm_layer"]["new_and_old_versions_verified"], true);
+    }
+    for (mode, mapped) in [("native", false), ("dm_native", true)] {
+        let trial = &runs["api"][mode];
+        assert_eq!(trial["dm_default_key_tested"], mapped);
+        assert_eq!(trial["snapshot_after_remount"], true);
+        assert_eq!(trial["android_iv_ino_lblk_64_accepted"], false);
+        assert_eq!(trial["wrapped_key_tested"], false);
+        assert_eq!(
+            trial["additional_controls"]["verity_enable_measure_reopen"],
+            true
+        );
+    }
+    for (name, missing_versions, changes) in [
+        ("ack17-symbols", 4, 783),
+        ("ack17-api-genksyms", 4, 7160),
+        ("next-genksyms", 1, 811),
+    ] {
+        let data = json(&format!("experimental/{name}.json"));
+        assert_eq!(data["changed_count"], changes);
+        assert_eq!(data["baseline_zero_crc"], data["candidate_zero_crc"]);
+        assert_eq!(
+            data["baseline_zero_crc"].as_array().unwrap().len(),
+            missing_versions
+        );
+    }
+}

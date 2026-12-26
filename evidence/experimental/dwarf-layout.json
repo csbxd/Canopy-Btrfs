@@ -1,0 +1,51 @@
+{
+  "bio": {
+    "before_bytes": 160,
+    "after_bytes": 160,
+    "original_fields_checked": 27,
+    "offset_or_bitfield_changes": {},
+    "added_fields": {
+      "bi_fscrypt_process": {
+        "first_bit": 960,
+        "bitfield_width": null
+      }
+    }
+  },
+  "bio_crypt_ctx": {
+    "before_bytes": 40,
+    "after_bytes": 40,
+    "original_fields_checked": 2,
+    "offset_or_bitfield_changes": {},
+    "added_fields": {}
+  },
+  "blk_crypto_config": {
+    "before_bytes": 16,
+    "after_bytes": 16,
+    "original_fields_checked": 4,
+    "offset_or_bitfield_changes": {},
+    "added_fields": {}
+  },
+  "blk_crypto_key": {
+    "before_bytes": 152,
+    "after_bytes": 152,
+    "original_fields_checked": 4,
+    "offset_or_bitfield_changes": {},
+    "added_fields": {}
+  },
+  "fscrypt_operations": {
+    "before_bytes": 136,
+    "after_bytes": 136,
+    "original_fields_checked": 17,
+    "offset_or_bitfield_changes": {},
+    "added_fields": {
+      "has_per_extent_encryption": {
+        "first_bit": 704,
+        "bitfield_width": null
+      },
+      "process_bio": {
+        "first_bit": 640,
+        "bitfield_width": null
+      }
+    }
+  }
+}

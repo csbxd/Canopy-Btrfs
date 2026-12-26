@@ -17,7 +17,19 @@
     "missing": 0
   },
   "baseline_exports": 17341,
+  "baseline_zero_crc": [
+    "cpufreq_frequency_table_verify",
+    "inet_csk_get_port",
+    "inet_rcv_saddr_equal",
+    "inet_sk_get_local_port_range"
+  ],
   "candidate_exports": 17349,
+  "candidate_zero_crc": [
+    "cpufreq_frequency_table_verify",
+    "inet_csk_get_port",
+    "inet_rcv_saddr_equal",
+    "inet_sk_get_local_port_range"
+  ],
   "changed": [
     "I_BDEV",
     "__bforget",
@@ -986,6 +998,7 @@
       "missing": 0
     }
   },
+  "matching_nonzero_records": 16554,
   "missing": [],
   "missing_count": 0
 }

@@ -17,25 +17,20 @@
     "missing": 0
   },
   "baseline_exports": 17341,
-  "candidate_exports": 17349,
-  "changed_count": 7161,
-  "changed_sample": [
-    "ANDROID_GKI_struct_dwc3",
-    "I_BDEV",
-    "___pskb_trim",
-    "__account_locked_vm",
-    "__alloc_frozen_pages_noprof",
-    "__alloc_pages_noprof",
-    "__alloc_skb",
-    "__amba_driver_register",
-    "__audit_inode_child",
-    "__balance_callbacks",
-    "__bforget",
-    "__bh_read",
-    "__bh_read_batch",
-    "__bio_add_page",
-    "__bio_advance"
+  "baseline_zero_crc": [
+    "cpufreq_frequency_table_verify",
+    "inet_csk_get_port",
+    "inet_rcv_saddr_equal",
+    "inet_sk_get_local_port_range"
   ],
+  "candidate_exports": 17349,
+  "candidate_zero_crc": [
+    "cpufreq_frequency_table_verify",
+    "inet_csk_get_port",
+    "inet_rcv_saddr_equal",
+    "inet_sk_get_local_port_range"
+  ],
+  "changed_count": 7160,
   "list_overlaps": {
     "allwinner": {
       "changed": 35,
@@ -218,6 +213,24 @@
       "missing": 0
     }
   },
+  "matching_nonzero_records": 10177,
   "missing": [],
-  "missing_count": 0
+  "missing_count": 0,
+  "changed_sample": [
+    "ANDROID_GKI_struct_dwc3",
+    "I_BDEV",
+    "___pskb_trim",
+    "__account_locked_vm",
+    "__alloc_frozen_pages_noprof",
+    "__alloc_pages_noprof",
+    "__alloc_skb",
+    "__amba_driver_register",
+    "__audit_inode_child",
+    "__balance_callbacks",
+    "__bforget",
+    "__bh_read",
+    "__bh_read_batch",
+    "__bio_add_page",
+    "__bio_advance"
+  ]
 }

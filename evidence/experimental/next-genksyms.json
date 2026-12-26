@@ -1,0 +1,44 @@
+{
+  "added": [
+    "__fscrypt_file_open",
+    "fscrypt_context_for_new_extent",
+    "fscrypt_get_extent_info",
+    "fscrypt_load_extent_info",
+    "fscrypt_mergeable_extent_bio",
+    "fscrypt_prepare_new_extent",
+    "fscrypt_put_extent_info",
+    "fscrypt_set_bio_crypt_ctx_from_extent"
+  ],
+  "added_count": 8,
+  "arm64_lists_union": null,
+  "baseline_exports": 15259,
+  "baseline_zero_crc": [
+    "cpufreq_frequency_table_verify"
+  ],
+  "candidate_exports": 15267,
+  "candidate_zero_crc": [
+    "cpufreq_frequency_table_verify"
+  ],
+  "changed_count": 811,
+  "list_overlaps": {},
+  "matching_nonzero_records": 14447,
+  "missing": [],
+  "missing_count": 0,
+  "changed_sample": [
+    "I_BDEV",
+    "__bforget",
+    "__bh_read",
+    "__bh_read_batch",
+    "__bio_add_page",
+    "__bio_advance",
+    "__bio_complete_in_task",
+    "__bio_release_pages",
+    "__blk_alloc_disk",
+    "__blk_crypto_submit_bio",
+    "__blk_mq_alloc_disk",
+    "__blk_mq_debugfs_rq_show",
+    "__blk_mq_end_request",
+    "__blk_rq_map_sg",
+    "__blkdev_issue_discard"
+  ]
+}
