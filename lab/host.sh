@@ -10,4 +10,10 @@ for f in "$src"/lib/{fs,iomem,jmp_buf,posix-host,utils,virtio_blk,virtio}.c "$he
   "${CC:-cc}" -D_FILE_OFFSET_BITS=64 -fPIC -fno-strict-aliasing -fvisibility=hidden -pthread -O2 \
     -std=gnu11 -I"$out/export/include" -I"$src/include" -c "$f" -o "$obj/$(basename "${f%.c}").o"
 done
-"${AR:-ar}" rcs "$obj/libcanopy_lkl.a" "$obj"/{fs,iomem,jmp_buf,posix-host,utils,virtio_blk,virtio,host}.o "$out/export/lib/lkl.o"
+# LKL emits two .notes sections with different permissions. With 16K
+# maximum alignment LLD can otherwise put the Android ELF note and the
+# guest note on opposite sides of an unmapped range (Bionic startup crash).
+# Retain the guest metadata as ordinary, read-only data, not process notes.
+"${OBJCOPY:-objcopy}" --rename-section .notes=.canopy_guest_notes,alloc,readonly,contents \
+   "$out/export/lib/lkl.o" "$obj/lkl.o"
+"${AR:-ar}" rcs "$obj/libcanopy_lkl.a" "$obj"/{fs,iomem,jmp_buf,posix-host,utils,virtio_blk,virtio,host,lkl}.o

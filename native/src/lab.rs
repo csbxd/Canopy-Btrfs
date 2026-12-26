@@ -362,3 +362,64 @@ pub fn init() -> ! {
         std::thread::park()
     }
 }
+
+#[cfg(feature = "embedded")]
+pub fn persistent(cmd: &[&str], body: &mut dyn Read) -> Result<Option<Value>> {
+    const BASE: &str = "/data/adb/canopy-btrfs";
+    const IMAGE: &str = "/data/adb/canopy-btrfs/volume.img";
+    const MNT: &str = "/data/adb/canopy-btrfs/mnt";
+    use std::os::unix::fs::DirBuilderExt;
+    if unsafe { libc::geteuid() } != 0 {
+        return err(libc::EPERM);
+    }
+    if !fs::read_to_string("/proc/filesystems")?
+        .lines()
+        .any(|s| s.split_whitespace().last() == Some("btrfs"))
+    {
+        return Err(invalid("kernel Btrfs driver not active"));
+    }
+    check_private("/data/adb")?;
+    if cmd == ["init"] {
+        try_existing(fs::DirBuilder::new().mode(0o700).create(BASE))?
+    }
+    check_private(BASE)?;
+    private_namespace()?;
+    if cmd == ["init"] {
+        crate::seed::provision(Path::new(IMAGE))?;
+    }
+    let disk = OpenOptions::new()
+        .read(true)
+        .write(true)
+        .custom_flags(libc::O_NOFOLLOW | libc::O_NONBLOCK)
+        .open(IMAGE)?;
+    let st = disk.metadata()?;
+    if !st.is_file()
+        || st.uid() != 0
+        || st.mode() & 0o077 != 0
+        || st.nlink() != 1
+        || st.len() != crate::seed::LEN
+    {
+        return Err(invalid("not the private kernel volume"));
+    }
+    disk.try_lock().map_err(|_| Error::other("volume busy"))?;
+    try_existing(fs::DirBuilder::new().mode(0o700).create(MNT))?;
+    check_private(MNT)?;
+    if fs::read_dir(MNT)?.next().is_some() {
+        return err(libc::EBUSY);
+    }
+    let (dev, path) = loop_device(&disk).ctx("allocate loop")?;
+    mount(&path, MNT, "btrfs", "subvolid=5").ctx("mount private kernel image")?;
+    let result = (|| {
+        let top = Fd::root(MNT)?;
+        if cmd == ["init"] {
+            layout(&top)?
+        }
+        let v = Volume::open(top, None, false)?;
+        v.cleanup_private()?;
+        crate::op(v, cmd, body)
+    })();
+    umount(MNT).ctx("unmount private kernel image")?;
+    drop(dev);
+    disk.sync_all()?;
+    result
+}

@@ -2,15 +2,37 @@
 mod btrfs;
 #[cfg(not(feature = "lkl"))]
 mod lab;
+#[cfg(not(feature = "lkl"))]
+mod live;
 #[cfg(feature = "lkl")]
 mod lkl;
+#[cfg(feature = "embedded")]
+mod seed;
 mod sys;
 mod volume;
 use crate::{sys::*, volume::*};
 use serde_json::Value;
-use std::io::{self, Result, Write};
+use std::io::{self, BufRead, Read, Result, Write};
+struct Exact<'a> {
+    reader: &'a mut dyn Read,
+    remaining: u64,
+}
+impl Read for Exact<'_> {
+    fn read(&mut self, buf: &mut [u8]) -> Result<usize> {
+        let n = buf.len().min(self.remaining as usize);
+        if n == 0 {
+            return Ok(0);
+        }
+        let count = self.reader.read(&mut buf[..n])?;
+        if count == 0 {
+            return Err(io::Error::new(io::ErrorKind::UnexpectedEof, "short import"));
+        }
+        self.remaining -= count as u64;
+        Ok(count)
+    }
+}
 
-fn op(volume: Volume, args: &[&str]) -> Result<Option<Value>> {
+fn op(volume: Volume, args: &[&str], input: &mut dyn Read) -> Result<Option<Value>> {
     match args {
         ["status"] | ["init"] => return Ok(Some(volume.status(ACTIVE)?)),
         ["status", id] => return Ok(Some(volume.status(id)?)),
@@ -20,8 +42,26 @@ fn op(volume: Volume, args: &[&str]) -> Result<Option<Value>> {
         ["drop", name, uuid] => volume.delete_snapshot(name, uuid).ctx("delete snapshot")?,
         ["policy", policy] => volume.policy(policy).ctx("set compression")?,
         ["put", name] | ["replace", name] => volume
-            .import(name, io::stdin().lock(), args[0] == "replace")
+            .import(name, &mut *input, args[0] == "replace")
             .ctx("import file")?,
+        ["put", name, len] | ["replace", name, len] => {
+            let remaining = len
+                .parse::<u64>()
+                .map_err(|_| invalid("invalid byte count"))?;
+            if remaining > MAX_FILE {
+                return err(libc::EFBIG);
+            }
+            volume
+                .import(
+                    name,
+                    Exact {
+                        reader: input,
+                        remaining,
+                    },
+                    args[0] == "replace",
+                )
+                .ctx("import")?;
+        }
         ["sample", name] => {
             let block = "Canopy · Btrfs / Android\n".as_bytes().repeat(256);
             let mut bytes = block.repeat((4 << 20) / block.len() + 1);
@@ -49,28 +89,39 @@ fn op(volume: Volume, args: &[&str]) -> Result<Option<Value>> {
     Ok(Some(volume.status(ACTIVE)?))
 }
 #[cfg(feature = "lkl")]
-fn run(args: &[&str]) -> Result<Option<Value>> {
+fn run(args: &[&str], _input: &mut dyn Read) -> Result<Option<Value>> {
     let ["vault", path, cmd @ ..] = args else {
         return Err(invalid("vault IMAGE COMMAND"));
     };
+    #[cfg(feature = "embedded")]
+    if cmd == ["init"] {
+        seed::provision(std::path::Path::new(path)).ctx("provision private image")?;
+    }
     lkl::mounted(std::path::Path::new(path), |top| {
         if cmd == ["init"] {
             layout(&top).ctx("initialize")?;
         }
         let v = Volume::open(top, None, false).ctx("verify image layout")?;
         v.cleanup_private().ctx("check pending operations")?;
-        op(v, cmd)
+        op(v, cmd, _input)
     })
 }
 #[cfg(not(feature = "lkl"))]
-fn run(args: &[&str]) -> Result<Option<Value>> {
+fn run(args: &[&str], _input: &mut dyn Read) -> Result<Option<Value>> {
+    if let ["data", cmd @ ..] = args {
+        return live::manage(cmd);
+    }
+    #[cfg(feature = "embedded")]
+    if let ["kernel", cmd @ ..] = args {
+        return lab::persistent(cmd, _input);
+    }
     if args == ["device-lab"] {
         return lab::device().map(Some);
     }
     if args != ["probe"] {
         return Err(invalid("expected probe"));
     }
-    let mounts = std::fs::read_to_string("/proc/self/mounts")?;
+    let mounts = std::fs::read_to_string("/proc/self/mounts").unwrap_or_default();
     let fs = mounts
         .lines()
         .map(|s| s.split_whitespace().collect::<Vec<_>>())
@@ -88,9 +139,7 @@ fn main() {
     if std::process::id() == 1 {
         lab::init();
     }
-    let args: Vec<String> = std::env::args().skip(1).collect();
-    let borrowed = args.iter().map(String::as_str).collect::<Vec<_>>();
-    match run(&borrowed) {
+    match dispatch() {
         Ok(Some(output)) => println!("{output}"),
         Ok(None) => {}
         Err(error) => {
@@ -98,4 +147,25 @@ fn main() {
             std::process::exit(1);
         }
     }
+}
+
+fn dispatch() -> Result<Option<Value>> {
+    let mut args: Vec<String> = std::env::args().skip(1).collect();
+    let mut input = io::stdin().lock();
+    if args == ["request"] {
+        // No user strings pass through a shell. The first bounded line is a JSON
+        // array, with an optional length-delimited file body following the LF.
+        let mut bytes = Vec::new();
+        (&mut input).take(4096).read_until(b'\n', &mut bytes)?;
+        if bytes.last() != Some(&b'\n') {
+            return Err(invalid("truncated request"));
+        }
+        args = serde_json::from_slice(&bytes).map_err(|_| invalid("request format"))?;
+        #[cfg(not(feature = "lkl"))]
+        if !matches!(args.first().map(String::as_str), Some("kernel" | "data")) {
+            return err(libc::EPERM);
+        }
+    }
+    let borrowed: Vec<_> = args.iter().map(String::as_str).collect();
+    run(&borrowed, &mut input)
 }
