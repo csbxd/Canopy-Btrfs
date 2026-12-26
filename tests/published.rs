@@ -469,3 +469,57 @@ fn paired_extent_updates_are_checked_after_remount() {
     }
     assert!(expected.is_empty());
 }
+
+#[test]
+fn release_app_private_image_follows_the_system_subvolume() {
+    let d = json("android/desktop-app.json");
+    assert_eq!(
+        d["kernel_sha256"],
+        json("android/repeated-writes.json")["kernel_image_sha256"]
+    );
+    assert_eq!(d["host_snapshot"], false);
+    assert_eq!(d["full_android_boot_required"], true);
+    let rows = d["runs"].as_array().unwrap();
+    assert_eq!(rows.len(), 5);
+    let app = |n: usize| &rows[n]["native_btrfs"]["app"];
+    for (i, (name, before, after)) in [
+        ("first", "Zstd", "Zstd"),
+        ("update", "Zstd", "LZO"),
+        ("prepare", "LZO", "LZO"),
+        ("trial", "Zstd", "Zlib"),
+        ("verify", "LZO", "LZO"),
+    ]
+    .iter()
+    .enumerate()
+    {
+        let r = &rows[i];
+        assert_eq!(r["name"], *name);
+        assert_eq!(r["fs"], "btrfs");
+        assert_eq!(r["framework"]["user0"], "RUNNING_UNLOCKED");
+        for k in [
+            "clean_shutdown",
+            "ce_available_observed",
+            "boot_completed_observed",
+            "selinux_enforcing",
+            "fbe",
+            "metadata_encryption",
+        ] {
+            assert_eq!(r[k], true, "{k}");
+        }
+        assert_eq!(app(i)["started"], true);
+        assert_eq!(app(i)["used_root_in_app"], false);
+        assert_eq!(app(i)["private_policy_before"], *before);
+        assert_eq!(app(i)["private_policy_after"], *after);
+        assert_eq!(app(i)["private_after_sha256"].as_str().unwrap().len(), 64);
+    }
+    for (a, b) in [(0, 1), (1, 2), (0, 3), (2, 4)] {
+        assert_eq!(
+            app(a)["private_after_sha256"],
+            app(b)["private_before_sha256"]
+        );
+    }
+    assert_ne!(
+        app(2)["private_after_sha256"],
+        app(3)["private_after_sha256"]
+    );
+}

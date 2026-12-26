@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Cold-boot an isolated ARM64 SDK test system. The only writable block devices
 //! are freshly created files. No ADB, host network or physical block devices.
+#[path = "avd/app.rs"]
+mod app;
 #[path = "avd/direct.rs"]
 mod direct;
 use serde_json::{Value, json};
@@ -436,6 +438,23 @@ fn native_matrix() -> Result<Value> {
     let prepared = stage("prepare", disk, "btrfs", Some(SECOND), None)?;
     let trial = stage("trial", disk, "btrfs", Some(FIRST), Some("three"))?;
     let original = stage("verify", disk, "btrfs", Some(SECOND), None)?;
+    if app::requested() {
+        // Compare before reopening the app, which may advance its private
+        // filesystem's generation even on a status read.
+        for (a, b) in [
+            (&initial, &updated),
+            (&updated, &prepared),
+            (&initial, &trial),
+            (&prepared, &original),
+        ] {
+            let from = &a["native_btrfs"]["app"]["private_after_sha256"];
+            let to = &b["native_btrfs"]["app"]["private_before_sha256"];
+            require(
+                from.is_string() && from == to,
+                "private app data did not follow its Android branch",
+            )?;
+        }
+    }
     let a = &prepared["native_btrfs"]["selection"];
     let b = &trial["native_btrfs"]["selection"];
     let c = &original["native_btrfs"]["selection"];
@@ -482,7 +501,8 @@ fn matrix(fs_type: &str) -> Result<Value> {
 }
 fn main() -> Result<()> {
     let mut args: Vec<_> = env::args_os().skip(1).collect();
-    let full = args.first().is_some_and(|v| v == "--desktop");
+    let app = args.first().is_some_and(|v| v == "--app");
+    let full = app || args.first().is_some_and(|v| v == "--desktop");
     if full {
         args.remove(0);
     }
@@ -508,6 +528,9 @@ fn main() -> Result<()> {
             ));
         }
     };
+    if app {
+        require(args[0] == "branch", "--app requires the branch profile")?;
+    }
     if full {
         require(product.is_some(), "--desktop requires the virtual product")?;
     }
@@ -521,6 +544,9 @@ fn main() -> Result<()> {
     )?;
     if full {
         fs::write("desktop.enabled", b"require the framework and CE")?;
+    }
+    if app {
+        fs::write("app.enabled", b"exercise the release APK")?;
     }
     extract(&archive)?;
     run("btrfs", &["subvolume", "create", "active"])?;

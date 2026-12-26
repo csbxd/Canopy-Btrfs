@@ -152,3 +152,17 @@ cargo run --locked --example avd -- --desktop f2fs SDK.zip build/desktop-f2fs bu
 CANOPY_KVM_FOUR=1 experimental/android/edits.sh build/desktop/obj build/edits-v2
 experimental/android/repeat-writes.sh build/desktop/obj build/edits-v2 build/repeat 32
 ```
+
+## 整卷快照能否恢复 Android 应用状态
+
+在加入并发写入修复的内核中，另做了[含真实发布 APK 的五次桌面启动](../../evidence/android/desktop-app.json)。虚拟产品内部实际安装 Canopy 0.2.0，核对已安装 APK 摘要。测试在前台确认包名和窗口数，使用系统输入服务操作界面。普通应用不申请 Root，管理测试子卷、读取测试应用镜像摘要的是独立的 userdebug 实验环境。
+
+| 时点 | 私有卷观察 | 验证 |
+|---|---|---|
+| 初次启动 | Zstd，写入 4 MiB 压缩样本 | 停止应用并同步，读取其 512 MiB 私有镜像摘要，然后创建系统子卷快照 |
+| 原卷更新 | 从 Zstd 改为 LZO | 启动应用之前，摘要与初次完全相同 |
+| 准备恢复 | LZO | 摘要与更新后相同，克隆只读快照 |
+| 试用分支 | 恢复为 Zstd，再改为 Zlib | 打开前摘要等于最初版本。改动不会写回原卷 |
+| 切回原卷 | LZO | 打开前摘要等于准备恢复时的原卷，和试用分支不同 |
+
+在前述 `--desktop branch` 命令里把 `--desktop` 改为 `--app` 即可复跑。需要新的输出目录和当前 guest 构建。界面检查只适用于固定的 720 × 1280、320 dpi 虚拟显示屏。测试限定为新建虚拟盘和这一个应用的合成样本，不会向任何 ADB 设备发送输入。每次读取应用私有镜像摘要均在界面启动前或停止后进行。它验证了应用安装、首次初始化、跨启动保持和系统卷分支切换，不保证任意应用在写入时拍摄的快照都具有事务一致性。

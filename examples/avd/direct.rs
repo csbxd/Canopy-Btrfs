@@ -116,6 +116,9 @@ impl Product {
             "wrong APK manager",
         )?;
         fs::copy(meter, "seed/meter")?;
+        if app::requested() {
+            fs::copy(apk, "seed/Canopy.apk")?;
+        }
         for name in ["seed/manager", "seed/meter"] {
             fs::set_permissions(name, fs::Permissions::from_mode(0o700))?;
         }
@@ -196,7 +199,7 @@ pub fn negative_control() -> Result<Value> {
 
 // su is part of this disposable AOSP userdebug build. No ADB server or phone
 // is connected, and all commands below are scoped to the test kernel and files.
-fn admin(s: &mut UnixStream, command: &str) -> Result<String> {
+pub(super) fn admin(s: &mut UnixStream, command: &str) -> Result<String> {
     require(
         !command.contains(['\'', '\n', '\r']),
         "unexpected shell character",
@@ -270,7 +273,11 @@ pub fn check(s: &mut UnixStream, stage: &str, kernel: &str, options: &str) -> Re
         s,
         "mkdir -m 700 /mnt/canopy && mount -t btrfs -o nosuid,nodev,subvolid=5 /dev/block/mapper/userdata /mnt/canopy",
     )?;
+    let mut exercised = None;
     let checked = (|| -> Result<Value> {
+        if app::requested() {
+            exercised = Some(app::exercise(s, stage)?);
+        }
         if stage == "first" {
             // mkfs --rootdir preserves the unprivileged host owner's numeric UID.
             admin(
@@ -342,8 +349,11 @@ pub fn check(s: &mut UnixStream, stage: &str, kernel: &str, options: &str) -> Re
         Ok(result)
     })();
     let release = admin(s, "umount /mnt/canopy && rmdir /mnt/canopy");
-    let report = checked?;
+    let mut report = checked?;
     release?;
+    if let Some(test) = exercised {
+        report["app"] = test;
+    }
     Ok(report)
 }
 
