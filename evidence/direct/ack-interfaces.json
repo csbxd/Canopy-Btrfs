@@ -1,0 +1,675 @@
+{
+  "branches": [
+    {
+      "arm64_gki_defconfig": {
+        "BTRFS_FS": "not selected",
+        "EXT4_FS": "y",
+        "F2FS_FS": "y",
+        "FS_ENCRYPTION": "y",
+        "FS_ENCRYPTION_INLINE_CRYPT": "y",
+        "FS_VERITY": "y"
+      },
+      "branch": "android11-5.4",
+      "btrfs": {
+        "fscrypt_registration": null,
+        "inlinecrypt_option": null,
+        "verity_registration": null
+      },
+      "btrfs_registration_or_policy_marker_in_tree": false,
+      "commit": "91d385eb2a413918a037a93089f8e29910fdf707",
+      "ext4": {
+        "fscrypt_registration": 4409,
+        "inlinecrypt_option": 1587,
+        "verity_registration": 4412
+      },
+      "f2fs": {
+        "fscrypt_registration": 3561,
+        "inlinecrypt_option": 207,
+        "verity_registration": 3564
+      },
+      "kernel": "5.4.302"
+    },
+    {
+      "arm64_gki_defconfig": {
+        "BTRFS_FS": "not selected",
+        "EXT4_FS": "y",
+        "F2FS_FS": "y",
+        "FS_ENCRYPTION": "y",
+        "FS_ENCRYPTION_INLINE_CRYPT": "y",
+        "FS_VERITY": "y"
+      },
+      "branch": "android11-5.4-lts",
+      "btrfs": {
+        "fscrypt_registration": null,
+        "inlinecrypt_option": null,
+        "verity_registration": null
+      },
+      "btrfs_registration_or_policy_marker_in_tree": false,
+      "commit": "73e89fa56fdbf400367c345e738e7edfec49fbb7",
+      "ext4": {
+        "fscrypt_registration": 4409,
+        "inlinecrypt_option": 1587,
+        "verity_registration": 4412
+      },
+      "f2fs": {
+        "fscrypt_registration": 3561,
+        "inlinecrypt_option": 207,
+        "verity_registration": 3564
+      },
+      "kernel": "5.4.302"
+    },
+    {
+      "arm64_gki_defconfig": {
+        "BTRFS_FS": "not selected",
+        "EXT4_FS": "y",
+        "F2FS_FS": "y",
+        "FS_ENCRYPTION": "y",
+        "FS_ENCRYPTION_INLINE_CRYPT": "y",
+        "FS_VERITY": "y"
+      },
+      "branch": "android12-5.4",
+      "btrfs": {
+        "fscrypt_registration": null,
+        "inlinecrypt_option": null,
+        "verity_registration": null
+      },
+      "btrfs_registration_or_policy_marker_in_tree": false,
+      "commit": "250657e3e4fa0189d0ebf710093551ba4a1ea9c1",
+      "ext4": {
+        "fscrypt_registration": 4408,
+        "inlinecrypt_option": 1580,
+        "verity_registration": 4411
+      },
+      "f2fs": {
+        "fscrypt_registration": 3915,
+        "inlinecrypt_option": 216,
+        "verity_registration": 3918
+      },
+      "kernel": "5.4.302"
+    },
+    {
+      "arm64_gki_defconfig": {
+        "BTRFS_FS": "not selected",
+        "EXT4_FS": "y",
+        "F2FS_FS": "y",
+        "FS_ENCRYPTION": "y",
+        "FS_ENCRYPTION_INLINE_CRYPT": "y",
+        "FS_VERITY": "y"
+      },
+      "branch": "android12-5.4-lts",
+      "btrfs": {
+        "fscrypt_registration": null,
+        "inlinecrypt_option": null,
+        "verity_registration": null
+      },
+      "btrfs_registration_or_policy_marker_in_tree": false,
+      "commit": "2443acb8671f5eaeac985e70446726278ed014ae",
+      "ext4": {
+        "fscrypt_registration": 4408,
+        "inlinecrypt_option": 1580,
+        "verity_registration": 4411
+      },
+      "f2fs": {
+        "fscrypt_registration": 3915,
+        "inlinecrypt_option": 216,
+        "verity_registration": 3918
+      },
+      "kernel": "5.4.302"
+    },
+    {
+      "arm64_gki_defconfig": {
+        "BTRFS_FS": "not selected",
+        "EXT4_FS": "y",
+        "F2FS_FS": "y",
+        "FS_ENCRYPTION": "y",
+        "FS_ENCRYPTION_INLINE_CRYPT": "y",
+        "FS_VERITY": "y"
+      },
+      "branch": "android12-5.10",
+      "btrfs": {
+        "fscrypt_registration": null,
+        "inlinecrypt_option": null,
+        "verity_registration": null
+      },
+      "btrfs_registration_or_policy_marker_in_tree": false,
+      "commit": "1a83dacb829f807df81b2883709da2005a4d72e5",
+      "ext4": {
+        "fscrypt_registration": 4737,
+        "inlinecrypt_option": 1795,
+        "verity_registration": 4740
+      },
+      "f2fs": {
+        "fscrypt_registration": 4038,
+        "inlinecrypt_option": 221,
+        "verity_registration": 4041
+      },
+      "kernel": "5.10.276"
+    },
+    {
+      "arm64_gki_defconfig": {
+        "BTRFS_FS": "not selected",
+        "EXT4_FS": "y",
+        "F2FS_FS": "y",
+        "FS_ENCRYPTION": "y",
+        "FS_ENCRYPTION_INLINE_CRYPT": "y",
+        "FS_VERITY": "y"
+      },
+      "branch": "android12-5.10-lts",
+      "btrfs": {
+        "fscrypt_registration": null,
+        "inlinecrypt_option": null,
+        "verity_registration": null
+      },
+      "btrfs_registration_or_policy_marker_in_tree": false,
+      "commit": "5d61024e7d2e8ef69dfa5406dd20dc91c28b7f95",
+      "ext4": {
+        "fscrypt_registration": 4737,
+        "inlinecrypt_option": 1795,
+        "verity_registration": 4740
+      },
+      "f2fs": {
+        "fscrypt_registration": 4038,
+        "inlinecrypt_option": 221,
+        "verity_registration": 4041
+      },
+      "kernel": "5.10.276"
+    },
+    {
+      "arm64_gki_defconfig": {
+        "BTRFS_FS": "not selected",
+        "EXT4_FS": "y",
+        "F2FS_FS": "y",
+        "FS_ENCRYPTION": "y",
+        "FS_ENCRYPTION_INLINE_CRYPT": "y",
+        "FS_VERITY": "y"
+      },
+      "branch": "android13-5.10",
+      "btrfs": {
+        "fscrypt_registration": null,
+        "inlinecrypt_option": null,
+        "verity_registration": null
+      },
+      "btrfs_registration_or_policy_marker_in_tree": false,
+      "commit": "a06fcf7c2c720f89d006f2679adec058833bc4db",
+      "ext4": {
+        "fscrypt_registration": 4736,
+        "inlinecrypt_option": 1794,
+        "verity_registration": 4739
+      },
+      "f2fs": {
+        "fscrypt_registration": 4194,
+        "inlinecrypt_option": 224,
+        "verity_registration": 4197
+      },
+      "kernel": "5.10.276"
+    },
+    {
+      "arm64_gki_defconfig": {
+        "BTRFS_FS": "not selected",
+        "EXT4_FS": "y",
+        "F2FS_FS": "y",
+        "FS_ENCRYPTION": "y",
+        "FS_ENCRYPTION_INLINE_CRYPT": "y",
+        "FS_VERITY": "y"
+      },
+      "branch": "android13-5.10-lts",
+      "btrfs": {
+        "fscrypt_registration": null,
+        "inlinecrypt_option": null,
+        "verity_registration": null
+      },
+      "btrfs_registration_or_policy_marker_in_tree": false,
+      "commit": "70bb22b770439e5580c3ee0478fecdc69004b817",
+      "ext4": {
+        "fscrypt_registration": 4736,
+        "inlinecrypt_option": 1794,
+        "verity_registration": 4739
+      },
+      "f2fs": {
+        "fscrypt_registration": 4194,
+        "inlinecrypt_option": 224,
+        "verity_registration": 4197
+      },
+      "kernel": "5.10.276"
+    },
+    {
+      "arm64_gki_defconfig": {
+        "BTRFS_FS": "not selected",
+        "EXT4_FS": "y",
+        "F2FS_FS": "y",
+        "FS_ENCRYPTION": "y",
+        "FS_ENCRYPTION_INLINE_CRYPT": "y",
+        "FS_VERITY": "y"
+      },
+      "branch": "android13-5.15",
+      "btrfs": {
+        "fscrypt_registration": null,
+        "inlinecrypt_option": null,
+        "verity_registration": 1371
+      },
+      "btrfs_registration_or_policy_marker_in_tree": false,
+      "commit": "f0804c70c8ba1d2b6e84a49c7d7c0e04be05e37b",
+      "ext4": {
+        "fscrypt_registration": 4637,
+        "inlinecrypt_option": 1781,
+        "verity_registration": 4640
+      },
+      "f2fs": {
+        "fscrypt_registration": 4307,
+        "inlinecrypt_option": 236,
+        "verity_registration": 4310
+      },
+      "kernel": "5.15.227"
+    },
+    {
+      "arm64_gki_defconfig": {
+        "BTRFS_FS": "not selected",
+        "EXT4_FS": "y",
+        "F2FS_FS": "y",
+        "FS_ENCRYPTION": "y",
+        "FS_ENCRYPTION_INLINE_CRYPT": "y",
+        "FS_VERITY": "y"
+      },
+      "branch": "android13-5.15-lts",
+      "btrfs": {
+        "fscrypt_registration": null,
+        "inlinecrypt_option": null,
+        "verity_registration": 1371
+      },
+      "btrfs_registration_or_policy_marker_in_tree": false,
+      "commit": "8b79ce9d46441da0afd983e2c79886da5d8d0ae8",
+      "ext4": {
+        "fscrypt_registration": 4637,
+        "inlinecrypt_option": 1781,
+        "verity_registration": 4640
+      },
+      "f2fs": {
+        "fscrypt_registration": 4307,
+        "inlinecrypt_option": 236,
+        "verity_registration": 4310
+      },
+      "kernel": "5.15.227"
+    },
+    {
+      "arm64_gki_defconfig": {
+        "BTRFS_FS": "not selected",
+        "EXT4_FS": "y",
+        "F2FS_FS": "y",
+        "FS_ENCRYPTION": "y",
+        "FS_ENCRYPTION_INLINE_CRYPT": "y",
+        "FS_VERITY": "y"
+      },
+      "branch": "android14-5.15",
+      "btrfs": {
+        "fscrypt_registration": null,
+        "inlinecrypt_option": null,
+        "verity_registration": 1371
+      },
+      "btrfs_registration_or_policy_marker_in_tree": false,
+      "commit": "1047c020f728e177fa41e559874b40ac510d72f0",
+      "ext4": {
+        "fscrypt_registration": 4638,
+        "inlinecrypt_option": 1782,
+        "verity_registration": 4641
+      },
+      "f2fs": {
+        "fscrypt_registration": 4423,
+        "inlinecrypt_option": 240,
+        "verity_registration": 4426
+      },
+      "kernel": "5.15.227"
+    },
+    {
+      "arm64_gki_defconfig": {
+        "BTRFS_FS": "not selected",
+        "EXT4_FS": "y",
+        "F2FS_FS": "y",
+        "FS_ENCRYPTION": "y",
+        "FS_ENCRYPTION_INLINE_CRYPT": "y",
+        "FS_VERITY": "y"
+      },
+      "branch": "android14-5.15-lts",
+      "btrfs": {
+        "fscrypt_registration": null,
+        "inlinecrypt_option": null,
+        "verity_registration": 1371
+      },
+      "btrfs_registration_or_policy_marker_in_tree": false,
+      "commit": "576c14d7f7f211c7d73be3dcbce63d09a569147b",
+      "ext4": {
+        "fscrypt_registration": 4638,
+        "inlinecrypt_option": 1782,
+        "verity_registration": 4641
+      },
+      "f2fs": {
+        "fscrypt_registration": 4423,
+        "inlinecrypt_option": 240,
+        "verity_registration": 4426
+      },
+      "kernel": "5.15.227"
+    },
+    {
+      "arm64_gki_defconfig": {
+        "BTRFS_FS": "not selected",
+        "EXT4_FS": "y",
+        "F2FS_FS": "y",
+        "FS_ENCRYPTION": "y",
+        "FS_ENCRYPTION_INLINE_CRYPT": "y",
+        "FS_VERITY": "y"
+      },
+      "branch": "android14-6.1",
+      "btrfs": {
+        "fscrypt_registration": null,
+        "inlinecrypt_option": null,
+        "verity_registration": 1453
+      },
+      "btrfs_registration_or_policy_marker_in_tree": false,
+      "commit": "d183e54960abf0206eb2df410c2a9ab2c36b6030",
+      "ext4": {
+        "fscrypt_registration": 5315,
+        "inlinecrypt_option": 1790,
+        "verity_registration": 5318
+      },
+      "f2fs": {
+        "fscrypt_registration": 4568,
+        "inlinecrypt_option": 242,
+        "verity_registration": 4571
+      },
+      "kernel": "6.1.195"
+    },
+    {
+      "arm64_gki_defconfig": {
+        "BTRFS_FS": "not selected",
+        "EXT4_FS": "y",
+        "F2FS_FS": "y",
+        "FS_ENCRYPTION": "y",
+        "FS_ENCRYPTION_INLINE_CRYPT": "y",
+        "FS_VERITY": "y"
+      },
+      "branch": "android14-6.1-lts",
+      "btrfs": {
+        "fscrypt_registration": null,
+        "inlinecrypt_option": null,
+        "verity_registration": 1453
+      },
+      "btrfs_registration_or_policy_marker_in_tree": false,
+      "commit": "f7576cf5aecbe7dfcd4432ac2b512b5bcba3de9e",
+      "ext4": {
+        "fscrypt_registration": 5316,
+        "inlinecrypt_option": 1790,
+        "verity_registration": 5319
+      },
+      "f2fs": {
+        "fscrypt_registration": 4568,
+        "inlinecrypt_option": 242,
+        "verity_registration": 4571
+      },
+      "kernel": "6.1.196"
+    },
+    {
+      "arm64_gki_defconfig": {
+        "BTRFS_FS": "not selected",
+        "EXT4_FS": "y",
+        "F2FS_FS": "y",
+        "FS_ENCRYPTION": "y",
+        "FS_ENCRYPTION_INLINE_CRYPT": "y",
+        "FS_VERITY": "y"
+      },
+      "branch": "android15-6.6",
+      "btrfs": {
+        "fscrypt_registration": null,
+        "inlinecrypt_option": null,
+        "verity_registration": 1148
+      },
+      "btrfs_registration_or_policy_marker_in_tree": false,
+      "commit": "c0a5051a72853684b8d1badb447b68bed00a3f92",
+      "ext4": {
+        "fscrypt_registration": 5380,
+        "inlinecrypt_option": 1830,
+        "verity_registration": 5383
+      },
+      "f2fs": {
+        "fscrypt_registration": 4774,
+        "inlinecrypt_option": 242,
+        "verity_registration": 4777
+      },
+      "kernel": "6.6.165"
+    },
+    {
+      "arm64_gki_defconfig": {
+        "BTRFS_FS": "not selected",
+        "EXT4_FS": "y",
+        "F2FS_FS": "y",
+        "FS_ENCRYPTION": "y",
+        "FS_ENCRYPTION_INLINE_CRYPT": "y",
+        "FS_VERITY": "y"
+      },
+      "branch": "android15-6.6-lts",
+      "btrfs": {
+        "fscrypt_registration": null,
+        "inlinecrypt_option": null,
+        "verity_registration": 1148
+      },
+      "btrfs_registration_or_policy_marker_in_tree": false,
+      "commit": "560b5a4e0cc57d85e49216df185fb0e9c273b748",
+      "ext4": {
+        "fscrypt_registration": 5381,
+        "inlinecrypt_option": 1830,
+        "verity_registration": 5384
+      },
+      "f2fs": {
+        "fscrypt_registration": 4774,
+        "inlinecrypt_option": 242,
+        "verity_registration": 4777
+      },
+      "kernel": "6.6.166"
+    },
+    {
+      "arm64_gki_defconfig": {
+        "BTRFS_FS": "not selected",
+        "EXT4_FS": "y",
+        "F2FS_FS": "y",
+        "FS_ENCRYPTION": "y",
+        "FS_ENCRYPTION_INLINE_CRYPT": "y",
+        "FS_VERITY": "y"
+      },
+      "branch": "android16-6.12",
+      "btrfs": {
+        "fscrypt_registration": null,
+        "inlinecrypt_option": null,
+        "verity_registration": 963
+      },
+      "btrfs_registration_or_policy_marker_in_tree": false,
+      "commit": "e7bfa0cef142bfc8d0d7da32134301e3d6f80098",
+      "ext4": {
+        "fscrypt_registration": 5353,
+        "inlinecrypt_option": 1830,
+        "verity_registration": 5356
+      },
+      "f2fs": {
+        "fscrypt_registration": 4884,
+        "inlinecrypt_option": 263,
+        "verity_registration": 4887
+      },
+      "kernel": "6.12.122"
+    },
+    {
+      "arm64_gki_defconfig": {
+        "BTRFS_FS": "not selected",
+        "EXT4_FS": "y",
+        "F2FS_FS": "y",
+        "FS_ENCRYPTION": "y",
+        "FS_ENCRYPTION_INLINE_CRYPT": "y",
+        "FS_VERITY": "y"
+      },
+      "branch": "android16-6.12-lts",
+      "btrfs": {
+        "fscrypt_registration": null,
+        "inlinecrypt_option": null,
+        "verity_registration": 963
+      },
+      "btrfs_registration_or_policy_marker_in_tree": false,
+      "commit": "c3107f4a076a1f825f2e38c89df5769144ad493a",
+      "ext4": {
+        "fscrypt_registration": 5354,
+        "inlinecrypt_option": 1830,
+        "verity_registration": 5357
+      },
+      "f2fs": {
+        "fscrypt_registration": 4884,
+        "inlinecrypt_option": 263,
+        "verity_registration": 4887
+      },
+      "kernel": "6.12.123"
+    },
+    {
+      "arm64_gki_defconfig": {
+        "BTRFS_FS": "not selected",
+        "EXT4_FS": "y",
+        "F2FS_FS": "y",
+        "FS_ENCRYPTION": "y",
+        "FS_ENCRYPTION_INLINE_CRYPT": "y",
+        "FS_VERITY": "y"
+      },
+      "branch": "android17-6.18",
+      "btrfs": {
+        "fscrypt_registration": null,
+        "inlinecrypt_option": null,
+        "verity_registration": 970
+      },
+      "btrfs_registration_or_policy_marker_in_tree": false,
+      "commit": "48a0ac47d03ce38abba8ab9322d634389ab8a71c",
+      "ext4": {
+        "fscrypt_registration": 5387,
+        "inlinecrypt_option": 1801,
+        "verity_registration": 5390
+      },
+      "f2fs": {
+        "fscrypt_registration": 5314,
+        "inlinecrypt_option": 356,
+        "verity_registration": 5317
+      },
+      "kernel": "6.18.39"
+    },
+    {
+      "arm64_gki_defconfig": {
+        "BTRFS_FS": "not selected",
+        "EXT4_FS": "y",
+        "F2FS_FS": "y",
+        "FS_ENCRYPTION": "y",
+        "FS_ENCRYPTION_INLINE_CRYPT": "y",
+        "FS_VERITY": "y"
+      },
+      "branch": "android17-6.18-lts",
+      "btrfs": {
+        "fscrypt_registration": null,
+        "inlinecrypt_option": null,
+        "verity_registration": 970
+      },
+      "btrfs_registration_or_policy_marker_in_tree": false,
+      "commit": "8591b9b10dc02509971fa67932853ada7342e29a",
+      "ext4": {
+        "fscrypt_registration": 5406,
+        "inlinecrypt_option": 1809,
+        "verity_registration": 5409
+      },
+      "f2fs": {
+        "fscrypt_registration": 5314,
+        "inlinecrypt_option": 356,
+        "verity_registration": 5317
+      },
+      "kernel": "6.18.70"
+    },
+    {
+      "arm64_gki_defconfig": {
+        "BTRFS_FS": "not selected",
+        "EXT4_FS": "y",
+        "F2FS_FS": "y",
+        "FS_ENCRYPTION": "y",
+        "FS_ENCRYPTION_INLINE_CRYPT": "not selected",
+        "FS_VERITY": "y"
+      },
+      "branch": "android18-7.3",
+      "btrfs": {
+        "fscrypt_registration": null,
+        "inlinecrypt_option": null,
+        "verity_registration": 962
+      },
+      "btrfs_registration_or_policy_marker_in_tree": false,
+      "commit": "a382fd8665382458f59ac1c6ab4bc77c881d5930",
+      "ext4": {
+        "fscrypt_registration": 5498,
+        "inlinecrypt_option": 1869,
+        "verity_registration": 5501
+      },
+      "f2fs": {
+        "fscrypt_registration": 5322,
+        "inlinecrypt_option": 356,
+        "verity_registration": 5325
+      },
+      "kernel": "7.3.2"
+    },
+    {
+      "arm64_gki_defconfig": {
+        "BTRFS_FS": "not selected",
+        "EXT4_FS": "y",
+        "F2FS_FS": "y",
+        "FS_ENCRYPTION": "y",
+        "FS_ENCRYPTION_INLINE_CRYPT": "not selected",
+        "FS_VERITY": "y"
+      },
+      "branch": "android18-7.3-lts",
+      "btrfs": {
+        "fscrypt_registration": null,
+        "inlinecrypt_option": null,
+        "verity_registration": 962
+      },
+      "btrfs_registration_or_policy_marker_in_tree": false,
+      "commit": "eeb97cbfb69f326d2a90a3de6db6b4c7a95b3bf7",
+      "ext4": {
+        "fscrypt_registration": 5506,
+        "inlinecrypt_option": 1869,
+        "verity_registration": 5509
+      },
+      "f2fs": {
+        "fscrypt_registration": 5322,
+        "inlinecrypt_option": 356,
+        "verity_registration": 5325
+      },
+      "kernel": "7.3.6"
+    },
+    {
+      "arm64_gki_defconfig": {
+        "BTRFS_FS": "not selected",
+        "EXT4_FS": "y",
+        "F2FS_FS": "y",
+        "FS_ENCRYPTION": "y",
+        "FS_ENCRYPTION_INLINE_CRYPT": "not selected",
+        "FS_VERITY": "y"
+      },
+      "branch": "android-mainline",
+      "btrfs": {
+        "fscrypt_registration": null,
+        "inlinecrypt_option": null,
+        "verity_registration": 980
+      },
+      "btrfs_registration_or_policy_marker_in_tree": false,
+      "commit": "2b61eb911346e930d0453e4b405b52f6c17df1f1",
+      "ext4": {
+        "fscrypt_registration": 5498,
+        "inlinecrypt_option": 1869,
+        "verity_registration": 5501
+      },
+      "f2fs": {
+        "fscrypt_registration": 5187,
+        "inlinecrypt_option": 353,
+        "verity_registration": 5190
+      },
+      "kernel": "7.3.0"
+    }
+  ],
+  "device_support_certified": false,
+  "line_references": "fs/<driver>/super.c, 1-based; null means the specified marker was not found",
+  "schema": 1,
+  "type": "source inspection only"
+}
