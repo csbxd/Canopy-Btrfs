@@ -161,27 +161,92 @@ fn reject_parallel_and_low_space() {
     drop(locked);
     lab.write(b"retain this version", None);
     lab.run(&["policy", "none"]);
-    let big = lab.0.join("synthetic");
-    File::create(&big).unwrap().set_len(84 << 20).unwrap();
-    for id in ["big1", "big2", "file"] {
+    // Chunk allocation varies between fresh Btrfs images. Drive pressure
+    // from the observed budget, not a fixed number of successful imports.
+    let chunk = lab.0.join("chunk");
+    File::create(&chunk).unwrap().set_len(12 << 20).unwrap();
+    let mut fillers = Vec::new();
+    for i in 0..24 {
+        if lab.run(&["status"])["available"].as_u64().unwrap() < 80 << 20 {
+            break;
+        }
+        let id = format!("filler-{i}");
         let result = lab
-            .exec(&["replace", id])
-            .stdin(File::open(&big).unwrap())
+            .exec(&["put", &id])
+            .stdin(File::open(&chunk).unwrap())
             .output()
             .unwrap();
-        if id == "file" {
-            assert!(!result.status.success());
+        if !result.status.success() {
             assert!(String::from_utf8_lossy(&result.stderr).contains("os error 28"));
-        } else {
-            assert!(
-                result.status.success(),
-                "{}",
-                String::from_utf8_lossy(&result.stderr)
-            );
+            break;
+        }
+        fillers.push(id);
+    }
+    assert!(!fillers.is_empty());
+    let big = lab.0.join("synthetic");
+    File::create(&big).unwrap().set_len(96 << 20).unwrap();
+    let result = lab
+        .exec(&["replace", "file"])
+        .stdin(File::open(&big).unwrap())
+        .output()
+        .unwrap();
+    assert!(!result.status.success());
+    assert!(String::from_utf8_lossy(&result.stderr).contains("os error 28"));
+    assert_eq!(lab.read("current"), b"retain this version");
+    for id in fillers {
+        lab.run(&["remove", &id]);
+    }
+    lab.run(&["snapshot", "after cleanup"]);
+    lab.check();
+}
+
+#[test]
+fn branching_history_survives_repeated_restores() {
+    // Independent processes reopen the same image after every operation.
+    // The model below lives outside Btrfs and is the expected file content.
+    let lab = Lab::new();
+    let mut history: Vec<(String, String, Vec<u8>)> = Vec::new();
+    for round in 0usize..16 {
+        let method = ["zstd", "lzo", "zlib", "none"][round % 4];
+        lab.run(&["policy", method]);
+        let mut data = format!("轮次 {round} · 测试数据 {method}\n")
+            .repeat(4200)
+            .into_bytes();
+        data.extend((0..37 * round).map(|n| (n % 251) as u8));
+        lab.write(&data, None);
+        let title = format!("检查点 {round}");
+        let state = lab.run(&["snapshot", &title]);
+        let first = &state["snapshots"][0];
+        assert_eq!(first["label"], title);
+        assert_eq!(first["readOnly"], true);
+        history.push((
+            first["name"].as_str().unwrap().to_string(),
+            first["uuid"].as_str().unwrap().to_string(),
+            data.clone(),
+        ));
+        if round % 3 == 2 {
+            let (name, uuid, want) = &history[round / 3];
+            let out = lab.run(&["restore", name, uuid]);
+            let auto = &out["snapshots"][0];
+            assert_eq!(auto["label"], "恢复前自动快照");
+            assert_eq!(lab.read(auto["name"].as_str().unwrap()), data);
+            assert_eq!(&lab.read("current"), want);
+        }
+        if round % 4 == 3 {
+            lab.check();
         }
     }
-    assert_eq!(lab.read("current"), b"retain this version");
-    lab.run(&["remove", "big1"]);
-    lab.run(&["snapshot", "after cleanup"]);
+    // These snapshots include parents and descendants of writable clones.
+    for (key, _, wanted) in &history {
+        assert_eq!(&lab.read(key), wanted);
+    }
+    for (key, uuid, _) in history.iter().step_by(2) {
+        lab.run(&["drop", key, uuid]);
+    }
+    for (key, _, wanted) in history.iter().skip(1).step_by(2) {
+        assert_eq!(&lab.read(key), wanted);
+    }
+    let remaining = lab.run(&["status"]);
+    assert_eq!(remaining["snapshots"].as_array().unwrap().len(), 13);
     lab.check();
 }
