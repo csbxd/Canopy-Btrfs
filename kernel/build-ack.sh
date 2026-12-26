@@ -55,6 +55,10 @@ if [[ ! -e "$out/.config" ]]; then
               -e DMABUF_HEAPS_SYSTEM -e DRM_VIRTIO_GPU -e DRM_VIRTIO_GPU_KMS -e VIRTIO_VSOCKETS \
               -e ZRAM -e ZSMALLOC -e VIRTIO_NET -e BOOT_CONFIG -e RD_LZ4 \
               -e DEBUG_INFO_BTF -e EXT4_FS_SECURITY -e EROFS_FS -e FUSE_FS
+            if [[ ${CANOPY_FULL_ANDROID:-0} == 1 ]];then
+                "${conf[@]}" -e RUST -e ASHMEM -d AUTOFDO_CLANG -d ANDROID_BINDER_IPC_RUST \
+                    -d ANDROID_WRAPFD -d RUST_FW_LOADER_ABSTRACTIONS
+            fi
         fi
     fi
     make "${opts[@]}" olddefconfig
@@ -72,6 +76,10 @@ if [[ "${CANOPY_EXPERIMENT:-}" == dw-android ]]; then
         SECURITY_SELINUX DM_DEFAULT_KEY ANDROID_BINDER_IPC BLK_INLINE_ENCRYPTION_FALLBACK;do
         grep -qx "CONFIG_$k=y" "$out/.config" || { echo "Missing CONFIG_$k"; exit 1; }
     done
+fi
+if [[ "${CANOPY_EXPERIMENT:-}" == dw-android && ${CANOPY_FULL_ANDROID:-0} == 1 ]];then
+    grep -qx CONFIG_RUST=y "$out/.config"
+    grep -qx CONFIG_ASHMEM=y "$out/.config"
 fi
 make "${opts[@]}" Image
 if [[ "${CANOPY_EXPERIMENT:-}" = dw-* ]];then

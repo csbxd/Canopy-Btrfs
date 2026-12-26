@@ -103,3 +103,35 @@ cargo run --locked --example avd -- branch SDK.zip build/avd-branch \
 子卷号是本次观测值。程序按实际 ID、文件系统标识和父子 UUID 关系核验。测试产品的 fstab 在本模式不写死 subvol 参数，初次格式化预设 `@userdata` 为默认子卷。修改默认子卷不会换掉运行中的挂载，生效点是下次挂载。试用阶段还会核对 APK 管理程序是否拒绝把临时克隆当作正常的活动根。
 
 [选卷逻辑](../../native/src/avd_branch.rs)仅编入未启用 embedded 的 guest 构建。它限定测试内核、虚拟机启动标记、2 GiB 虚拟盘映射、预置测试文件和快照关系。没有从用户接收任意路径、设备名或子卷 ID 的接口。它保留三个子卷，未实现生产所需的开机失败自动回退、元数据版本协调或系统更新联动。使用此模式时，测试目录的 active 是唯一需要删除的主机子卷。
+
+## 完整 Android 桌面与凭据加密存储
+
+在相同的 Android 16 SDK 系统分区和 6.18.39 内核上又完成了两组完整冷启动。使用可显示桌面的独立产品配置，验收延长至 Android 报告启动完成、用户 0 已解锁、用户 0 的 CE 存储可用、SurfaceFlinger 与 Zygote 在运行、前台是 Launcher3。每次随后都要求正常卸载 /data 和关机。两组证据都保存了内核镜像摘要。
+
+| 用户数据 | 恢复方式 | 达到桌面 | 用户 0 CE | 正常卸载 |
+|---|---|---:|---:|---:|
+| [直接挂载 Btrfs](../../evidence/android/desktop-branch.json) | 同一 userdata 内的可写快照分支，选回原卷 | 5/5 | 5/5 | 5/5 |
+| [内层 F2FS](../../evidence/android/desktop-f2fs.json) | 关机后由宿主 Btrfs 创建整盘快照 | 5/5 | 5/5 | 5/5 |
+
+Btrfs 试用分支的第三版文件、原活动卷的第二版文件、只读快照的第一版文件分别通过字节验证。这组实验使用没有锁屏凭据的单一用户。它验证了同一组密钥下的解锁时序，没有验证 PIN、更换凭据、删除用户、工作资料、恢复出厂、硬件防回滚、掉电或 OTA。快照也没有包住独立的 metadata 分区。
+
+### 复现桌面测试
+
+在前述依赖外，还需包含 Rust 源码组件的编译器、bindgen、`lpmake`、`simg2img`、patchelf 以及支持 EROFS 的 `fsck.erofs`。本次使用原生 Linux ARM64、LLVM 22、Rust 1.99.0、bindgen 0.73.2、patchelf 0.19.3。桌面内核开启 Rust 版 Ashmem、系统 DMA 堆和 virtio-gpu。只在构建专用树时关闭样本引导优化，移除标准 Rust 编译器不接受的两项 Android 专用符号命名选项。不能给真实厂商模块配套使用。独立重建的配置与测试配置的 SHA-256 均为 `21b1cc73df75065e0752759e4cc6263c765ae05b3fd812c2f4af56412b56c4ef`。
+
+准备 [AOSP Cuttlefish](https://source.android.com/docs/devices/cuttlefish/get-started) 的 `aosp_cf_arm64_only_phone-userdebug` 构建 17174557 保留的原始镜像包。以下命令从仓库根目录执行。工作目录必须是新目录。
+
+```bash
+experimental/android/graphics-inputs.sh /path/to/aosp_cf_arm64_only_phone-img-17174557.zip build/cvd
+export CANOPY_CVD_VENDOR="$PWD/build/cvd/vendor"
+experimental/android/kernel.sh build/desktop desktop
+cargo build --locked --release --features guest --target aarch64-unknown-linux-musl
+cargo run --locked --example avd -- --desktop branch SDK.zip build/desktop-native \
+  build/desktop/obj Canopy-0.2.0-arm64-v8a.apk \
+  target/aarch64-unknown-linux-musl/release/canopy
+cargo run --locked --example avd -- --desktop f2fs SDK.zip build/desktop-f2fs build/desktop/obj
+```
+
+如使用 `cvd fetch`，可指定 `--default_build=17174557/aosp_cf_arm64_only_phone-userdebug --keep_downloaded_archives`。输入脚本校验 ZIP、vendor 分区、两个图形 APEX 和 mapper 的摘要。只把需要的客体组件用于本地测试。仓库和 APK 不含 SDK 或 Cuttlefish 文件。工具会为适配新图形组件而增加测试 vendor 的容量，检查每个逻辑分区的内容，重新验证虚拟机的 AVB 描述符与签名。SDK 系统分区保持原样。
+
+虚拟机用 [SwiftShader 软件渲染](https://source.android.com/docs/devices/cuttlefish/gpu)和 minigbm 分配显示缓冲区。QEMU virt 缺少金鱼模拟器的传感器通道，测试产品配置为无传感器。未连接网络，缺少蜂窝和蓝牙设备，相关 HAL 有重启记录。没有为此放宽 SELinux。达到桌面不代表所有外设服务健康，也未执行 CTS、VTS 或 GKI 认证。

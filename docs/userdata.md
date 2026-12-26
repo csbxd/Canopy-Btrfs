@@ -13,8 +13,8 @@
 | 应用私有卷 | 仅主动导入文件的独立镜像，位于应用内部存储 | 卷内活动子卷 | Android 应用 UID 下已验证，不要求 Root |
 | 内核实验卷 | 内核通过 loop 挂载的独立文件 | 卷内活动子卷 | 真机在 SELinux Enforcing 下验证了原生管理程序 |
 | 整卷直挂 | 目标为 userdata 的加密映射上建一个 Btrfs，活动子卷挂到 /data | 该子卷内的普通文件和目录 | QEMU 可挂载。未修改 ACK 的 Btrfs 缺少所需 FBE 接口 |
-| 外层 Btrfs，内层 F2FS | 外层管理整个内层块镜像，Android 看到 F2FS | 内层完全卸载后给外层子卷打快照 | [Android 16 虚拟盘](../evidence/android/avd36-f2fs.json)完成五次冷启动至用户 0 DE 初始化，未验证硬件封装密钥或完整桌面启动 |
-| 实验性 Btrfs fscrypt | 直接对 Btrfs 内的不同目录应用标准 v2 策略 | 加密子卷中的文件 | [定制 6.18 虚拟产品](../experimental/android/README.md)完成五次启动至用户 0 初始化、原生快照和压缩验证。设备优化标志仍不兼容 |
+| 外层 Btrfs，内层 F2FS | 外层管理整个内层块镜像，Android 看到 F2FS | 内层完全卸载后给外层子卷打快照 | [Android 16 虚拟盘](../evidence/android/desktop-f2fs.json)完成五次冷启动至桌面，用户 0 CE 可用，硬件封装未验证 |
+| 实验性 Btrfs fscrypt | 直接对 Btrfs 内的不同目录应用标准 v2 策略 | 加密子卷中的文件 | [定制 6.18 虚拟产品](../experimental/android/README.md)从原卷及其快照克隆启动至桌面。实机优化标志仍不兼容 |
 
 [Android 的文件系统支持说明](https://source.android.com/docs/core/architecture/android-kernel-file-system-support)列出了受支持的文件系统和有关 fscrypt、fs-verity、OTA 的限制。Btrfs 不在该列表。设备上市的 Android 版本、运行的框架版本、厂商 API 和内核分支可以不同。[ACK 分支说明](https://source.android.com/docs/core/architecture/kernel/android-common)与 [GKI 发布表](https://source.android.com/docs/core/architecture/kernel/gki-releases)说明了这种关系。
 

@@ -10,7 +10,7 @@ Canopy 是一款 ARM64 Android 应用，也是一个可复现的存储实验项�
   <img src="docs/screens/snapshots.png" width="31%" alt="只读快照与时间">
 </p>
 
-**虚拟整卷进展**　[Android 16 测试系统](experimental/android/README.md)已在实验 ACK 6.18.39 上将 `@userdata` 直接挂到 `/data`。五次冷启动均通过用户 0 设备加密存储初始化，APK 中的管理程序完成子卷快照、旧内容验证、压缩属性设置和快照删除。[另一组五轮测试](evidence/android/avd36-branch.json)全程使用同一份磁盘，从原生快照的可写克隆启动，再切回原卷。真机的硬件封装策略、完整解锁和 OTA 仍需另行验证。
+**虚拟整卷进展**　[Android 16 虚拟产品](experimental/android/README.md)已在定制的 Android 17 ACK 6.18.39 上把 Btrfs 直接挂到 `/data`。[五次完整冷启动](evidence/android/desktop-branch.json)使用同一份 userdata，从原生快照的可写克隆启动后切回原卷。每次都进入桌面，用户 0 的凭据加密存储可用，关机时正常卸载。[F2FS 分层对照](evidence/android/desktop-f2fs.json)也通过五轮。测试用户无锁屏密码。未验证手机硬件封装密钥、凭据变更或 OTA。
 
 ## 管理范围
 

@@ -392,3 +392,55 @@ fn native_branch_boot_does_not_restore_an_external_disk() {
         }
     }
 }
+
+#[test]
+fn native_and_layered_android_desktops_used_the_same_test_kernel() {
+    let branch = json("android/desktop-branch.json");
+    let f2fs = json("android/desktop-f2fs.json");
+    assert_eq!(branch["kernel_sha256"].as_str().unwrap().len(), 64);
+    assert_eq!(branch["kernel_sha256"], f2fs["kernel_sha256"]);
+    assert_eq!(branch["host_snapshot"], false);
+    assert_eq!(branch["disk_files"], 1);
+    assert!(f2fs["host_snapshot"].is_string());
+    for (kind, data, control) in [
+        ("btrfs", &branch, json("android/avd36-branch.json")),
+        ("f2fs", &f2fs, json("android/avd36-f2fs.json")),
+    ] {
+        assert_eq!(data["hardware_wrapped_key_tested"], false);
+        assert_eq!(data["full_android_boot_required"], true);
+        assert_eq!(data["metadata_in_snapshot"], false);
+        let runs = data["runs"].as_array().unwrap();
+        assert_eq!(runs.len(), 5);
+        for (i, run) in runs.iter().enumerate() {
+            assert_eq!(run["fs"], kind);
+            for k in [
+                "name",
+                "before_sha256",
+                "after_sha256",
+                "user0_de_policy",
+                "native_btrfs",
+            ] {
+                assert_eq!(run[k], control["runs"][i][k], "{k}");
+            }
+            for field in [
+                "fbe",
+                "metadata_encryption",
+                "userdata_dm_mapping",
+                "file_context_verified",
+                "init_user0",
+                "boot_completed_observed",
+                "ce_available_observed",
+                "clean_shutdown",
+                "selinux_enforcing",
+            ] {
+                assert_eq!(run[field], true, "{field}");
+            }
+            let f = &run["framework"];
+            assert_eq!(f["launcher"], "com.android.launcher3");
+            assert_eq!(f["user0"], "RUNNING_UNLOCKED");
+            assert_eq!(f["surfaceflinger"], "running");
+            assert_eq!(f["zygote"], "running");
+            assert_eq!(f["lock_credential"], false);
+        }
+    }
+}

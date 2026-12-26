@@ -66,6 +66,7 @@ impl Product {
             Path::new(env!("CARGO_MANIFEST_DIR")).join("experimental/android/virtual-product.sh");
         let log = fs::File::create_new("product.log")?;
         let status = Command::new("bash")
+            .env("CANOPY_FULL_ANDROID", if desktop() { "1" } else { "0" })
             .arg(script)
             .arg(&self.kernel)
             .arg(if branch { "branch" } else { self.name() })

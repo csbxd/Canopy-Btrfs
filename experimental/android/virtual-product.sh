@@ -9,6 +9,12 @@ obj=$(realpath "${1:?pass a dw-android build directory}")
 profile=${2:-btrfs}
 case "$profile" in btrfs|branch|f2fs) ;; *) exit 2;; esac
 out=$(pwd)
+vendor_size=97169408
+if [[ ${CANOPY_FULL_ANDROID:-0} == 1 ]];then
+    source "$here/graphics.sh"
+    for k in ASHMEM RUST DMABUF_HEAPS_SYSTEM; do grep -qx "CONFIG_$k=y" "$obj/.config"; done
+    vendor_size=142606336
+fi
 [[ -f arm64-v8a/ramdisk.img && -f system.img && ! -L system.img && ! -e kernel && ! -e product ]]
 [[ $(stat -c %s system.img) = 1898971136 ]]
 sha256sum -c "$here/sdk-files.sha256"
@@ -70,6 +76,7 @@ awk '
     END{if(loader!=1 || zram!=1) exit 1}' original.rc >init.ranchu.rc
 printf 'u:object_r:vendor_configs_file:s0\0' >label
 "${avb[@]}" erase_footer --image vendor.img
+if [[ ${CANOPY_FULL_ANDROID:-0} == 1 ]]; then prepare_virtual_graphics; fi
 cat >debugfs.txt <<'COMMANDS'
 rm /etc/init/hw/init.ranchu.rc
 write init.ranchu.rc /etc/init/hw/init.ranchu.rc
@@ -92,7 +99,7 @@ debugfs -R 'ea_list etc/fstab.ranchu' vendor.img 2>/dev/null |grep 'vendor_confi
 e2fsck -fn vendor.img >fsck.log 2>&1
 # Fresh SHA-256 tree. Optional FEC is omitted on the virtual test disk.
 "${avb[@]}" add_hashtree_footer --image vendor.img --partition_name vendor \
-    --partition_size 97169408 --hash_algorithm sha256 --do_not_generate_fec
+    --partition_size "$vendor_size" --hash_algorithm sha256 --do_not_generate_fec
 # Keep the first legacy LZ4 frame with the actual Android init. The new
 # vendor ramdisk contains the first-stage fstab. Virtio is built in.
 head -c 1991378 "$out/arm64-v8a/ramdisk.img" >ramdisk.lz4
@@ -124,9 +131,13 @@ addition=$("${avb[@]}" info_image --image system.img |awk '/^VBMeta size:/ {prin
 cat ramdisk.lz4 vendor.cpio.lz4 > "$out/ramdisk"
 printf 'androidboot.vbmeta.size = "%s"\nandroidboot.vbmeta.hash_alg = "sha256"\nandroidboot.vbmeta.digest = "%s"\n' "$((len+addition))" "$digest" > "$out/verified.cfg"
 cp --reflink=auto "$out/system.img" system-virtual.img
-dd if=vendor.img of=system-virtual.img bs=1M seek="$(((4096+2904064)/2048))" conv=notrunc status=none
+if [[ ${CANOPY_FULL_ANDROID:-0} == 1 ]];then
+    pack_virtual_super
+else
+    dd if=vendor.img of=system-virtual.img bs=1M seek="$(((4096+2904064)/2048))" conv=notrunc status=none
+fi
 dd if=vbmeta.img of=system-virtual.img bs=1M seek=1 conv=notrunc,sync status=none
-cmp -n 97169408 -i "0:$(((4096+2904064)*512))" vendor.img system-virtual.img
+cmp -n "$vendor_size" -i "0:$(((4096+2904064)*512))" vendor.img system-virtual.img
 cmp -n "$len" -i 0:1048576 vbmeta.img system-virtual.img
 # Keep the SDK package pristine. Replace only the newly extracted working copy.
 mv system-virtual.img "$out/system.img"

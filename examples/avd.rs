@@ -151,6 +151,40 @@ fn has_init(text: &str) -> bool {
         .any(|l| l.contains("cryptfs init_user0") && l.contains("exited with status 0 "))
         && text.contains("starting service 'zygote'")
 }
+fn desktop() -> bool {
+    Path::new("desktop.enabled").is_file()
+}
+
+// The disposable SDK user has no lock credential. Check the framework and
+// launcher as well as properties. The console is a virtio serial device, so
+// send command service stdio through a pipe rather than passing hvc fds.
+fn await_desktop(s: &mut UnixStream) -> Result<Value> {
+    let start = Instant::now();
+    loop {
+        let services = guest(
+            s,
+            "getprop sys.boot_completed; getprop sys.user.0.ce_available; getprop init.svc.surfaceflinger; getprop init.svc.zygote",
+        )?;
+        if services == "1\ntrue\nrunning\nrunning" {
+            let status = guest(s, "am get-started-user-state 0 </dev/null 2>&1 | cat")?;
+            let foreground = guest(
+                s,
+                "dumpsys activity activities </dev/null 2>&1 | grep topResumedActivity | head -1",
+            )?;
+            if status == "RUNNING_UNLOCKED" && foreground.contains("com.android.launcher3/") {
+                return Ok(
+                    json!({"launcher":"com.android.launcher3","user0":status,"surfaceflinger":"running","zygote":"running","lock_credential":false}),
+                );
+            }
+        }
+        require(
+            start.elapsed() < Duration::from_secs(155),
+            &format!("desktop not ready: {services:?}"),
+        )?;
+        sleep(Duration::from_secs(1));
+    }
+}
+
 fn boot(name: &str, disk: &str) -> Result<(Vm, UnixStream)> {
     mkdir(name)?;
     for path in ["kernel", "test.initrd", "system.img", "metadata.raw", disk] {
@@ -159,7 +193,11 @@ fn boot(name: &str, disk: &str) -> Result<(Vm, UnixStream)> {
             "VM input must be a regular file",
         )?;
     }
-    let mut vm=Vm(Command::new("qemu-system-aarch64").args([
+    let mut machine = Command::new("qemu-system-aarch64");
+    if desktop() {
+        machine.args(["-global", "virtio-mmio.force-legacy=false"]);
+    }
+    let mut vm=Vm(machine.args([
         "-machine","virt,gic-version=3,highmem=off","-cpu","host","-accel","kvm","-smp","2","-m","3072",
         "-no-reboot","-nodefaults","-display","none","-nic","none","-monitor","none",
         "-serial",&format!("file:{name}/console.txt"),"-kernel","kernel","-initrd","test.initrd",
@@ -355,6 +393,11 @@ fn stage(
                 &format!("{directory} user 0 policy: expected {expected}, observed {observed}"),
             )?;
         }
+        let framework = if desktop() {
+            Some(await_desktop(&mut shell)?)
+        } else {
+            None
+        };
         let native = if fs_type == "btrfs" {
             Some(direct::check(&mut shell, name, &kernel, fields[3])?)
         } else {
@@ -367,6 +410,10 @@ fn stage(
             "selinux_enforcing":true,"file_context_verified":true,"init_user0":true,
             "boot_completed_observed":boot_completed,"ce_available_observed":ce,
             "before_sha256":before,"after_sha256":after});
+        if let Some(observed) = framework {
+            require(boot_completed && ce, "lost boot or CE state")?;
+            row["framework"] = observed;
+        }
         if let Some(test) = native {
             row["native_btrfs"] = test;
         }
@@ -434,7 +481,11 @@ fn matrix(fs_type: &str) -> Result<Value> {
     )
 }
 fn main() -> Result<()> {
-    let args: Vec<_> = env::args_os().skip(1).collect();
+    let mut args: Vec<_> = env::args_os().skip(1).collect();
+    let full = args.first().is_some_and(|v| v == "--desktop");
+    if full {
+        args.remove(0);
+    }
     let (archive, output, product) = match &args[..] {
         [profile, archive, output] if profile == "ext4" || profile == "reject" => {
             (archive, output, None)
@@ -457,6 +508,9 @@ fn main() -> Result<()> {
             ));
         }
     };
+    if full {
+        require(product.is_some(), "--desktop requires the virtual product")?;
+    }
     let archive = PathBuf::from(archive).canonicalize()?;
     verify_sdk(&archive)?;
     mkdir(output)?;
@@ -465,13 +519,16 @@ fn main() -> Result<()> {
         run("stat", &["-f", "-c", "%T", "."])? == "btrfs",
         "choose a Btrfs host directory",
     )?;
+    if full {
+        fs::write("desktop.enabled", b"require the framework and CE")?;
+    }
     extract(&archive)?;
     run("btrfs", &["subvolume", "create", "active"])?;
     run(
         "btrfs",
         &["property", "set", "active", "compression", "zstd"],
     )?;
-    let result = if let Some(product) = product {
+    let mut result = if let Some(product) = product {
         let branch = args[0] == "branch";
         product.prepare(branch)?;
         if branch {
@@ -488,6 +545,12 @@ fn main() -> Result<()> {
             matrix("ext4")?
         }
     };
+    if full {
+        result["full_android_boot_required"] = json!(true);
+        result["kernel_sha256"] = json!(sha(Path::new("kernel"))?);
+        result["cuttlefish_graphics_build"] = json!("17174557");
+        result["physical_hardware_tested"] = json!(false);
+    }
     fs::write("result.json", serde_json::to_string_pretty(&result)? + "\n")?;
     eprintln!("Virtual storage assertions passed. See result.json");
     Ok(())
