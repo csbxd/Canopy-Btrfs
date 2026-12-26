@@ -1,0 +1,6 @@
+* text=auto
+*.rs text eol=lf
+*.sh text eol=lf
+*.config text eol=lf
+# Unified diffs preserve source indentation after a leading context marker.
+*.patch text eol=lf whitespace=-trailing-space,-space-before-tab

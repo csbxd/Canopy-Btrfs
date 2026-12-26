@@ -1,0 +1,12 @@
+--- a/fs/btrfs/inode.c
++++ b/fs/btrfs/inode.c
+@@ -1139,6 +1139,9 @@
+ 	extent_clear_unlock_delalloc(inode, start, end,
+ 			NULL, &cached, EXTENT_LOCKED | EXTENT_DELALLOC,
+ 			PAGE_UNLOCK | PAGE_START_WRITEBACK);
++	/* Pass the same fscrypt extent context as the encoded write path. */
++	fscrypt_set_bio_crypt_ctx_from_extent(&async_extent->cb->bbio.bio,
++					      ordered->fscrypt_info, 0, GFP_NOFS);
+ 	btrfs_submit_bbio(&async_extent->cb->bbio, 0);
+ 	async_extent->cb = NULL;
+ 

@@ -187,6 +187,17 @@ pub fn experiment() -> Result<Value> {
 /// The two policies are separate test directories. Never change the policy
 /// on an existing directory, and never treat the standard profile as proof
 /// that a device-specific storage policy is compatible.
+fn key_status(dir: &Fd, id: &[u8; 16], expected: u32) -> Result<()> {
+    // FS_IOC_GET_ENCRYPTION_KEY_STATUS only returns state, never key data.
+    let mut arg = [0u8; 128];
+    put32(&mut arg, 0, 2);
+    arg[8..24].copy_from_slice(id);
+    unsafe { dir.ioctl(0xc080661a, &mut arg) }?;
+    if u32at(&arg, 64) != expected {
+        return Err(bad("unexpected synthetic key status"));
+    }
+    Ok(())
+}
 pub fn native_experiment() -> Result<Value> {
     if std::process::id() != 1 || !Path::new("/canopy-guest").is_file() {
         return err(libc::EPERM);
@@ -210,6 +221,12 @@ pub fn native_experiment() -> Result<Value> {
     let first = SyntheticKey::fresh()?;
     let second = SyntheticKey::fresh()?;
     let id = first.add(&v.data)?;
+    let other = second.add(&v.data)?;
+    if other == id {
+        return Err(bad("independent test keys expected"));
+    }
+    key_status(&v.data, &id, 2)?;
+    key_status(&v.data, &other, 2)?;
     v.data.mkdir("policy-probe")?;
     let profile = set_policy(&v.data.dir("policy-probe")?, id, 0x0a);
     let profile_errno = profile
@@ -218,7 +235,7 @@ pub fn native_experiment() -> Result<Value> {
         .and_then(std::io::Error::raw_os_error);
     println!("CANOPY_NATIVE PAD_16 + IV_INO_LBLK_64 errno={profile_errno:?}");
     let sample = b"Android data on Btrfs. Example. ".repeat(131072);
-    for (domain, identifier) in [("device", id), ("credential", second.add(&v.data)?)] {
+    for (domain, identifier) in [("device", id), ("credential", other)] {
         v.data.mkdir(domain)?;
         let dir = v.data.dir(domain)?;
         set_policy(&dir, identifier, 2).ctx("set standard v2 policy")?;
@@ -233,6 +250,13 @@ pub fn native_experiment() -> Result<Value> {
         println!("CANOPY_NATIVE {domain} file verified");
     }
     let usage = v.data.dir("device")?.reader("安卓测试.txt")?.measure()?;
+    if usage.extents == 0
+        || usage.encrypted_extents != usage.extents
+        || usage.encoded != sample.len() as u64
+        || usage.methods != 8
+    {
+        return Err(bad("expected encrypted Zstd file extents"));
+    }
     let (name, snap) = v.save("offline-check")?;
     let live = v.data.dir("credential")?;
     live.unlink("安卓测试.txt")?;
@@ -255,9 +279,14 @@ pub fn native_experiment() -> Result<Value> {
     if top.dir(DATA)?.info()?.uuid != data.info()?.uuid {
         return Err(bad("remounted source identity"));
     }
+    key_status(&data, &id, 1)?;
+    key_status(&data, &other, 1)?;
     first.add(&data)?;
+    key_status(&data, &id, 2)?;
+    key_status(&data, &other, 1)?;
     check(data.dir("device")?.reader("安卓测试.txt")?, &sample)?;
     second.add(&data)?;
+    key_status(&data, &other, 2)?;
     check(
         data.dir("credential")?.reader("安卓测试.txt")?,
         b"generation two",
@@ -289,11 +318,11 @@ pub fn native_experiment() -> Result<Value> {
     img.sync_all()?;
     Ok(
         json!({"mount":MNT,"kernel":fs::read_to_string("/proc/sys/kernel/osrelease")?.trim(),
-        "experimental_fscrypt":"v7","fs":"btrfs","standard_v2_roundtrip":true,
+        "experimental_fscrypt":true,"key_lifecycle_verified":true,"fs":"btrfs","standard_v2_roundtrip":true,
         "android_iv_ino_lblk_64_accepted":profile.is_ok(),"android_iv_ino_lblk_64_errno":profile_errno,
         "wrapped_key_tested":false,"hardware_inline_tested":false,"two_synthetic_keys":true,
         "snapshot_after_remount":true,"writable_clone":true,"read_only_errno":denied,
         "encrypted_file":{"logical":usage.logical,"referenced":usage.stored,
-          "encoded":usage.encoded,"methods":usage.methods}}),
+          "encrypted_extents":usage.encrypted_extents,"extents":usage.extents,"encoded":usage.encoded,"methods":usage.methods}}),
     )
 }

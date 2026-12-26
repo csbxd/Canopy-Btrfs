@@ -43,6 +43,8 @@ pub struct Usage {
     pub encoded: u64,
     pub extents: u64,
     pub methods: u32,
+    #[cfg(feature = "guest")]
+    pub encrypted_extents: u64,
 }
 impl Usage {
     pub fn add(&mut self, x: &Self) {
@@ -221,6 +223,10 @@ fn parse_items(mut b: &[u8], count: u32, ino: u64, mut next: u64, u: &mut Usage)
                 .ok_or_else(|| bad("size overflow"))?;
         }
         u.methods |= 1u32.checked_shl(method as u32).unwrap_or(0);
+        #[cfg(feature = "guest")]
+        if item[17] == 1 {
+            u.encrypted_extents += 1;
+        }
         u.extents += 1;
         b = &b[len..];
     }
