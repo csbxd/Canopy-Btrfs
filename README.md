@@ -2,7 +2,7 @@
 
 Canopy 是一款 ARM64 Android 应用，也是一个可复现的存储实验项目。默认在应用私有镜像里运行 Linux 6.18 的 Btrfs 实现，无需 Root。可以导入、导出、创建只读快照、单文件恢复、整卷恢复、透明压缩、重写压缩、reflink 快速复制，也可将私有卷从 512 MiB 扩容至 4 GiB。
 
-[整卷接管研究](docs/userdata.md) · [下载发布版](https://github.com/csbxd/Canopy-Btrfs/releases) · [使用与构建](app/README.md) · [Android 设备测试](evidence/device/app.md) · [内核实验](kernel/README.md) · [应用 UID 回归测试](tests/android/README.md)
+[整卷接管研究](docs/userdata.md) · [下载 APK](https://github.com/csbxd/Canopy-Btrfs/releases/download/v0.2.0/Canopy-0.2.0-arm64-v8a.apk) · [完整源码与校验](https://github.com/csbxd/Canopy-Btrfs/releases/tag/v0.2.0) · [使用与构建](app/README.md) · [Android 设备测试](evidence/device/app.md) · [内核实验](kernel/README.md) · [应用 UID 回归测试](tests/android/README.md)
 
 <p align="center">
   <img src="docs/screens/overview.png" width="31%" alt="卷概览与透明压缩">
@@ -28,6 +28,12 @@ Canopy 是一款 ARM64 Android 应用，也是一个可复现的存储实验项�
 - [真机原生实测](evidence/device/README.md) 与 [QEMU 测试](evidence/qemu) 区分 Android 原生挂载、模拟的 /data、独立镜像和实际整机迁移。
 - [实验性原生 fscrypt 验证](experimental/README.md) 仅面向一次性客体，不包含在 APK 或手机测试内核中。
 - [实验配置](kernel/btrfs.config) 仅供自建测试内核使用。系统可挂载 Btrfs 并不意味着 Android 可以安全地把它用作 `/data`。
+
+## 实测报告
+
+九条版本化分支均已完成 4 KiB 页的 ARM64 QEMU 挂载、只读快照、离线选卷回退、F2FS 分层以及合成 dm-default-key 验证。[元数据加密对照](evidence/metadata)只使用一次性测试密钥。设备实际要求的硬件封装和 IV 策略未被实验移植支持。请勿将任何开发内核当作量产 ROM 的替换镜像。
+
+使用 Python 3 和 markdown-it-py 运行 `python3 tools/report.py`，可在 build/Canopy-report.html 生成带有页大小筛选、压缩对照图和源码链接的离线报告。
 
 ## 复跑源码核对
 

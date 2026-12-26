@@ -1,0 +1,195 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light">
+<title>Canopy · Android GKI 与 Btrfs 整卷实测</title>
+<style>
+:root{--bg:#f4f6f1;--paper:#fff;--fg:#142e28;--muted:#536963;--green:#135c4a;--pale:#e1eee5;--line:#dce7df;--rust:#9a4526;--lime:#c4f2a4}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.75 system-ui,-apple-system,"Noto Sans CJK SC","Microsoft YaHei",sans-serif}
+main,header,footer{width:min(1120px,93%);margin:auto}
+a{color:var(--green);text-underline-offset:4px}a:hover{color:var(--rust)}
+header,nav,.row,.legend,.metric{display:flex;align-items:center;gap:16px}
+header{padding:19px 0;justify-content:space-between}
+nav{justify-content:flex-end;flex-wrap:wrap;font-size:14px}
+nav a{text-decoration:none;color:var(--muted)}
+.brand{display:flex;align-items:center;gap:9px;font-size:23px;font-weight:800;letter-spacing:-.7px}
+.brand svg{background:#13483d;border-radius:13px}
+h1,h2,h3,p{margin:0}h1{font-size:clamp(26px,3.3vw,44px);line-height:1.35;font-weight:750;letter-spacing:-1.3px}
+h2{font-size:clamp(22px,2.2vw,29px);line-height:1.35;font-weight:750;letter-spacing:-.4px}
+h3{font-size:19px;line-height:1.5}
+.hero{position:relative;overflow:hidden;background:linear-gradient(111deg,#0a3b30,#206650);border-radius:26px;color:#fff;padding:clamp(24px,4.4vw,52px)}
+.hero:after{position:absolute;content:"";top:-98px;right:-100px;width:400px;height:460px;background:repeating-radial-gradient(ellipse,#b3ea931f 0 1px,transparent 2px 14px);border-radius:64% 44% 65% 48%;transform:rotate(-17deg);pointer-events:none}
+.hero>*{position:relative;z-index:1}
+.hero p{max-width:755px;margin-top:17px;color:#ddf3e5;font-size:17px}
+.eyebrow{font-weight:720;color:var(--lime);font-size:13px;letter-spacing:2px;margin-bottom:13px}
+.actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:24px}
+.actions a{font-weight:700;border-radius:11px;background:var(--lime);padding:9px 17px;text-decoration:none;font-size:14px;color:#113f2f}
+.actions a+ a{background:#ffffff18;color:#e9fff1;border:1px solid #ffffff30}
+section{margin-top:26px;background:var(--paper);padding:clamp(18px,3vw,33px);border-radius:22px;scroll-margin:12px}
+section>p,.muted,details{color:var(--muted);font-size:15px}
+section>p{margin-top:10px;max-width:940px}
+section ol,section ul{padding-left:1.5em}
+section li+li{margin-top:9px}
+.overflow{overflow:auto;border-radius:13px;margin:17px 0;border:1px solid var(--line)}
+table{border-collapse:collapse;width:100%;font-size:14px;line-height:1.6;min-width:655px;font-variant-numeric:tabular-nums}
+td,th{padding:12px 14px;text-align:left;vertical-align:top}th{background:#edf3ee;color:#36574c;white-space:nowrap;font-weight:650}
+td{border-top:1px solid var(--line)}tbody tr:nth-child(even){background:#fafcf9}
+td:first-child{font-weight:620}
+code,pre,.mono{font-family:ui-monospace,"DejaVu Sans Mono",monospace;font-variant-numeric:tabular-nums}
+code{color:#135542;font-size:.92em;overflow-wrap:anywhere}
+pre{background:#122c26;overflow:auto;color:#edfff4;font-size:13px;border-radius:14px;padding:19px;line-height:1.65}
+pre code{color:inherit}
+details{margin-top:15px}summary{cursor:pointer;font-weight:650;color:var(--green)}
+.grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px;margin-top:22px}
+.cell{background:#f0f5ef;border-radius:15px;padding:18px}
+.cell b{display:block;font-size:18px;color:var(--green);margin-bottom:5px}
+.cell span{font-size:14px;color:var(--muted)}
+.row{justify-content:space-between;flex-wrap:wrap}
+.controls{display:inline-flex;flex-wrap:wrap;gap:4px;background:#f0f4f0;padding:4px;border-radius:12px}
+button{font:inherit;cursor:pointer;border:none;background:transparent;font-size:13px;font-weight:650;color:var(--green);border-radius:9px;padding:7px 14px}
+button[aria-pressed=true]{background:var(--green);color:#fff}
+button:focus-visible,a:focus-visible,summary:focus-visible{outline:3px solid #e89344;outline-offset:3px}
+#matrix{min-width:825px}#matrix td,#matrix th{padding:11px 10px}
+#matrix td:first-child{font-size:13px;white-space:nowrap}
+#matrix tr:last-child td{border-bottom:0}
+.yes,.no,.neutral{color:var(--green);font-weight:650}.no{color:var(--rust)}.neutral{color:var(--muted)}
+#matrix tbody tr:hover{background:#eef6eb}
+#matrix tbody tr.selected{background:#e7f1e6}
+#matrix button{text-align:left;padding:1px 5px;text-decoration:underline;text-underline-offset:4px;font-size:13px}
+#case{background:#f1f6ef;border-radius:14px;padding:18px 20px;font-size:14px}
+#case p{color:var(--muted);margin:5px 0}
+#case strong{font-size:16px}
+#case pre{max-height:440px}
+#case a{margin-right:18px;font-weight:650}
+.legend{font-size:13px;justify-content:space-between;flex-wrap:wrap;color:var(--muted);gap:7px;margin-top:12px}
+.metric{margin-top:15px;gap:13px;font-size:14px;font-weight:650}
+.metric>div{flex:1;background:#edf3ee;border-radius:7px;height:22px;overflow:hidden}
+.metric i{display:block;height:100%;background:#42896d;border-radius:7px}
+.metric:first-child i{background:#a6bcb1}.metric:last-child i{background:#135c4a}
+.metric span:first-child{width:64px}.metric span:last-child{width:144px;text-align:right;font-variant-numeric:tabular-nums}
+.callout{margin-top:21px;padding:14px 19px;border-left:4px solid #498764;background:#f2f7f0;color:#24493b;font-size:15px}
+.experiments b{font-size:16px}
+.screens{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:22px;margin-top:22px}
+.screens img{width:100%;border:1px solid var(--line);border-radius:16px}
+article{overflow-wrap:anywhere}
+article h2{border-top:1px solid var(--line);margin-top:34px;padding-top:27px;font-size:23px}
+article h2:first-child{border:0;margin:0;padding:0}
+article h3{margin:26px 0 0}
+article p,article ol,article ul{margin-top:14px;color:#28443c;font-size:15px;max-width:990px}
+article td:first-child{min-width:145px}
+footer{padding:24px 0 42px;font-size:13px;color:var(--muted)}
+@media(max-width:720px){header{align-items:flex-start}.brand{font-size:20px}.brand svg{width:33px;height:33px}nav{font-size:12px;gap:5px 13px}main,header,footer{width:94%}.grid{grid-template-columns:1fr;gap:9px}.hero p{font-size:15px}.screens{gap:7px}.screens img{border-radius:8px}.metric{font-size:12px;gap:6px}.metric span:last-child{width:116px}.metric span:first-child{width:50px}section{margin-top:15px}#case{padding:13px}h1{letter-spacing:0}.row{gap:11px}button{padding:7px 9px}pre{font-size:12px}.actions a{padding:8px 12px}}
+@media print{body{background:#fff}header nav,.actions,.controls,details{display:none}section{margin:12px 0;padding:0}main,header,footer{width:100%}.hero{background:#fff;color:#172e29;padding:17px 0}.eyebrow,.hero p{color:#24604c}.hero:after{display:none}article h2{break-after:avoid}.overflow{overflow:visible}table,#matrix{font-size:10px;min-width:0}#matrix button{font-size:10px}tr{break-inside:avoid}.grid{break-inside:avoid}.screens{max-width:620px}pre{white-space:pre-wrap;background:#eef4ee;color:#203b32}}
+</style>
+</head>
+<body>
+<header>
+<div class="brand"><svg viewBox="0 0 64 64" width="40" height="40" aria-hidden="true"><path d="M30 30C15 30 11 24 11 12Q30 12 30 30" fill="#c7f499"/><path d="M33 39Q32 14 54 14Q54 36 33 39" fill="#f8ffed"/><path d="M32 53V31M32 46L15 36M32 51L48 43" fill="none" stroke="#fff" stroke-linecap="round" stroke-width="4"/><circle cx="15" cy="36" r="4" fill="#c7f499"/><circle cx="48" cy="43" r="4" fill="#c7f499"/></svg>Canopy</div>
+<nav><a href="#matrix-section">版本矩阵</a><a href="#bytes">透明压缩</a><a href="#crypt">加密测试</a><a href="#rom">移植报告</a></nav>
+</header>
+<main>
+<div class="hero">
+<div class="eyebrow">ANDROID  /  GKI  /  BTRFS</div>
+<h1>Android GKI 上的 Btrfs<br>整卷挂载与加密验证</h1>
+<p>RMX3701 已用临时内核验证 Btrfs，系统仍运行在原有的加密 F2FS 上。Canopy 默认使用免 Root 私有卷。实验内核支持的标准加密策略与该机的硬件要求仍有差距。</p>
+<div class="actions"><a href="https://github.com/csbxd/Canopy-Btrfs/releases/tag/v0.2.0">获取 Android 应用</a><a href="https://github.com/csbxd/Canopy-Btrfs">查看完整源码</a></div>
+</div>
+<div class="grid">
+<div class="cell"><b>真机 · 5.10.276</b><span>只从内存启动一次。活动 boot 分区摘要不变，屏幕修复正常，SELinux 保持 Enforcing。</span></div>
+<div class="cell"><b id="case-count">ARM64 客体</b><span>独立测试子卷直挂与 F2FS 镜像。测量文件系统能力，客体运行 Linux 测试程序，不包含完整 Android 框架。</span></div>
+<div class="cell"><b>系统 /data · 保留</b><span>普通应用只接触主动导入的文件。管理系统卷需要预装 Btrfs 与专用管理挂载点。</span></div>
+</div>
+<section id="matrix-section">
+<div class="row"><h2>各分支能做到什么</h2><div class="controls" id="page-controls"><button data-page="0" aria-pressed="true">全部</button><button data-page="4096" aria-pressed="false">4 KiB 页</button><button data-page="16384" aria-pressed="false">16 KiB 页</button></div></div>
+<p>这些是从各分支 gki_defconfig 衍生、启用 Btrfs 的测试内核。下表不含外部 fscrypt 移植。选择分支名可查看原始返回码和源码链接。</p>
+<div class="overflow">
+<table id="matrix"><thead><tr><th>ACK 分支</th><th>页大小</th><th>只读快照</th><th>离线回退</th><th>fscrypt 查询</th><th>fs-verity</th><th>项目 ID</th><th>casefold</th><th>分层恢复</th><th>DM 重建</th></tr></thead><tbody></tbody></table>
+</div>
+<div id="case" aria-live="polite"></div>
+<div class="legend"><span>ENOTTY 表示该文件系统没有实现此次策略查询接口。</span><span>DM 重建额外测试 dm-default-key 映射。各项均使用合成密钥，不涉及真实 KeyMint。</span></div>
+</section>
+<section id="bytes">
+<div class="row"><h2>压缩效果取决于内容</h2><div class="controls" id="data-controls"><button data-file="corpus.txt" aria-pressed="true">变化日志</button><button data-file="corpus.gz" aria-pressed="false">已压缩的 gzip 包</button></div></div>
+<p id="corpus-intro"></p><div id="bars"></div><p id="corpus-detail" aria-live="polite" class="callout"></p>
+<div class="legend"><span>按文件区段计算，排除元数据和共享空间去重。每个输入均导出后逐字节核对。</span><a href="https://github.com/csbxd/Canopy-Btrfs/blob/main/evidence/device/compression.json">原始测量</a></div>
+</section>
+<section id="crypt">
+<h2>实验内核中的加密与快照</h2>
+<p>在 Btrfs 上启用标准 fscrypt v2，写入 4 MiB Zstd 样本，创建快照和可写克隆。完全卸载，再挂载后分别装载两把临时密钥，核对当前、快照、克隆三个版本。</p>
+<div class="overflow"><table><thead><tr><th>客体内核</th><th>双密钥</th><th>已加密区段</th><th>区段占用</th><th>重挂后读回</th><th>IV_INO_LBLK_64</th></tr></thead><tbody id="experiments"></tbody></table></div>
+<p class="callout"><strong>不可直接迁移手机。</strong> 设备所需的优化标志返回 EINVAL。所有测试都没有验证真实硬件封装密钥、UFS 密钥槽或 Android 凭据解锁，不能据此更改手机加密参数。</p>
+</section>
+<section id="app">
+<h2>同一个应用，三种存储范围</h2>
+<p>默认私有卷只操作导入的副本。授权 Root 后可使用设备内核上的独立实验卷。系统卷入口在 F2FS 上拒绝操作，已配置的 Btrfs 系统卷也不开放在线整卷恢复。</p>
+<div class="screens"><img src="@@OVERVIEW@@" alt="应用私有卷概览与压缩策略"><img src="@@FILES@@" alt="文件的实际压缩和区段引用"><img src="@@SNAPSHOTS@@" alt="可浏览的只读快照"></div>
+<div class="legend"><span>界面取自 RMX3701 上独立的测试包，仅包含合成数据。</span><a href="https://github.com/csbxd/Canopy-Btrfs/blob/main/app/README.md">使用与构建</a></div>
+</section>
+<section id="rom"><article>@@ARTICLE@@</article></section>
+</main>
+<footer>Canopy · 设备与客体实测报告。页面本身无需联网，源码和参考资料链接在浏览器中打开。测试版本见各分支的固定提交。</footer>
+<script type="application/json" id="results">@@EVIDENCE@@</script>
+<script>
+"use strict";
+const data=JSON.parse(document.getElementById("results").textContent);
+const $=s=>document.querySelector(s);
+const base="https://github.com/csbxd/Canopy-Btrfs/blob/main/evidence/";
+function node(tag,txt,cls){const n=document.createElement(tag);if(txt!==undefined)n.textContent=txt;if(cls)n.className=cls;return n}
+function bytes(n){return n>=1048576&&n%1048576===0?(n/1048576)+" MiB":(n/1024).toLocaleString("zh-CN",{maximumFractionDigits:1})+" KiB"}
+function val(tr,b,yes="通过",no="不支持"){tr.append(node("td",b===null?"未测":b?yes:no,b===null?"neutral":b?"yes":"no"))}
+function link(href,label){const a=node("a",label);a.href=href;return a}
+function activate(row,tr){
+ document.querySelectorAll("#matrix tr").forEach(n=>n.classList.toggle("selected",n===tr));
+ const pane=$("#case"),d=row.direct,c=d.capabilities;
+ pane.replaceChildren(node("strong",d.kernel+"   ·   "+(d.page_size/1024)+" KiB"));
+ pane.append(node("p","只读写入 errno "+d.readonly_errno+"，策略查询 errno "+c.fscrypt_policy_errno+"，fs-verity errno "+(c.fsverity_errno??"无")+"，项目 ID 设置 errno "+(c.fssetxattr_errno??"无")+"，casefold 设置 errno "+(c.casefold_errno??"无")+"。"+(d.live_delete_by_id?"按子卷 ID 删除可用。":"系统卷禁止按名称回退删除。")));
+ const branch=row.ref.replace(/-16k$/,"");
+ pane.append(link("https://android.googlesource.com/kernel/common/+/"+data.refs[branch]+"/arch/arm64/configs/gki_defconfig","锁定的内核源码"));
+ pane.append(link(base+"qemu/"+row.ref+".json","直接挂载记录"));
+ if(row.layer)pane.append(link(base+"layer/"+row.ref+".json","分层记录"));
+ if(row.metadata)pane.append(link(base+"metadata/"+row.ref+"-layer.json","元数据加密记录"));
+ const details=node("details");details.append(node("summary","本地查看原始数据"),node("pre",JSON.stringify(row,null,2)));pane.append(details);
+}
+function render(page){
+ const body=$("#matrix tbody");body.replaceChildren();const filtered=data.cases.filter(x=>page===0||x.direct.page_size===page);
+ let preferred=filtered.find(x=>x.ref==="android12-5.10")||filtered[0];
+ filtered.forEach(row=>{
+  const tr=node("tr"),cell=node("td"),d=row.direct,c=d.capabilities;
+  const title=node("button",row.ref.replace(/-16k$/,""));title.onclick=()=>activate(row,tr);cell.append(title);tr.append(cell,node("td",(d.page_size/1024)+" KiB"));
+  val(tr,d.old_content_preserved&&d.readonly_errno===30&&d.remount_and_delete);val(tr,d.offline_switch_and_rollback);
+  tr.append(node("td",c.fscrypt_policy_errno===25?"ENOTTY":c.fscrypt_policy_errno===61?"ENODATA":String(c.fscrypt_policy_errno),"mono"));
+  val(tr,c.fsverity_enabled,"通过",c.fsverity_errno===25?"不支持":"未通过");val(tr,c.project_quota_id_roundtrip);val(tr,c.casefold_bit_roundtrip);
+  val(tr,row.layer?row.layer.new_and_old_versions_verified:null);val(tr,row.metadata?row.metadata.new_and_old_versions_verified:null);
+  body.append(tr);if(row===preferred)activate(row,tr)
+ });
+ if(!filtered.length)$("#case").textContent="尚无对应结果";
+}
+function chart(file){
+ const set=data.corpus.filter(x=>x.engine==="kernel"&&x.name===file);
+ const labels={none:"默认",lzo:"LZO",zlib:"Zlib",zstd:"Zstd"};
+ const root=$("#bars");root.replaceChildren();
+ $("#corpus-intro").textContent="RMX3701 两个后端的区段占用一致。此组输入的逻辑大小为 "+set[0].bytes.toLocaleString("zh-CN")+" 字节。";
+ set.forEach(row=>{
+  const div=node("div",undefined,"metric"),track=node("div"),bar=node("i");bar.style.width=(row.stored/set[0].stored*100)+"%";
+  track.append(bar);div.append(node("span",labels[row.policy]),track,node("span",bytes(row.stored)+" · "+(row.stored/set[0].stored*100).toFixed(1)+"%"));root.append(div)
+ });
+ $("#corpus-detail").textContent=file==="corpus.txt"?"日志内容随序号和延迟变化。Zstd 占 512 KiB，比未压缩状态减少 87.5%。这不代表整机数据的预期收益。":"内核没有为 gzip 输入生成二次压缩区段。末尾按块对齐，实际引用比输入多 1,094 字节。";
+}
+function group(css,fn){
+ const buttons=document.querySelectorAll(css+" button");
+ buttons.forEach(b=>b.onclick=()=>{buttons.forEach(t=>t.setAttribute("aria-pressed",String(t===b)));fn(b)})
+}
+$("#case-count").textContent="QEMU · "+data.cases.length+" 组基线配置";
+group("#page-controls",b=>render(Number(b.dataset.page)));group("#data-controls",b=>chart(b.dataset.file));
+data.experiment.forEach(r=>{
+ const tr=node("tr"),u=r.encrypted_file;tr.append(node("td",r.kernel,"mono"));
+ val(tr,r.key_lifecycle_verified);tr.append(node("td",u.encrypted_extents+" / "+u.extents),node("td",bytes(u.referenced)));val(tr,r.snapshot_after_remount);
+ val(tr,r.android_iv_ino_lblk_64_accepted,"支持","EINVAL");$("#experiments").append(tr);
+});
+render(0);chart("corpus.txt");
+</script>
+</body>
+</html>

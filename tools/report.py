@@ -1,0 +1,55 @@
+#!/usr/bin/env python3
+"""Render the checked-in measurements to an offline page. Requires markdown-it-py."""
+import base64, json, re, sys
+from pathlib import Path
+from markdown_it import MarkdownIt
+
+root = Path(__file__).resolve().parent.parent
+data = root / "evidence"
+site = "https://github.com/csbxd/Canopy-Btrfs"
+def read(name):
+    return json.loads((data / name).read_text(encoding="utf-8"))
+
+def link(match):
+    path = (root/"docs"/match.group(1)).resolve().relative_to(root)
+    return "]("+site+("/tree/main/" if (root/path).is_dir() else "/blob/main/")+str(path)+")"
+
+def article():
+    raw = (root/"docs/userdata.md").read_text(encoding="utf-8")
+    raw = re.sub(r"\]\((\.\./[^)]+)\)",link,raw)
+    raw = raw[raw.index("## RMX3701"):]
+    content = MarkdownIt("commonmark",{"html":False}).enable("table").render(raw)
+    return content.replace("<table>",'<div class="overflow"><table>').replace("</table>","</table></div>")
+
+def record(ref):
+    q = read("qemu/"+ref+".json")
+    l = read("layer/"+ref+".json") if (data/"layer"/(ref+".json")).is_file() else None
+    b = read("build/"+ref+".json") if (data/"build"/(ref+".json")).is_file() else {}
+    if l is not None:
+        assert q["kernel"]==l["kernel"] and q["page_size"]==l["page_size"]
+    dm = read("metadata/"+ref+"-layer.json") if (data/"metadata"/(ref+"-layer.json")).is_file() else None
+    if dm is not None:
+        assert dm["dm_default_key_tested"] and dm["new_and_old_versions_verified"]
+    return {"ref":ref,"direct":q,"layer":l,"build":b,"metadata":dm}
+
+def main():
+    items = [record(p.stem) for p in sorted((data/"qemu").glob("*.json")) if p.stem.startswith("android")]
+    items.sort(key=lambda x:(x["ref"].startswith("android-mainline"),x["ref"][:9],x["direct"]["page_size"],x["ref"]))
+    experiments = [read("experimental/"+name+".json") for name in ("upstream-v7","ack17","next","ack17-api")
+                   if (data/"experimental"/(name+".json")).is_file()]
+    obj={"cases":items,"experiment":experiments,"phone":read("device/rmx3701.json"),
+         "corpus":read("device/compression.json"),"refs":json.loads((root/"tools/refs.json").read_text())}
+    payload = json.dumps(obj,ensure_ascii=False,separators=(",",":")).replace("<","\\u003c")
+    result = (root/"docs/template.html").read_text(encoding="utf-8").replace("@@ARTICLE@@",article())
+    result = result.replace("@@EVIDENCE@@",payload)
+    for name in ("overview","files","snapshots"):
+        encoded = base64.b64encode((root/"docs/screens"/(name+".png")).read_bytes()).decode()
+        result = result.replace("@@"+name.upper()+"@@","data:image/png;base64,"+encoded)
+    assert "@@" not in result
+    dest = Path(sys.argv[1]) if len(sys.argv)>1 else Path("build/Canopy-report.html")
+    dest.parent.mkdir(parents=True,exist_ok=True)
+    dest.write_text(result,encoding="utf-8")
+    print(f"{len(items)} ACK runs, {len(experiments)} experimental kernels, {dest}")
+
+if __name__ == "__main__":
+    main()
