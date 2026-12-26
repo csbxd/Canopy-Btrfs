@@ -1,9 +1,20 @@
 // SPDX-License-Identifier: GPL-2.0-only
-//! Drive the production offline state machine from the disposable guest.
+//! Drive the experimental offline state machine from the disposable guest.
 use super::*;
 use crate::recovery::run_at;
 
 fn action(args: &[&str]) -> Result<Value> {
+    if Path::new("/canopy-recover").is_file() {
+        let out = std::process::Command::new("/canopy-recover")
+            .args(args)
+            .output()?;
+        if !out.status.success() {
+            return Err(std::io::Error::other(
+                String::from_utf8_lossy(&out.stderr).into_owned(),
+            ));
+        }
+        return Ok(serde_json::from_slice(&out.stdout)?);
+    }
     run_at(TOP_DIR, "/data", args, |_| {})
 }
 fn arm() -> Result<Value> {
@@ -26,7 +37,7 @@ fn arm() -> Result<Value> {
     Ok(armed)
 }
 fn cut(name: &str, at_boot: &str, point: &str, phase: &str) -> ! {
-    let record = json!({"step":name,"at_boot":at_boot,"fault":point,"phase":phase,
+    let record = json!({"step":name,"external_controller":Path::new("/canopy-recover").is_file(),"at_boot":at_boot,"fault":point,"phase":phase,
         "kernel":fs::read_to_string("/proc/sys/kernel/osrelease").unwrap().trim(),
         "interrupt_requested":true});
     // Do not call sync here. One failure point is between a rename and syncfs.
@@ -59,12 +70,130 @@ fn check_quarantine(v: &Value, top: &Fd, version: usize) -> Result<()> {
     verify(&top.dir(name)?, version)?;
     Ok(())
 }
+
+// Corrupt only the synthetic test journal, never the underlying Btrfs tree.
+// Check that the controller refuses every malformed input before touching
+// either root, then put the original, valid decision back.
+fn invalid_records(top: &Fd, missing: bool) -> Result<()> {
+    let dir = top.dir(".canopy-recovery")?;
+    let mut bytes = Vec::new();
+    dir.reader("decision")?.read_to_end(&mut bytes)?;
+    let valid: Value = serde_json::from_slice(&bytes)?;
+    let mut wrong_root = valid.clone();
+    wrong_root["trial"] = json!("a".repeat(32));
+    let mut other_fs = valid.clone();
+    other_fs["fsid"] = json!("b".repeat(32));
+    let mut unknown = valid;
+    unknown["phase"] = json!("unrecognized");
+    let current = top.dir(DATA)?.info()?.uuid;
+    dir.rename("decision", "fixture-original", 1)?;
+    if missing {
+        ensure(
+            action(&["pre-mount"]).is_err(),
+            "lost decision implicitly accepted the trial",
+        )?;
+    }
+    for data in [
+        b"{".to_vec(),
+        serde_json::to_vec(&unknown)?,
+        serde_json::to_vec(&other_fs)?,
+        serde_json::to_vec(&wrong_root)?,
+        vec![0; 4096],
+    ] {
+        store(&dir, "decision", &data)?;
+        ensure(
+            action(&["pre-mount"]).is_err(),
+            "damaged receipt was accepted",
+        )?;
+        ensure(
+            current == top.dir(DATA)?.info()?.uuid,
+            "failure changed the selected root",
+        )?;
+        dir.unlink("decision")?;
+    }
+    dir.rename("fixture-original", "decision", 1)?;
+    dir.sync_fs()
+}
+fn unexpected_arm(why: &str) -> Result<()> {
+    let state = action(&["status"])?;
+    let id = state["active_uuid"]
+        .as_str()
+        .ok_or_else(|| bad("active UUID"))?;
+    let snapshot = state["snapshots"][0]["uuid"]
+        .as_str()
+        .ok_or_else(|| bad("source snapshot"))?;
+    let result = action(&["arm", id, snapshot]);
+    ensure(
+        result.is_err_and(|e| e.to_string().contains(why)),
+        "did not reject trial for expected reason",
+    )
+}
+fn negative_checks(top: &Fd) -> Result<Value> {
+    let initial = action(&["status"])?;
+    let selected = initial["active_uuid"].clone();
+    let count = top.names(40)?.len();
+    invalid_records(top, false)?;
+    fs::create_dir("/mnt/duplicate")?;
+    mount(DISK, "/mnt/duplicate", "btrfs", "subvolid=5,notreelog")?;
+    ensure(action(&["pre-mount"]).is_err(), "second view was accepted")?;
+    umount("/mnt/duplicate")?;
+    let data = top.dir(DATA)?;
+    let child = data.make_subvolume("nested", None, false)?;
+    unexpected_arm("nested subvolumes")?;
+    data.destroy_checked("nested", &child, true)?;
+    let pressure = top.create("fixture-reserved")?;
+    // Reserve in the test image without allocating a large userspace buffer.
+    for step in 0..128 {
+        if data.space()?.available <= 24 << 20 {
+            break;
+        }
+        let size = 4i64 << 20;
+        let rc = unsafe { libc::fallocate(pressure.number(), 0, step * size, size) };
+        if rc < 0 {
+            return Err(std::io::Error::last_os_error());
+        }
+    }
+    let available = data.space()?.available;
+    ensure(available <= 24 << 20, "pressure test missed threshold")?;
+    unexpected_arm("insufficient space")?;
+    drop(pressure);
+    top.unlink("fixture-reserved")?;
+    top.sync_fs()?;
+    let after = action(&["status"])?;
+    ensure(
+        after["active_uuid"] == selected
+            && initial["decision"] == after["decision"]
+            && count == top.names(40)?.len(),
+        "refused operations changed state",
+    )?;
+    Ok(
+        json!({"malformed_records_refused":5,"alias_refused":true,"nested_refused":true,
+        "space_available_at_refusal":available,"low_space_refused":true,"roots_unchanged":true}),
+    )
+}
+
+fn interrupt_arm(name: &str, phase: &str, fault: &str) -> Result<()> {
+    let state = action(&["status"])?;
+    let current = state["active_uuid"]
+        .as_str()
+        .ok_or_else(|| bad("active UUID"))?;
+    let snapshot = state["snapshots"][0]["uuid"]
+        .as_str()
+        .ok_or_else(|| bad("source snapshot"))?;
+    run_at(TOP_DIR, "/data", &["arm", current, snapshot], |point| {
+        if point == fault {
+            cut(name, phase, point, phase);
+        }
+    })?;
+    Err(bad("missed arm failure"))
+}
 pub fn run(top: Fd, name: &str) -> Result<Value> {
     let at_boot;
     let mut rollback = false;
     let mut version = 2u64;
     let mut restored_from = None;
-    if name == "guard-setup" {
+    let mut rejection = Value::Null;
+    if matches!(name, "guard-setup" | "guard-arm-cut") {
         ensure(top.names(2)?.is_empty(), "nonempty lab disk")?;
         layout(&top)?;
         ensure(
@@ -78,6 +207,17 @@ pub fn run(top: Fd, name: &str) -> Result<Value> {
         verify(&active, 2)?;
         drop(active);
         umount("/data")?;
+        if name == "guard-arm-cut" {
+            interrupt_arm(name, "empty", "arm-before-publish")?;
+        }
+        arm()?;
+        at_boot = "empty".to_string();
+    } else if name == "guard-retry-arm" {
+        ensure(
+            action(&["pre-mount"])?["action"] == "no-trial",
+            "accepted interrupted staging",
+        )?;
+        check_root(&top, 2)?;
         arm()?;
         at_boot = "empty".to_string();
     } else {
@@ -97,9 +237,10 @@ pub fn run(top: Fd, name: &str) -> Result<Value> {
             "accepted a stale confirmation",
         )?;
         match name {
-            "guard-before" | "guard-rename" | "guard-after" | "guard-before-back"
-            | "guard-after-back" | "guard-mount" => {
+            "guard-intent-cut" | "guard-before" | "guard-rename" | "guard-after"
+            | "guard-before-back" | "guard-after-back" | "guard-mount" => {
                 let (trigger, phase) = match name {
+                    "guard-intent-cut" => ("intent-before-publish", "armed"),
                     "guard-before" => ("before-exchange", "switching"),
                     "guard-rename" => ("exchange-before-sync", "switching"),
                     "guard-after" => ("after-exchange", "switching"),
@@ -131,7 +272,7 @@ pub fn run(top: Fd, name: &str) -> Result<Value> {
                 check_quarantine(&r, &top, if name == "guard-recover5" { 3 } else { 1 })?;
                 arm()?;
             }
-            "guard-trial" | "guard-commit" => {
+            "guard-trial" | "guard-commit" | "guard-accept-cut" => {
                 let r = action(&["pre-mount"])?;
                 ensure(
                     r["action"] == "try-once" && r["active_uuid"] == trial,
@@ -142,18 +283,78 @@ pub fn run(top: Fd, name: &str) -> Result<Value> {
                     cut(name, &at_boot, "trial-active", "testing");
                 }
                 umount("/data")?;
+                if name == "guard-accept-cut" {
+                    invalid_records(&top, true)?;
+                }
                 run_at(TOP_DIR, "/data", &["accept", trial], |point| {
+                    if name == "guard-accept-cut" && point == "accept-before-publish" {
+                        cut(name, &at_boot, point, "testing");
+                    }
                     if point == "accepted" {
                         cut(name, &at_boot, point, "accepted")
                     }
                 })?;
                 return Err(bad("acceptance interruption point not reached"));
             }
+            "guard-recover-unpublished" => {
+                let r = action(&["pre-mount"])?;
+                ensure(
+                    r["action"] == "auto-return",
+                    "unpublished acceptance was used",
+                )?;
+                rollback = true;
+                restored_from = Some(s["active_id"].clone());
+                check_root(&top, 2)?;
+                check_quarantine(&r, &top, 3)?;
+            }
+            "guard-retire-cut" => {
+                interrupt_arm(name, &at_boot, "prior-archived")?;
+            }
+            "guard-refuse" => {
+                rejection = negative_checks(&top)?;
+                check_root(&top, 2)?;
+                check_quarantine(&s, &top, 3)?;
+            }
+            "guard-ro" => {
+                // Set only this test mount read-only.
+                let flags = libc::MS_BIND
+                    | libc::MS_REMOUNT
+                    | libc::MS_RDONLY
+                    | libc::MS_NOSUID
+                    | libc::MS_NODEV
+                    | libc::MS_NOEXEC
+                    | libc::MS_NOATIME;
+                if unsafe {
+                    libc::mount(
+                        std::ptr::null(),
+                        c"/mnt/canopy".as_ptr(),
+                        std::ptr::null(),
+                        flags as _,
+                        std::ptr::null(),
+                    )
+                } != 0
+                {
+                    return Err(std::io::Error::last_os_error());
+                }
+                let inspect = action(&["status"])?;
+                ensure(
+                    inspect["mount_options_allow_writes"] == false
+                        && action(&["pre-mount"]).is_err(),
+                    "read-only guard failed",
+                )?;
+                verify(&top.dir(DATA)?, 2)?;
+                rejection = json!({"read_only_status":true,"read_only_switch_refused":true});
+                version = 0;
+            }
             "guard-confirm" => {
                 let r = action(&["pre-mount"])?;
                 ensure(
                     r["action"] == "accepted" && r["active_uuid"] == trial,
                     "commit did not survive",
+                )?;
+                ensure(
+                    action(&["accept", trial])?["active_uuid"] == trial,
+                    "acceptance not idempotent",
                 )?;
                 check_root(&top, 3)?;
                 check_quarantine(&r, &top, 2)?;
@@ -190,12 +391,19 @@ pub fn run(top: Fd, name: &str) -> Result<Value> {
         .iter()
         .filter(|s| s.starts_with("@canopy-reserve-"))
         .count();
-    let report = json!({"step":name,"at_boot":at_boot,"phase":state["decision"]["phase"],
+    let mut report = json!({"step":name,"external_controller":Path::new("/canopy-recover").is_file(),"at_boot":at_boot,"phase":state["decision"]["phase"],
         "active_id":state["active_id"],"automatic_rollback":rollback,"root_before_recovery":restored_from,
         "verified_version":version,"verified_snapshot_version":1,"snapshot_id":info.id,
         "snapshot_kept":true,"snapshot_readonly":true,"interrupt_requested":false,
         "retained_roots":count,"live_mount_refused":name!="guard-setup",
         "kernel":fs::read_to_string("/proc/sys/kernel/osrelease")?.trim()});
+    if !rejection.is_null() {
+        report["negative_cases"] = rejection;
+    }
+    if name == "guard-ro" {
+        report["live_mount_refused"] = Value::Null;
+        report["verified_version"] = Value::Null;
+    }
     drop(v);
     top.sync_fs()?;
     drop(top);

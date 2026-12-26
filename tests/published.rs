@@ -1564,7 +1564,6 @@ fn every_successive_restart_checks_the_last_commit_not_just_a_constant_fixture()
     assert_eq!(cycle["host_snapshot"], false);
     assert_eq!(cycle["disk_files"], 1);
     assert_eq!(cycle["physical_power_loss_tested"], false);
-    let mut previous = 1;
     for (i, stop) in rounds.iter().enumerate() {
         assert_eq!(stop["kernel_sha256"], hashes[(i + 1) % 3]);
         assert_eq!(stop["private_image_sha256"], reference);
@@ -1584,11 +1583,10 @@ fn every_successive_restart_checks_the_last_commit_not_just_a_constant_fixture()
         assert!(mode["lost_sector_bytes"].as_u64().unwrap() > 0);
         assert_eq!(mode["flush_acknowledged_at_cut"], false);
         if i > 0 {
-            assert_eq!(stop["sqlite_recovery"]["committed_generation"], previous);
+            assert_eq!(stop["sqlite_recovery"]["committed_generation"], i + 1);
             assert_eq!(stop["sqlite_recovery"]["integrity_check"], "ok");
             assert_eq!(stop["sqlite_recovery"]["verified_rows"], 256);
         }
-        previous += 1;
     }
     let boots = cycle["runs"].as_array().unwrap();
     assert_eq!(boots.len(), 5);
@@ -1614,5 +1612,47 @@ fn every_successive_restart_checks_the_last_commit_not_just_a_constant_fixture()
             boots[i]["native_btrfs"]["app"]["apk_sha256"],
             json("device/rmx3701-app-v4.json")["apk_sha256"]
         );
+    }
+}
+
+#[test]
+fn an_unpublished_acceptance_cannot_select_a_trial_and_low_space_preserves_the_root() {
+    let phone = json("device/rmx3701-recovery.json");
+    assert_eq!(phone["second_run"]["matched_recovery_results"], true);
+    assert_eq!(
+        phone["second_run"]["verified_steps"],
+        serde_json::json!([1, 3, 5, 6, 7, 9, 11, 13])
+    );
+    for set in ["nine", "510"] {
+        let offline = json(&format!("recovery/offline-{set}.json"));
+        let negative = json(&format!("recovery/negative-{set}.json"));
+        assert_eq!(offline["controller_sha256"], negative["controller_sha256"]);
+        assert_eq!(offline["controller_sha256"].as_str().unwrap().len(), 64);
+        let runs = negative["runs"].as_array().unwrap();
+        assert_eq!(runs.len(), 9);
+        for (i, r) in runs.iter().enumerate() {
+            assert_eq!(r["qemu_interrupted"], matches!(i, 0 | 2 | 3 | 5));
+            assert_eq!(r["offline_check"], true);
+            assert_eq!(r["external_controller"], true);
+        }
+        assert_eq!(runs[3]["fault"], "accept-before-publish");
+        assert_eq!(runs[4]["active_id"], 256);
+        assert_eq!(runs[4]["automatic_rollback"], true);
+        let refused = &runs[6]["negative_cases"];
+        for key in [
+            "alias_refused",
+            "nested_refused",
+            "roots_unchanged",
+            "low_space_refused",
+        ] {
+            assert_eq!(refused[key], true);
+        }
+        assert_eq!(refused["malformed_records_refused"], 5);
+        assert!(refused["space_available_at_refusal"].as_u64().unwrap() <= 24 << 20);
+        for key in ["read_only_status", "read_only_switch_refused"] {
+            assert_eq!(runs[7]["negative_cases"][key], true);
+        }
+        assert_eq!(runs[8]["verified_version"], 2);
+        assert_eq!(runs[8]["phase"], "returned");
     }
 }

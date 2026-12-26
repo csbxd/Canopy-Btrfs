@@ -11,6 +11,7 @@ use std::{
 
 const DIRECTORY: &str = ".canopy-recovery";
 const CURRENT: &str = "decision";
+const ORIGIN: &str = "initial-root";
 const NEW: &str = "decision.new";
 const PREFIX: &str = "@canopy-reserve-";
 const LIMIT: u64 = 2048;
@@ -147,13 +148,47 @@ fn folder(v: &Volume) -> Result<Option<Fd>> {
     Ok(Some(dir))
 }
 
+fn baseline(v: &Volume) -> Result<Vec<u8>> {
+    Ok(format!(
+        "canopy-recovery/1 {} {}\n",
+        hex(&v.top.fsid()?),
+        hex(&v.data.info()?.uuid)
+    )
+    .into_bytes())
+}
+
+fn unfinished(v: &Volume, dir: &Fd) -> Result<()> {
+    // The first arm may be interrupted before the initial decision is
+    // published. In that case only the positively identified original
+    // may start. A missing record on the trial must not imply acceptance.
+    match dir.reader(ORIGIN) {
+        Ok(f) => {
+            let mut found = Vec::new();
+            f.take(LIMIT + 1).read_to_end(&mut found)?;
+            check(
+                found == baseline(v)?,
+                "missing decision on a non-original root",
+            )
+        }
+        Err(e) if e.kind() == ErrorKind::NotFound => check(
+            dir.names(2)?.iter().all(|n| n == NEW)
+                && !v.top.names(512)?.iter().any(|n| n.starts_with(PREFIX)),
+            "recovery identity missing",
+        ),
+        Err(e) => Err(e),
+    }
+}
+
 fn decision(v: &Volume) -> Result<Option<Plan>> {
     let Some(dir) = folder(v)? else {
         return Ok(None);
     };
     let f = match dir.reader(CURRENT) {
         Ok(file) => file,
-        Err(e) if e.kind() == ErrorKind::NotFound => return Ok(None),
+        Err(e) if e.kind() == ErrorKind::NotFound => {
+            unfinished(v, &dir)?;
+            return Ok(None);
+        }
         Err(e) => return Err(e),
     };
     let meta = f.stat()?;
@@ -175,9 +210,18 @@ fn decision(v: &Volume) -> Result<Option<Plan>> {
     Ok(Some(plan))
 }
 
-fn save(v: &Volume, plan: &mut Plan, phase: Phase) -> Result<()> {
-    plan.phase = phase;
-    let dir = folder(v)?.ok_or_else(|| bad("missing recovery directory"))?;
+fn publish(dir: &Fd, bytes: &[u8], name: &str, before_rename: impl FnOnce()) -> Result<()> {
+    if name != CURRENT {
+        match dir.reader(name) {
+            Ok(file) => {
+                let mut stored = Vec::new();
+                file.take(LIMIT + 1).read_to_end(&mut stored)?;
+                return check(stored == bytes, "conflicting prior receipt");
+            }
+            Err(e) if e.kind() == ErrorKind::NotFound => {}
+            Err(e) => return Err(e),
+        }
+    }
     // A crash before rename leaves only this unpublished temporary file.
     match dir.reader(NEW) {
         Ok(file) => {
@@ -192,13 +236,29 @@ fn save(v: &Volume, plan: &mut Plan, phase: Phase) -> Result<()> {
         Err(e) if e.kind() == ErrorKind::NotFound => {}
         Err(e) => return Err(e),
     }
-    let bytes = serde_json::to_vec(&plan.value())?;
     let mut file = dir.create(NEW)?;
-    file.write_all(&bytes)?;
+    file.write_all(bytes)?;
     file.sync_file()?;
     drop(file);
-    dir.rename(NEW, CURRENT, 0)?;
-    dir.sync_fs()?;
+    before_rename();
+    dir.rename(NEW, name, u32::from(name != CURRENT))?;
+    dir.sync_fs()
+}
+
+fn save_with_hook(
+    v: &Volume,
+    plan: &mut Plan,
+    phase: Phase,
+    before_rename: impl FnOnce(),
+) -> Result<()> {
+    plan.phase = phase;
+    let dir = folder(v)?.ok_or_else(|| bad("missing recovery directory"))?;
+    publish(
+        &dir,
+        &serde_json::to_vec(&plan.value())?,
+        CURRENT,
+        before_rename,
+    )?;
     let new = decision(v)?.ok_or_else(|| bad("missing recovery decision after sync"))?;
     check(
         new.value() == plan.value(),
@@ -206,12 +266,17 @@ fn save(v: &Volume, plan: &mut Plan, phase: Phase) -> Result<()> {
     )
 }
 
+fn save(v: &Volume, plan: &mut Plan, phase: Phase) -> Result<()> {
+    save_with_hook(v, plan, phase, || {})
+}
+
 // Reject a visible /data, aliases of this filesystem and submounts below its
 // management directory. The caller still needs an exclusive recovery boot:
 // another namespace cannot be excluded by inspecting our own mount table.
-fn mount_check(top: &str, data: &str, root: &Fd) -> Result<()> {
+fn mount_check(top: &str, data: &str, root: &Fd, inspect: bool) -> Result<bool> {
     let info = fs::read_to_string("/proc/self/mountinfo")?;
     let mut found = 0;
+    let mut writable = false;
     let fsid = root.fsid()?;
     let under_top = format!("{top}/");
     let under_data = format!("{data}/");
@@ -232,16 +297,15 @@ fn mount_check(top: &str, data: &str, root: &Fd) -> Result<()> {
             source.next();
             let options = source.next().unwrap_or("");
             let flag = |name: &str| options.split(',').any(|o| o == name);
+            writable = mode.split(',').any(|m| m == "rw")
+                && flag("rw")
+                && flag("notreelog")
+                && !flag("nobarrier")
+                && !flag("nologreplay")
+                && !flag("norecovery")
+                && !flag("ro");
             check(
-                path == "/"
-                    && fs == Some("btrfs")
-                    && mode.split(',').any(|m| m == "rw")
-                    && flag("subvolid=5")
-                    && flag("notreelog")
-                    && !flag("nobarrier")
-                    && !flag("nologreplay")
-                    && !flag("norecovery")
-                    && !flag("ro"),
+                path == "/" && fs == Some("btrfs") && flag("subvolid=5") && (inspect || writable),
                 "expected an exclusive rw Btrfs top-level mount with full commits",
             )?;
             found += 1;
@@ -252,7 +316,8 @@ fn mount_check(top: &str, data: &str, root: &Fd) -> Result<()> {
             )?;
         }
     }
-    check(found == 1, "expected one management mount")
+    check(found == 1, "expected one management mount")?;
+    Ok(writable)
 }
 
 fn selected(v: &Volume, plan: &Plan) -> Result<bool> {
@@ -265,7 +330,13 @@ fn selected(v: &Volume, plan: &Plan) -> Result<bool> {
     plan.trial_selected(&active.info()?, &reserve.info()?)
 }
 
-fn stage(v: &Volume, previous: Option<&Plan>, active: &str, snapshot: &str) -> Result<Plan> {
+fn stage(
+    v: &Volume,
+    previous: Option<&Plan>,
+    active: &str,
+    snapshot: &str,
+    hook: &mut impl FnMut(&str),
+) -> Result<Plan> {
     let identity = v.data.info()?;
     check(hex(&identity.uuid) == active, "stale active UUID")?;
     if let Some(old) = previous {
@@ -300,6 +371,9 @@ fn stage(v: &Volume, previous: Option<&Plan>, active: &str, snapshot: &str) -> R
     v.set_kept(name, snapshot, true)?;
     try_existing(v.top.mkdir(DIRECTORY))?;
     let dir = folder(v)?.ok_or_else(|| bad("missing recovery directory"))?;
+    if previous.is_none() {
+        publish(&dir, &baseline(v)?, ORIGIN, || {})?;
+    }
     let slot = v.top.info()?.generation;
     let clone = v
         .top
@@ -316,10 +390,16 @@ fn stage(v: &Volume, previous: Option<&Plan>, active: &str, snapshot: &str) -> R
     if let Some(old) = previous {
         // A finalized decision and both roots are retained. A previous
         // trial never has to be destroyed in order to make a new one.
-        dir.rename(CURRENT, &format!("prior-{}", old.trial), 1)?;
-        dir.sync_fs()?;
+        // Preserve the current decision until its atomic replacement.
+        publish(
+            &dir,
+            &serde_json::to_vec(&old.value())?,
+            &format!("prior-{}", old.trial),
+            || {},
+        )?;
+        hook("prior-archived");
     }
-    save(v, &mut plan, Phase::Armed)?;
+    save_with_hook(v, &mut plan, Phase::Armed, || hook("arm-before-publish"))?;
     Ok(plan)
 }
 
@@ -342,7 +422,7 @@ fn begin(v: &Volume, p: &mut Plan, hook: &mut impl FnMut(&str)) -> Result<&'stat
         Phase::Armed if !trial => {
             // A durable intent must precede the exchange, and an attempted
             // boot must be spent before releasing the selected root.
-            save(v, p, Phase::Switching)?;
+            save_with_hook(v, p, Phase::Switching, || hook("intent-before-publish"))?;
             hook("before-exchange");
             v.top.rename(DATA, &p.reserve(), 2)?;
             hook("exchange-before-sync");
@@ -382,13 +462,13 @@ pub(crate) fn run_at(
     lease
         .try_lock()
         .map_err(|_| bad("another operation holds the management lock"))?;
-    mount_check(top, data, &fd)?;
+    let writable = mount_check(top, data, &fd, args == ["status"])?;
     let v = Volume::open(fd, None, true)?;
     let mut current = decision(&v)?;
     let action = match args {
         ["status"] => "inspect",
         ["arm", id, point] => {
-            current = Some(stage(&v, current.as_ref(), id, point)?);
+            current = Some(stage(&v, current.as_ref(), id, point, &mut hook)?);
             "armed"
         }
         ["pre-mount"] => match current.as_mut() {
@@ -406,7 +486,7 @@ pub(crate) fn run_at(
                     active && matches!(p.phase, Phase::Testing | Phase::Accepted),
                     "trial is not running",
                 )?;
-                save(&v, p, Phase::Accepted)?;
+                save_with_hook(&v, p, Phase::Accepted, || hook("accept-before-publish"))?;
                 hook("accepted");
                 "accepted"
             } else {
@@ -429,9 +509,40 @@ pub(crate) fn run_at(
         out["decision"] = plan.value();
     }
     if args == ["status"] {
-        out["snapshots"] = v.status(ACTIVE)?["snapshots"].take();
+        let mut status = v.status(ACTIVE)?;
+        for field in ["snapshots", "health", "available", "total"] {
+            out[field] = status[field].take();
+        }
+        out["mount_options_allow_writes"] = json!(writable);
     }
     Ok(out)
+}
+
+pub(crate) fn command(args: &[&str]) -> Result<Option<Value>> {
+    const HELP: &str = "Canopy Recovery 0.1.0 · experimental offline Btrfs controller\n\
+Requires exclusive recovery, /data unmounted, top level at /mnt/canopy.\n\
+Changes require an existing read-write top-level mount with notreelog.\n\
+  status                            inspect roots and snapshot UUIDs\n\
+  arm ACTIVE_UUID SNAPSHOT_UUID    prepare one writable clone\n\
+  pre-mount                         select once per boot, before /data\n\
+  accept TRIAL_UUID                 keep a verified trial before the next pre-mount\n\
+  return TRIAL_UUID                 select the original, retain the clone\n\
+Use the literal mount name @userdata. Stop on any nonzero exit status.\n\
+Do not use on a running system. See docs/offline-recovery.md.";
+    match args {
+        [] | ["--help"] => {
+            println!("{HELP}");
+            Ok(None)
+        }
+        ["--version"] => {
+            println!("Canopy Recovery 0.1.0");
+            Ok(None)
+        }
+        ["status"] | ["pre-mount"] | ["arm", _, _] | ["accept" | "return", _] => {
+            run_at("/mnt/canopy", "/data", args, |_| {}).map(Some)
+        }
+        _ => Err(invalid("unknown offline command, see --help")),
+    }
 }
 
 #[cfg(test)]

@@ -61,6 +61,18 @@ const OFFLINE: [Step; 17] = [
     ("guard-final", 8, "returned", 256, 2, false),
 ];
 
+const REFUSALS: [Step; 9] = [
+    ("guard-arm-cut", 0, "empty", 0, 0, true),
+    ("guard-retry-arm", 1, "armed", 256, 2, false),
+    ("guard-intent-cut", 2, "armed", 0, 0, true),
+    ("guard-accept-cut", 3, "testing", 0, 0, true),
+    ("guard-recover-unpublished", 4, "returned", 256, 2, false),
+    ("guard-retire-cut", 5, "returned", 0, 0, true),
+    ("guard-refuse", 6, "returned", 256, 2, false),
+    ("guard-ro", 7, "returned", 256, 0, false),
+    ("guard-final", 8, "returned", 256, 2, false),
+];
+
 struct Kernel {
     label: &'static str,
     release: String,
@@ -268,16 +280,26 @@ fn main() -> Result<()> {
         .skip(1)
         .map(PathBuf::from)
         .collect::<Vec<_>>();
-    let mode = args
+    let negative = args
         .first()
-        .is_some_and(|v| v == Path::new("--offline-test"));
+        .is_some_and(|v| v == Path::new("--offline-failures"));
+    let mode = negative
+        || args
+            .first()
+            .is_some_and(|v| v == Path::new("--offline-test"));
     if mode {
         args.remove(0);
     }
-    let steps = if mode { &OFFLINE[..] } else { &PLAN[..] };
+    let steps = if negative {
+        &REFUSALS[..]
+    } else if mode {
+        &OFFLINE[..]
+    } else {
+        &PLAN[..]
+    };
     need(
         matches!(args.len(), 3 | 11),
-        "continuity [--offline-test] NEW_DIR INITRD ONE_KERNEL_OUTPUT or NEW_DIR INITRD NINE_KERNEL_OUTPUTS (oldest first)",
+        "continuity [--offline-test|--offline-failures] NEW_DIR INITRD ONE_KERNEL_OUTPUT or NEW_DIR INITRD NINE_KERNEL_OUTPUTS (oldest first)",
     )?;
     let kernels = args[2..]
         .iter()

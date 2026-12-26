@@ -176,5 +176,21 @@
       "fault": "accepted",
       "producer": "android17-6.18"
     }
-  ]
+  ],
+  "second_run": {
+    "verified_steps": [
+      1,
+      3,
+      5,
+      6,
+      7,
+      9,
+      11,
+      13
+    ],
+    "matched_recovery_results": true,
+    "temporary_fixture_removed": true,
+    "test_binary_sha256": "71af7c5c37f14e3f4e611eb114f08f208d7290a2fab93079ce2d50225552f4f3",
+    "input_run": "in-process controller, revised journal and same eight interruption points"
+  }
 }

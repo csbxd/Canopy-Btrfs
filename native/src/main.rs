@@ -236,6 +236,14 @@ fn main() {
 
 fn dispatch() -> Result<Option<Value>> {
     let mut args: Vec<String> = std::env::args().skip(1).collect();
+    #[cfg(all(feature = "recovery", not(feature = "lkl"), not(feature = "embedded")))]
+    if !cfg!(any(feature = "guest", feature = "recovery-lab")) {
+        // The dedicated recovery artifact has no app transport or device lab.
+        // Never consume stdin as commands in this build.
+        let raw: Vec<_> = args.iter().map(String::as_str).collect();
+        let cmd = raw.strip_prefix(&["recovery"]).unwrap_or(&raw);
+        return recovery::command(cmd);
+    }
     let mut input = io::stdin().lock();
     if args == ["request"] {
         // No user strings pass through a shell. The first bounded line is a JSON

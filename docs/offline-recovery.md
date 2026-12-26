@@ -24,23 +24,24 @@
 
 ## 接入条件
 
-必须由独占的恢复环境或挂载前组件准备好目标。工具只查看固定的 `/mnt/canopy`，不接受任意块设备或镜像路径。需要顶层以 `subvolid=5,notreelog` 读写挂载、使用正常屏障，并在调用时确保 /data 完全未挂载。测试控制器会检查当前挂载命名空间和管理锁，无法验证所有其他命名空间。因此不能在运行中的 Android 隔离一个视图后用于真实系统卷。
+必须由独占的恢复环境或挂载前组件准备好目标。工具只查看固定的 `/mnt/canopy`，不接受任意块设备或镜像路径。只有 status 可用于只读检查。写操作需要顶层以 `subvolid=5,notreelog` 读写挂载、使用正常屏障，并在调用时确保 /data 完全未挂载。测试控制器会检查当前挂载命名空间和管理锁，无法验证所有其他命名空间。因此不能在运行中的 Android 隔离一个视图后用于真实系统卷。
 
 系统集成方应按固定名称 `subvol=@userdata` 挂载，不能缓存子卷编号。控制器不会改 Btrfs 默认子卷。每次系统真正启动前调用一次 pre-mount，返回错误必须停止后续挂载。不能把重试 pre-mount 当作同一次启动内的状态查询，第二次调用会按试用失败回退。需要查看状态时请使用 status。
 
 以下为已有独立测试系统的操作接口。使用 Rust 的 ARM64 musl 目标构建，构建过程不连接手机。
 
 ```bash
-cargo build --locked --release --features recovery --target aarch64-unknown-linux-musl
+tools/build-recovery.sh build/recovery
+build/recovery/canopy-recover --help
 ```
 
 | 操作 | 命令 |
 |---|---|
-| 查询当前根、管理快照和记录 | `canopy recovery status` |
-| 准备试用 | `canopy recovery arm ACTIVE_UUID SNAPSHOT_UUID` |
-| 挂载前选择 | `canopy recovery pre-mount` |
-| 接受本次试用 | `canopy recovery accept TRIAL_UUID` |
-| 明确返回原卷 | `canopy recovery return TRIAL_UUID` |
+| 查询当前根、管理快照和记录 | `canopy-recover status` |
+| 准备试用 | `canopy-recover arm ACTIVE_UUID SNAPSHOT_UUID` |
+| 挂载前选择 | `canopy-recover pre-mount` |
+| 接受本次试用 | `canopy-recover accept TRIAL_UUID` |
+| 明确返回原卷 | `canopy-recover return TRIAL_UUID` |
 
 UUID 以程序返回的 32 个小写十六进制字符为准。用 status 中的 active_uuid 和 snapshots 内的 uuid 准备试用，之后使用 decision.trial 确认或取消。接受或返回时不能有任何数据子卷仍挂载。若要接受，必须在完成这次试用、正常停写并卸载后、再次执行 pre-mount 之前调用 accept。是否允许恢复特定版本、用户资料和系统升级状态是否匹配，由平台决定。未核实这些条件时不应在生产设备选用旧快照。
 
@@ -53,7 +54,7 @@ UUID 以程序返回的 32 个小写十六进制字符为准。用 status 中的
 ```bash
 cargo build --release --locked --features guest,recovery --target aarch64-unknown-linux-musl
 tests/continuity-initrd.sh build/q11/usr/gen_init_cpio \
-  target/aarch64-unknown-linux-musl/release/canopy build/guard.gz
+  target/aarch64-unknown-linux-musl/release/canopy build/guard.gz build/recovery/canopy-recover
 cargo run --locked --example continuity -- --offline-test build/guard-run build/guard.gz \
   build/q11 build/android12-5.10/obj build/android13-5.10/obj \
   build/android13-5.15/obj build/android14-5.15/obj build/android14-6.1/obj \
@@ -69,3 +70,15 @@ cargo run --locked --example continuity -- --offline-test build/guard-run build/
 对每份副本，在手机上运行两次挂载前判断，核对选择结果，再挂载模拟数据目录检查 system、user、media 三棵普通目录及实际压缩数据。系统还需拒绝在该测试卷仍挂载时切换。七份未提交状态返回原卷，一份已接受状态保留新版。所有备用卷和只读快照均可读。回传后再次执行 `btrfs check --readonly`。没有把镜像挂到手机的 /data，没有重启或格式化手机。测试文件已经清理。
 
 如果文件系统本身无法挂载、设备发生 I/O 错误或元数据已损坏，该工具无法替代介质备份或文件系统修复。遇到这些情形应停止写入，保留原件，在副本上做只读诊断。不要把自动格式化作为挂载失败的处理路径。
+
+
+## 恢复记录自身中断及拒绝测试
+
+[单内核](../evidence/recovery/negative-510.json)和[九分支](../evidence/recovery/negative-nine.json)各增加了 9 次启动。复跑时把上文的 `--offline-test` 换成 `--offline-failures`，同时选择新的输出目录。两种测试都在 initramfs 放入与发布件相同的独立 ARM64 程序。常规命令通过子进程调用，精确中断步骤在客体内对同一份 Rust 代码使用测试钩子。钩子不会暴露在独立发布件的命令行中。
+
+- 第一次生成试用决定前就被打断，下一轮仍能确认原卷身份，未发布的文件没有被当成切换请求。记录已接受之前的中断同样不能触发确认。归档旧决定时保持有效记录在原位，直到新记录原子替换完成。
+- 测试模拟了截断的记录、未知阶段、错误的文件系统 ID、非预期的试用 UUID、超长记录以及试用中主记录消失。这些输入都没有被当成成功试用。
+- 有重复挂载、存在嵌套子卷或可用空间不大于 24 MiB 时拒绝新试用。只读视图允许查询状态，拒绝切换。这个最小余量不是对后续元数据分配的保证。
+- 已修订的版本又对八个中断点生成了新副本，RMX3701 的第二次独立复测结果相同。实机使用专用 Android 测试入口，未将独立 Linux 恢复程序加入手机启动链。
+
+**保留空间**　新试用不删除旧的备用根，未发布的临时克隆也可能继续占用空间。确认已做独立备份，且没有正在试用或需要回退的决定之前，不应删除备用根、初始标识或恢复记录。此工具不提供自动清理。恢复记录所在的 Btrfs 本身若损坏，需要另行离线处理。

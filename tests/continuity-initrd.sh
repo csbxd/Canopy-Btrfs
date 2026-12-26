@@ -6,6 +6,8 @@ gen=$(realpath "${1:?gen_init_cpio}")
 guest=$(realpath "${2:?Rust guest executable}")
 dest=$(realpath -m "${3:?new output file}")
 test ! -e "$dest" && test ! -L "$dest" || exit 1
+controller=""
+if [[ -n "${4:-}" ]];then controller=$(realpath "$4");fi
 tmp=$(mktemp -d)
 trap 'rm -r -- "$tmp"' EXIT
 cd "$tmp"
@@ -22,6 +24,10 @@ file /canopy-guest marker 0400 0 0
 file /lab/continuity marker 0400 0 0
 file /init init 0755 0 0
 LIST
+if [[ -n "$controller" ]];then
+    cp -- "$controller" canopy-recover
+    echo 'file /canopy-recover canopy-recover 0755 0 0' >>list
+fi
 "$gen" list | gzip -1n >initrd.gz
 set -o noclobber
 cat initrd.gz >"$dest"
