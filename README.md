@@ -42,7 +42,7 @@ Canopy 是一款 ARM64 Android 应用，也是一个可复现的存储实验项�
 
 九条版本化分支和独立的 [android-mainline 7.3.0 对照](evidence/qemu/android-mainline.json)均已完成 4 KiB 页的 ARM64 QEMU 挂载、只读快照、离线选卷回退、F2FS 分层以及合成 dm-default-key 验证。Android 15、16、17 另有 [16 KiB 页和磁盘扇区大小对照](evidence/geometry)。[元数据加密对照](evidence/metadata)只使用一次性测试密钥。设备实际要求的硬件封装和 IV 策略未被实验移植支持。请勿将任何开发内核当作量产 ROM 的替换镜像。
 
-使用 Python 3 和 markdown-it-py 运行 `python3 tools/report.py`，可在 build/Canopy-report.html 生成含有五次冷启动时间线、应用卷哈希、页大小筛选、压缩对照图和源码链接的离线报告。
+使用 Python 3 和 markdown-it-py 运行 `python3 tools/report.py`，可在 build/Canopy-report.html 生成新版离线报告。选择原生子卷、分层 F2FS 或后台用户之后，可以切换内核版本，逐次核对挂载类型、应用镜像摘要和分支状态。v0.3.0 的下载报告保留发版时的数据。
 
 ## 复跑源码核对
 

@@ -51,7 +51,7 @@ details{margin-top:15px}summary{cursor:pointer;font-weight:650;color:var(--green
 .controls{display:inline-flex;flex-wrap:wrap;gap:4px;background:#f0f4f0;padding:4px;border-radius:12px}
 button{font:inherit;cursor:pointer;border:none;background:transparent;font-size:13px;font-weight:650;color:var(--green);border-radius:9px;padding:7px 14px}
 button[aria-pressed=true]{background:var(--green);color:#fff}
-button:focus-visible,a:focus-visible,summary:focus-visible{outline:3px solid #e89344;outline-offset:3px}
+select:focus-visible,button:focus-visible,a:focus-visible,summary:focus-visible{outline:3px solid #e89344;outline-offset:3px}
 #matrix{min-width:825px}#matrix td,#matrix th{padding:11px 10px}
 #matrix td:first-child{font-size:13px;white-space:nowrap}
 #matrix tr:last-child td{border-bottom:0}
@@ -88,6 +88,11 @@ footer{padding:24px 0 42px;font-size:13px;color:var(--muted)}
 .cycle button:hover{background:#e9f5e7}.cycle button[aria-pressed=true]{background:#184f40;border-color:#184f40;color:white}
 .cycle button span{font:600 12px/1.4 system-ui;opacity:.83}.cycle button strong{font-size:16px}
 .cycle button code{overflow-wrap:anywhere;font-size:12px;color:inherit;background:none;padding:0}
+#variant{display:flex;align-items:center;gap:12px;margin-top:18px;font-size:14px;color:var(--muted);font-weight:600}
+#variant[hidden]{display:none}
+#avd-variant{font:inherit;min-width:0;max-width:100%;border:1px solid #c3d8cc;background-color:#f8fbf7;border-radius:9px;color:#174637;padding:8px 10px}
+#variant span{flex:none}
+@media(max-width:600px){#variant{align-items:stretch;flex-direction:column;gap:5px}#avd-variant{font-size:13px;width:100%}.cycle button span{max-width:35%}}
 #boot-case{font-size:15px;overflow-wrap:anywhere}#boot-case p{margin:6px 0}#boot-case summary{cursor:pointer}
 @media(max-width:780px){.cycle{grid-template-columns:1fr;gap:6px}.cycle button{display:flex;align-items:center;justify-content:space-between;gap:4px;padding:11px}.cycle button strong{font-size:14px}.cycle button code{font-size:11px}}
 .facts{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:1px;border-radius:13px;background:var(--line);overflow:hidden;margin:11px 0 16px}
@@ -110,17 +115,18 @@ footer{padding:24px 0 42px;font-size:13px;color:var(--muted)}
 <div class="hero">
 <div class="eyebrow">ANDROID  /  GKI  /  BTRFS</div>
 <h1>从 Btrfs 快照启动 Android<br>应用数据会回到哪一步？</h1>
-<p>在 Android 16 虚拟机上，整个 /data 使用 Btrfs。恢复分支读回了旧的 Zstd 设置，原卷仍保留 LZO。RMX3701 真机只测试了独立 Btrfs 卷，系统继续使用加密 F2FS。</p>
+<p>在 Android 16 虚拟机上，6.6、6.12、6.18 三个定制内核先后读写同一份 Btrfs /data。快照分支读回 Zstd，原卷保留 LZO。RMX3701 真机只测试了独立 Btrfs 卷，系统继续使用加密 F2FS。</p>
 <div class="actions"><a href="https://github.com/csbxd/Canopy-Btrfs/releases/tag/v0.3.0">下载 Canopy 0.3.0</a><a href="https://github.com/csbxd/Canopy-Btrfs">查看完整源码</a></div>
 </div>
 <div class="grid">
 <div class="cell"><b>RMX3701 · 5.10.276</b><span>临时内核能挂载 Btrfs。App 保留数据升级，屏幕修复模块文件未改变，SELinux 保持 Enforcing。</span></div>
 <div class="cell"><b id="case-count">ARM64 客体</b><span>独立测试子卷直挂与 F2FS 镜像。测量文件系统能力，客体运行 Linux 测试程序，不包含完整 Android 框架。</span></div>
-<div class="cell"><b>并发写回 · 32 轮</b><span>修复文件区段更新冲突后，四核客体重复运行 32 轮。每轮比较重挂载后的活动卷、只读快照和可写克隆。</span></div>
+<div class="cell"><b id="write-count">并发写回</b><span>三个定制内核各跑 32 轮。每轮在四核虚拟机中改写同一文件，重挂载后逐字节核对原卷、快照和克隆。</span></div>
 </div>
 <section id="android">
 <div class="row"><h2 id="boot-heading">五次冷启动</h2><div class="controls" id="avd-controls"></div></div>
-<p id="boot-intro"></p>
+<label id="variant" hidden><span>内核与测试项目</span><select id="avd-variant"></select></label>
+<p id="boot-intro" aria-live="polite"></p>
 <div class="cycle" id="boot-path"></div>
 <div id="boot-case" aria-live="polite"></div>
 <div class="legend"><span>元数据盘始终独立。虚拟用户未设锁屏密码。未验证手机的硬件封装密钥与 OTA。</span><a href="https://github.com/csbxd/Canopy-Btrfs/tree/main/experimental/android">复现实验</a></div>
@@ -227,21 +233,33 @@ data.experiment.forEach(r=>{
  val(tr,r.additional_controls.verity_enable_measure_reopen,"通过","EOPNOTSUPP");
  val(tr,r.android_iv_ino_lblk_64_accepted,"支持","EINVAL");$("#experiments").append(tr);
 });
+$("#write-count").textContent="并发写回 · "+data.writes.reduce((n,e)=>n+e.boots,0)+" 轮";
 const profiles={
-  btrfs:["原生子卷","desktop-app-v3","Android 16 直接挂载 Btrfs。选一个启动步骤，查看卷内的测试文件和已安装的 Canopy 0.3.0。整个过程只使用一份 userdata。"],
-  f2fs:["分层 F2FS","desktop-f2fs-v2","相同的 6.18.39 测试内核。Android 看到加密 F2FS。只有在关机后，主机才对外层 Btrfs 上的整份虚拟盘做只读快照和克隆。"],
-  users:["后台用户","users-btrfs","第二用户在后台运行。每一次桌面启动都在用户 0 保持前台的情况下，启动用户 10，停止并重新解锁，再读取 vold 的四项目录策略。"],
+  btrfs:["原生子卷",null,"Android 16 直接挂载 Btrfs。五次启动沿用同一份 userdata。选择步骤，查看子卷、Canopy 0.3.0 设置与打开前的镜像摘要。"],
+  f2fs:["分层 F2FS",null,"Android 16 使用加密 F2FS。关机后，主机在外层 Btrfs 上为整份虚拟 userdata 创建只读快照。只有标注应用恢复的组安装了 APK。"],
+  users:["后台用户",null,"第二用户在后台运行。每一次桌面启动都在用户 0 保持前台的情况下，启动用户 10，停止并重新解锁，再读取 vold 的四项目录策略。"],
   ext4:["SDK 原盘","avd36-ext4","原始 AOSP SDK 的内核和 ext4 配置。使用主机 Btrfs 保存关机后的整盘恢复点。只测试设备加密存储初始化。"],
   rejected:["失败对照","avd36-rejected","保留 SDK 原有的 ext4 配置，把一份新建的 Btrfs 子卷作为 userdata 提供给它，并使用全新元数据盘。"]
 };
 function smallFact(root,heading,value){
  const item=node("div");item.append(node("span",heading),node("strong",value));root.append(item)
 }
-function android(mode){
- const panel=$("#boot-case"),path=$("#boot-path"),test=data.android[mode],intro=$("#boot-intro");
+function chooseProduct(mode){
+ const options=data.choices[mode]||[], select=$("#avd-variant");
+ $("#variant").hidden=options.length<2;
+ select.replaceChildren();
+ for(const [key,label] of options){
+  const option=node("option",label);option.value=key;select.append(option)
+ }
+ select.onchange=()=>android(mode,select.value);
+ android(mode,options[0]?.[0]||mode);
+}
+function android(mode,key){
+ const panel=$("#boot-case"),path=$("#boot-path"),test=data.android[key],intro=$("#boot-intro");
  $("#boot-heading").textContent=mode==="rejected"?"挂载失败对照":"五次冷启动";
  path.replaceChildren();panel.replaceChildren();path.hidden=mode==="rejected";intro.textContent=profiles[mode][2];
- const target=base+"android/"+profiles[mode][1]+".json";
+ const target=base+"android/"+(profiles[mode][1]||key)+".json";
+ if(test.kernel_round_trip)intro.textContent="同一份 Android 16 用户数据，跨三个实验内核。第 4 次用 6.6 启动由 6.18 创建的克隆，第 5 次再由 6.18 切回原卷。没有执行 OTA。";
  if(mode==="rejected"){
   panel.append(node("p","原有 ext4 探测失败，用户 0 无法初始化。原因是 "+test.reason+"。本轮虚拟盘摘要"+(test.test_disk_unchanged?"未改变":"已改变")+"，只读检查"+(test.offline_check_passed?"通过":"未通过")+"。厂商 ROM 可能触发格式化，不能用这次结果推断真机安全。","callout"));
   panel.append(link(target,"失败对照记录"));return
@@ -249,13 +267,15 @@ function android(mode){
  const direct=test.host_snapshot===false, stages=direct?["首次写入","更新原卷","准备分支","从克隆启动","切回原卷"]:["首次写入","更新原盘","重启复核","从克隆启动","切回原盘"];
  const versions=[test.runs[0].after_sha256,test.runs[1].after_sha256,test.runs[3].after_sha256];
  const version=sha=>!sha?"未写入":["版本一","版本二","版本三"][versions.indexOf(sha)]||"未识别";
- const steps=["安装应用，写入样本并创建只读快照。","在原卷改为 LZO，快照保留 Zstd。","从只读快照创建可写克隆，选为下次启动卷。","读回 Zstd 后改为 Zlib，原卷上的 LZO 不受影响。","重新打开原卷，确认仍为 LZO。"];
+ const steps=direct?["安装应用，写入样本并创建只读快照。","在原卷改为 LZO，快照保留 Zstd。","从只读快照创建可写克隆，选为下次启动卷。","读回 Zstd 后改为 Zlib，原卷上的 LZO 不受影响。","重新打开原卷，确认仍为 LZO。"]:
+ ["首次安装，写入样本。关机后，主机为整个虚拟盘创建只读快照。","在原盘切换到 LZO。","复核原盘的 LZO。关机后，主机从整盘快照创建可写克隆。","克隆中恢复 Zstd，再切换到 Zlib。","切回原盘，LZO 未变。"];
  test.runs.forEach((row,i)=>{
-  const n=row.native_btrfs,app=n?.app,s=n?.selection;
+  const n=row.native_btrfs,app=n?.app||row.app,s=n?.selection;
   const btn=node("button"),mount=row.mount_options.split(",").find(o=>o.startsWith("subvolid="))?.split("=")[1];
   const from=app?.private_policy_before,to=app?.private_policy_after;
   const sequence=from===to?to:from+" → "+to;
-  btn.append(node("span","0"+(i+1)+"   "+stages[i]),node("strong",app?sequence:version(row.after_sha256)),node("code",mount?"子卷 #"+mount:row.after_sha256.slice(0,10)+"…"));
+  const kernel=test.kernel_round_trip?" · "+row.kernel.split("-")[0]:"";
+  btn.append(node("span","0"+(i+1)+"   "+stages[i]+kernel),node("strong",app?sequence:version(row.after_sha256)),node("code",mount?"子卷 #"+mount:row.after_sha256.slice(0,10)+"…"));
   btn.onclick=()=>{
    path.querySelectorAll("button").forEach(t=>t.setAttribute("aria-pressed",String(t===btn)));
    const grid=node("div",undefined,"facts");
@@ -266,7 +286,8 @@ function android(mode){
    panel.replaceChildren(grid);
    if(app){
     const previous=app.private_before_sha256,ref=i===3?0:i===4?2:i-1;
-    const prior=test.runs[ref]?.native_btrfs.app.private_after_sha256;
+    const earlier=test.runs[ref];
+    const prior=(earlier?.native_btrfs?.app||earlier?.app)?.private_after_sha256;
     const proof=i===0?"本次应用停止后的镜像摘要将用作版本一的参照。":"打开应用前，私有卷 SHA-256 "+(previous===prior?"与第 "+(ref+1)+" 次关机前一致":"与预期不符")+"。";
     panel.append(node("p",steps[i]+" "+proof,"callout"));
     const line=node("div",undefined,"checksum");
@@ -275,9 +296,9 @@ function android(mode){
    }
    if(s)panel.append(node("p","原卷 #"+s.source_id+"  ·  只读快照 #"+s.snapshot_id+"  ·  可写克隆 #"+s.clone_id+"。"+(s.next_id?"下次启动选择 #"+s.next_id+"。":"原卷和克隆分别保留各自的改动。")));
    if(mode==="users"){
-    const u=row.background_user,other=data.android.userControl.runs[i].background_user;
-    panel.append(node("p","用户 10 状态为 "+u.user10+"。Btrfs 的 DE / CE 策略为 "+u.policy+"，F2FS 对照为 "+other.policy+"。"));
-    panel.append(node("p","切换前台是另一项测试，两种虚拟产品均在 SwiftShader 图形调用过程中重启了 system_server。该项未通过。","callout"));
+    const u=row.background_user;
+    panel.append(node("p","用户 10 后台状态为 "+u.user10+"，DE / CE 策略为 "+u.policy+"，停止再启动后仍可解锁。"));
+    panel.append(node("p","前台切换是 6.18 上的另一项测试，Btrfs 和 F2FS 虚拟产品都在 SwiftShader 图形调用中重启了 system_server。该项未通过。","callout"));
     panel.append(link(base+"android/foreground.json","前台切换对照"),document.createTextNode("  ·  "),link(base+"android/users-f2fs.json","F2FS 后台记录"))
    }
    if(n){const u=n.sample;panel.append(node("p","合成样本 "+bytes(u.logical)+"，已加密区段 "+u.encrypted_extents+" / "+u.extents+"，Zstd 引用 "+bytes(u.referenced)+"。"))}
@@ -291,7 +312,7 @@ function android(mode){
 for(const [key,[label]] of Object.entries(profiles)){
  const b=node("button",label);b.dataset.profile=key;$("#avd-controls").append(b)
 }
-group("#avd-controls",b=>android(b.dataset.profile));$("#avd-controls button").click();
+group("#avd-controls",b=>chooseProduct(b.dataset.profile));$("#avd-controls button").click();
 const scan=data.app.kernel_image_test.scrub;
 $("#scan").textContent="真机内核实验卷的 Scrub 检查了 "+bytes(scan.dataBytes)+" 数据和 "+bytes(scan.treeBytes)+" 元数据，"+(scan.clean?"本次未报告异常。":"存在待核查项。")+"仅校验独立镜像，不代表全机存储状况。";
 render(0);chart("corpus.txt");

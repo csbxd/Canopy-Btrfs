@@ -46,19 +46,60 @@ def main():
             assert [row["name"] for row in boots]==["first","update","current","restored","final"]
             assert all(row["clean_shutdown"] and row["fs"]==name and row["init_user0"] for row in boots)
             assert boots[0]["after_sha256"] == boots[3]["before_sha256"] != boots[4]["before_sha256"]
-    for key, profile in {"btrfs":"desktop-app-v3","f2fs":"desktop-f2fs-v2",
-                          "users":"users-btrfs","userControl":"users-f2fs"}.items():
-        result=read("android/"+profile+".json")
-        assert len(result["runs"])==5 and result["full_android_boot_required"]
-        assert all(r["framework"]["user0"]=="RUNNING_UNLOCKED" and r["clean_shutdown"] and
-                   r["boot_completed_observed"] and r["ce_available_observed"] for r in result["runs"])
-        android[key]=result
+    app = read("device/rmx3701-app-v3.json")
+    choices = {
+        "btrfs": [
+            ("roundtrip", "跨内核 · 6.6 → 6.12 → 6.18 → 6.6 → 6.18"),
+            ("ack15-app", "6.6.165 · Android 15 ACK"),
+            ("ack16-app", "6.12.122 · Android 16 ACK"),
+            ("desktop-app-v3", "6.18.39 · Android 17 ACK"),
+        ],
+        "f2fs": [
+            ("android12-5.10-f2fs-app", "5.10.276 · Android 12 ACK · 应用恢复"),
+            ("android12-5.10-f2fs", "5.10.276 · Android 12 ACK"),
+            ("android13-5.15-f2fs", "5.15.227 · Android 13 ACK"),
+            ("android14-6.1-f2fs", "6.1.195 · Android 14 ACK"),
+            ("ack15-f2fs", "6.6.165 · Android 15 ACK"),
+            ("ack16-f2fs", "6.12.122 · Android 16 ACK"),
+            ("desktop-f2fs-v2", "6.18.39 · Android 17 ACK"),
+        ],
+        "users": [
+            ("users-btrfs", "6.18.39 · 原生 Btrfs"),
+            ("ack16-users", "6.12.122 · 原生 Btrfs"),
+            ("ack15-users", "6.6.165 · 原生 Btrfs"),
+            ("users-f2fs", "6.18.39 · 分层 F2FS"),
+        ],
+    }
+    for mode, options in choices.items():
+        for file, _label in options:
+            result = read("android/"+file+".json")
+            native = result["host_snapshot"] is False
+            boots = result["runs"]
+            assert result["full_android_boot_required"] and result["virtual_device"]
+            assert not result["hardware_wrapped_key_tested"] and not result["physical_hardware_tested"]
+            assert not result["metadata_in_snapshot"] and len(boots) == 5
+            assert all(r["framework"]["user0"] == "RUNNING_UNLOCKED" and r["clean_shutdown"] and
+                       r["boot_completed_observed"] and r["ce_available_observed"] and
+                       r["selinux_enforcing"] and r["fbe"] and r["metadata_encryption"] and
+                       r["fs"] == ("btrfs" if native else "f2fs") for r in boots)
+            if mode == "users":
+                assert all(r["background_user"]["verified_de_and_ce"] and
+                           r["background_user"]["stopped_and_restarted"] for r in boots)
+            if mode == "btrfs" or file.endswith("-f2fs-app"):
+                records = [(r["native_btrfs"] if native else r)["app"] for r in boots]
+                assert all(r["apk_sha256"] == app["apk_sha256"] for r in records)
+                for previous, following in ((0,1),(1,2),(0,3),(2,4)):
+                    assert records[previous]["private_after_sha256"] == records[following]["private_before_sha256"]
+            android[file] = result
+    for i, key in enumerate(("ack15-app","ack16-app","desktop-app-v3","ack15-app","desktop-app-v3")):
+        assert android["roundtrip"]["runs"][i]["kernel_sha256"] == android[key]["kernel_sha256"]
+    writes = [read("android/"+file+".json") for file in ("ack15-repeated","ack16-repeated","repeated-writes")]
+    assert len({r["kernel_image_sha256"] for r in writes})==3
+    assert all(r["boots"] == 32 and r["vcpus"] == 4 for r in writes)
     health=read("volume-health.json")
     assert len(health)==len(items)
     assert {h["branch"] for h in health}=={i["ref"] for i in items}
-    app=read("device/rmx3701-app-v3.json")
-    assert all(r["native_btrfs"]["app"]["apk_sha256"]==app["apk_sha256"] for r in android["btrfs"]["runs"])
-    obj={"android":android,"health":health,"app":app,"cases":items,"experiment":experiments,"phone":read("device/rmx3701.json"),
+    obj={"android":android,"choices":choices,"writes":writes,"health":health,"app":app,"cases":items,"experiment":experiments,"phone":read("device/rmx3701.json"),
          "corpus":read("device/compression.json"),"refs":json.loads((root/"tools/refs.json").read_text())}
     payload = json.dumps(obj,ensure_ascii=False,separators=(",",":")).replace("<","\\u003c")
     result = (root/"docs/template.html").read_text(encoding="utf-8").replace("@@ARTICLE@@",article())
