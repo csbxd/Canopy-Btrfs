@@ -297,6 +297,7 @@ fn dispatch() -> Result<Option<Value>> {
             .collect::<Vec<_>>()
             .as_slice()
         {
+            ["native", cmd] => ufs::native_case(cmd).map(Some),
             ["cut-dirty"] => ufs::run().map(Some),
             ["probe-local"] => ufs::local(None).map(Some),
             ["hold-local", boot] => ufs::local(Some(
@@ -305,7 +306,7 @@ fn dispatch() -> Result<Option<Value>> {
             ))
             .map(Some),
             _ => Err(invalid(
-                "expected cut-dirty, probe-local or hold-local BOOT_COUNT",
+                "expected native OP, cut-dirty, probe-local or hold-local BOOT_COUNT",
             )),
         };
     }

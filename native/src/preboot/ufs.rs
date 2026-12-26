@@ -3,6 +3,9 @@
 //! sparse, F2FS-backed regular file for the preboot dirty-write experiment.
 //! The actual /data remains mounted by Android throughout. Only a chroot in
 //! a private namespace can see the lab as /data.
+#[path = "native_power.rs"]
+mod native_power;
+pub(crate) use native_power::native_case;
 mod mounts;
 mod ordinary;
 mod sparse;
@@ -37,8 +40,8 @@ fn call(n: i32) -> Result<()> {
         Ok(())
     }
 }
-fn bind(src: &str, to: &str) -> Result<()> {
-    let target = format!("{ENV}{to}");
+fn bind(env: &str, src: &str, to: &str) -> Result<()> {
+    let target = format!("{env}{to}");
     File::create_new(&target)?;
     let (from, to) = (CString::new(src).unwrap(), CString::new(target).unwrap());
     // SAFETY: two fixed files inside a disposable, private mount namespace.
@@ -52,16 +55,16 @@ fn bind(src: &str, to: &str) -> Result<()> {
         )
     })
 }
-fn isolate(path: &str) -> Result<()> {
-    mount("tmpfs", ENV, "tmpfs", "mode=0700,size=16m")?;
+fn isolate(env: &str, path: &str) -> Result<()> {
+    mount("tmpfs", env, "tmpfs", "mode=0700,size=16m")?;
     fs::DirBuilder::new()
         .mode(0o700)
-        .create(format!("{ENV}/dev"))?;
-    bind(path, LOOP)?;
-    bind("/dev/urandom", "/dev/urandom")?;
-    // SAFETY: new root created in this namespace. Retain only the anonymous
-    // test file and the descriptors for recording the result outside.
-    call(unsafe { libc::chroot(c"/data/local/tmp/canopy-ufs-lab/sandbox".as_ptr()) })?;
+        .create(format!("{env}/dev"))?;
+    bind(env, path, LOOP)?;
+    bind(env, "/dev/urandom", "/dev/urandom")?;
+    // SAFETY: both mount targets are fixed, root-owned test directories.
+    let jail = CString::new(env).unwrap();
+    call(unsafe { libc::chroot(jail.as_ptr()) })?;
     std::env::set_current_dir("/")?;
     for path in ["/proc", "/mnt", TOP, "/data"] {
         fs::create_dir(path)?;
@@ -136,7 +139,7 @@ pub(super) fn run() -> Result<Value> {
     sparse::unpack(&bytes, &disk).ctx("expand sparse fixture")?;
     disk.sync_all()?;
     let mut output = new("capture.sparse")?;
-    let device = attach(&disk)?;
+    let device = attach(&disk, ENV)?;
     ensure(trial::ROUNDS.contains(&"cut-dirty"), "dirty round missing")?;
     let (record, copy) = trial::exercise("cut-dirty", &disk).ctx("interrupt UFS writer")?;
     let image = copy.ok_or_else(|| bad("missing pre-unmount image"))?;
@@ -153,7 +156,7 @@ pub(super) fn run() -> Result<Value> {
     )
 }
 
-fn attach(disk: &File) -> Result<File> {
+fn attach(disk: &File, env: &str) -> Result<File> {
     private_namespace().ctx("mount namespace")?;
     let (device, path) = loop_device(disk).ctx("4 KiB loop")?;
     let st = device.metadata()?;
@@ -178,7 +181,7 @@ fn attach(disk: &File) -> Result<File> {
         queue.trim() == "4096" && dio.trim() == "1",
         "expected direct I/O with 4 KiB sectors",
     )?;
-    isolate(&path).ctx("private Android test root")?;
+    isolate(env, &path).ctx("private Android test root")?;
     ensure(
         fs::metadata(LOOP).ctx("bound loop path")?.rdev() == st.rdev(),
         "device changed",
@@ -278,7 +281,7 @@ pub(super) fn local(hold: Option<u32>) -> Result<Value> {
             "app did not explicitly prepare this boot",
         )?;
     }
-    let device = attach(&file)?;
+    let device = attach(&file, ENV)?;
     let before = run_at(TOP, "/data", &["status"], |_| {})?;
     let v = Volume::open(Fd::root(TOP)?, None, true)?;
     let (_, saved) = check_snapshot(&v)?;
