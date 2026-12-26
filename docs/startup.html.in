@@ -1,0 +1,165 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light">
+<title>Canopy · RMX3701 挂载前恢复实测</title>
+<style>
+:root{--ink:#142f2b;--muted:#536961;--bg:#f4f5f0;--paper:#fff;--line:#d9e2db;--teal:#086657;--soft:#e3f2ec;--brown:#8e4013;--amber:#ffbe75;--warm:#fff1e0;--mono:ui-monospace,"SFMono-Regular",Consolas,monospace}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.62 system-ui,"Noto Sans CJK SC","Microsoft YaHei",sans-serif;font-variant-numeric:tabular-nums}header,main,footer{width:min(1156px,92vw);margin:auto}header,footer,.row,.brand,nav,.tag,.badges,.rbuttons,.split{display:flex;align-items:center;gap:12px;flex-wrap:wrap}header,footer,.split{justify-content:space-between}header{padding:18px 0;border-bottom:1px solid var(--line)}.brand{font-size:21px;font-weight:760;letter-spacing:-.45px;gap:9px}.brand svg{display:block}nav{gap:24px}a{color:var(--teal);text-underline-offset:4px}nav a{font-weight:570;font-size:14px;text-decoration:none}a:hover{text-decoration:underline}button,select{font:inherit;color:inherit;cursor:pointer}button{background:none;border:0;padding:0}button:focus-visible,select:focus-visible,a:focus-visible,summary:focus-visible{outline:3px solid #c06a1d;outline-offset:3px}h1,h2,h3,p,dl,dd{margin:0}h1,h2,h3{line-height:1.3}h1{font-size:clamp(29px,4.3vw,51px);font-weight:755;letter-spacing:-1.6px;margin:13px 0}h2{font-size:clamp(21px,2.5vw,28px);letter-spacing:-.5px}h3{font-size:22px;letter-spacing:-.4px}main{padding-top:32px}.intro{max-width:885px;color:var(--muted);font-size:17px}.intro strong{color:var(--ink)}.kicker{color:var(--teal);font-size:13px;font-weight:720;letter-spacing:1.1px}.kicker span{font-family:var(--mono);letter-spacing:.1px}.meta{font-size:13px;color:var(--muted)}.metrics{display:grid;grid-template-columns:repeat(4,1fr);margin:26px 0 32px;border-top:1px solid var(--line);border-bottom:1px solid var(--line);padding:20px 0}.metrics>div{padding-left:26px;border-left:1px solid var(--line)}.metrics>div:first-child{padding-left:0;border:0}.metrics dt{font-size:14px;color:var(--muted)}.metrics dd{font-size:34px;font-weight:680;letter-spacing:-.9px;line-height:1.38}.metrics small{font-size:15px;font-weight:500;color:var(--muted);letter-spacing:0}section{margin:0 0 34px;scroll-margin-top:16px}.section-head{margin-bottom:15px}.tag{display:inline-flex;border-radius:24px;padding:4px 11px;gap:6px;font-size:13px;font-weight:630;background:var(--soft);color:var(--teal)}.tag.orange{color:var(--brown);background:var(--warm)}.tag:before,.dot{content:"";display:inline-block;width:7px;height:7px;border-radius:50%;background:currentColor}.card{border:1px solid var(--line);border-radius:18px;background:var(--paper);overflow:hidden}.boot{display:grid;grid-template-columns:251px minmax(0,1fr)}#rounds{display:flex;flex-direction:column;padding:12px;background:#fbfcf9;border-right:1px solid var(--line);gap:2px}.round{width:100%;display:flex;align-items:center;gap:11px;min-height:41px;font-size:14px;text-align:left;padding:8px 12px;border-radius:8px;color:#374b44}.round .nn{font:13px var(--mono);color:#668176}.round:hover{background:#edf3ef}.round i{margin-left:auto;flex:none;width:7px;height:7px;border-radius:100%;background:#68ad96}.round.cut i{background:#d68336}.round[aria-pressed=true]{background:#124d42;color:white;font-weight:650}.round[aria-pressed=true] .nn{color:#a5daca}.round[aria-pressed=true] i{background:#93ebce}.round.cut[aria-pressed=true] i{background:var(--amber)}.body{padding:25px 27px;min-width:0}#outcome{margin:11px 0 20px;color:var(--muted);min-height:51px}.ticker{border-radius:13px;background:#103f38;color:#fcfffd;padding:19px 21px}.ticker .meta{color:#b9d9d0}.ticker b{font-size:15px}.scale{position:relative;height:28px;margin:15px 1px 9px;background:repeating-linear-gradient(to right,#497870 0 1px,transparent 1px 12.5%);border-right:1px solid #497870}.scale .base,.scale .mark{position:absolute;left:0;top:11px;width:100%;height:6px;border-radius:3px;background:#39635c}.scale .mark{top:8px;height:12px;background:#85dec0;border-radius:4px 0 0 4px}.scale .mark.end{background:#ffbd77;border-radius:0 4px 4px 0}.scale .point{position:absolute;width:8px;height:8px;top:10px;border:2px solid white;border-radius:100%;transform:translateX(-50%);background:#105447}.timekeys{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:13px}.timekeys div{display:flex;flex-direction:column;gap:2px;font-size:13px;color:#c4ddd6}.timekeys strong{color:#fff;font:600 19px var(--mono)}.timekeys div:first-child strong{color:#96edcf}.timekeys div:last-child strong{color:var(--amber)}.timekeys .dot{margin-right:5px}.axis{display:flex;justify-content:space-between;margin-bottom:12px;color:#bdd6cc;font:11px var(--mono)}.identity{display:grid;grid-template-columns:1fr auto 1fr;gap:17px;align-items:center;margin:17px 0}.rootbox{border:1px solid var(--line);padding:12px 16px;border-radius:12px}.rootbox strong{font-size:18px;display:block;margin:2px 0}.rootbox small{font-size:13px;display:block;overflow-wrap:anywhere}.arrow{color:#69887c;font-size:21px}.out{background:#f2f8f4;border-color:#d3e7db}.badges{gap:6px 18px;font-size:13px;color:var(--teal)}.badges>span:before{content:"✓";padding-right:5px;font-weight:750}.proof{margin-top:14px;padding-top:9px;border-top:1px solid var(--line);font-size:13px}.proof summary{cursor:pointer;color:var(--muted)}.proof code{display:block;overflow-wrap:anywhere;font:12px/1.6 var(--mono);margin-bottom:6px}#digests{padding-top:8px}.flash{display:grid;grid-template-columns:1fr 1fr;gap:26px;align-items:center}.flash h2{margin:6px 0 12px}.flash p{font-size:15px;color:var(--muted)}.records{display:grid;grid-template-columns:repeat(32,1fr);gap:4px;margin:12px 0 9px}.records i{display:block;border-radius:2px;background:#25826c;aspect-ratio:1.7}.records i:last-child{background:white;border:1px dashed #ac561a}.reclegend{color:var(--teal);font-size:13px}.lost{color:var(--brown)}.lost .dot{background:transparent;border:1px dashed currentColor;border-radius:1px}.matrix .split{margin-bottom:12px}.steps{display:grid;grid-template-columns:repeat(17,1fr);gap:7px}.cell{background:#d8eee4;border-radius:7px;text-align:center;font:600 14px var(--mono);padding:14px 0;color:var(--teal);border:2px solid transparent}.cell.off{background:#eef1ef;color:#64726b}.cell[aria-pressed=true]{border-color:#163e37}.cell:hover{box-shadow:inset 0 0 0 1px #73998b}.cell.cut{box-shadow:inset 0 -4px 0 #e9a056}.matrix select{font-size:14px;max-width:100%;padding:8px 12px;border:1px solid #bdcec3;border-radius:8px;background:var(--paper)}.legend{font-size:13px;color:var(--muted);margin:14px 0;gap:7px 17px}.legend i{display:inline-block;width:14px;height:11px;background:#b8ddcc;margin-right:5px;border-radius:2px}.legend .off{background:#dae0dc}.legend .cut{background:transparent;border-bottom:4px solid #e9a056}#detail{background:#f4f7f3;border-radius:12px;padding:15px 18px;overflow-wrap:anywhere}#detail p{font-size:14px;color:var(--muted);margin-top:4px}.footnote{margin-top:12px;font-size:14px;line-height:1.72;color:var(--muted)}.navbutton{display:none}.links{display:flex;gap:12px;flex-wrap:wrap}footer{border-top:1px solid var(--line);padding:18px 0 34px;font-size:13px;color:var(--muted)}.num{font-family:var(--mono)}.mobile{display:none}
+@media(max-width:920px){.boot{grid-template-columns:211px minmax(0,1fr)}.round{font-size:13px;padding:8px;gap:7px}.body{padding:20px}.metrics>div{padding-left:16px}.steps{grid-template-columns:repeat(9,1fr)}.timekeys strong{font-size:16px}.identity{gap:9px}.rootbox{padding:11px}.rootbox strong{font-size:16px}.flash{gap:21px}.records{gap:2px}}
+@media(max-width:760px){header{padding:13px 0}nav{display:none}main{padding-top:21px}.brand{font-size:19px}h1{letter-spacing:-.6px;margin:8px 0 12px}.intro{font-size:15px}.boot,.flash{display:block}#rounds{display:none}.mobile{display:flex;align-items:center;gap:8px;justify-content:space-between;padding:12px 13px;background:#f7faf6;border-bottom:1px solid var(--line)}.mobile select{width:100%;min-width:0;background:white;font-size:15px;padding:9px 6px;border-radius:8px;border:1px solid #d2ddd5}.navbutton{display:block;width:38px;flex-shrink:0;line-height:38px;font-size:20px;color:#18574c}.metrics{grid-template-columns:1fr 1fr;padding:0;gap:0;margin:18px 0 24px}.metrics>div{padding:14px 0 14px 13px}.metrics>div:nth-child(odd){border:0;padding-left:0}.metrics>div:nth-child(n+3){border-top:1px solid var(--line)}.metrics dd{font-size:26px}.metrics dt,.metrics small{font-size:12px}.metrics>div:first-child{padding-top:14px}.body{padding:16px}.ticker{padding:15px}.timekeys{grid-template-columns:repeat(2,1fr)}.ticker .split{gap:2px 7px}.flash .recfigure{margin-top:12px}.records{gap:3px}.identity{grid-template-columns:1fr 1fr;gap:8px}.rootbox{padding:10px}.rootbox strong{font-size:15px}.rootbox small,.rootbox .meta{font-size:12px}.arrow{display:none}.steps{grid-template-columns:repeat(6,1fr);gap:5px}.split{gap:8px}.rbuttons{gap:7px}.cell{padding:10px 0}#outcome{font-size:15px;min-height:0;margin:9px 0 15px}h3{font-size:19px}.section-head{margin-bottom:12px}.badges{gap:5px 11px}.card{border-radius:14px}section{margin-bottom:25px}.legend{gap:3px 8px}.legend i{margin-right:4px}#detail{padding:12px}.meta{font-size:12px}}
+@media(max-width:390px){.records{gap:2px}.steps{grid-template-columns:repeat(5,1fr)}.brand{font-size:18px}.matrix select{font-size:13px}.metrics dd{font-size:25px}.identity{grid-template-columns:1fr}.rootbox strong{display:inline;margin-right:7px}.rootbox small{display:inline}.body{padding:13px}}
+@media print{body{background:white}.card{break-inside:avoid}nav,.mobile,#rounds{display:none}.boot{display:block}.ticker,.cell{-webkit-print-color-adjust:exact;print-color-adjust:exact}}
+</style>
+</head>
+<body>
+<header><div class="brand"><svg width="35" height="35" viewBox="0 0 36 36" aria-hidden="true"><rect width="36" height="36" rx="10" fill="#125044"/><path d="M18 28V14m0 7L9 15m9 10 9-7" fill="none" stroke="#ecfaf1" stroke-linecap="round" stroke-width="2.2"/><path d="M18 17q-7-6 0-12 7 6 0 12M8 12q8 0 8 7-7 0-8-7m12 9q1-8 9-7-1 7-9 7" fill="#a8e5c7"/></svg>Canopy <span class="meta">/　启动恢复</span></div><nav><a href="#boot">真机启动</a><a href="#write">写入中断</a><a href="#ack">内核测试</a></nav><span class="tag">实验报告 · 0.1.0</span></header>
+<main>
+<div class="kicker"><span>RMX3701　/　ANDROID 16　/　5.10.276</span></div>
+<h1>挂载前恢复实测</h1>
+<p class="intro">恢复控制器先于原 ROM 的 init 运行。等容量 Btrfs 测试卷在独立环境中接管 <strong>/data</strong>，随后由原系统挂载 <strong>F2FS</strong>。中断现场通过电脑跨启动转交，手机未刷写、清空或强制断电。</p>
+<dl class="metrics"><div><dt>真机临时启动</dt><dd id="boots"></dd></div><div><dt>未确认试用自动回退</dt><dd id="returns"></dd></div><div><dt>已同步记录读回</dt><dd id="rows"></dd></div><div><dt>独立内核测试</dt><dd id="total"></dd></div></dl>
+<section id="boot"><div class="split section-head"><h2>逐次查看真机启动</h2><span class="meta">选择轮次，查看选卷结果与启动时间线</span></div>
+<div class="card boot">
+<div id="rounds" aria-label="选择真机启动轮次"></div>
+<div class="mobile"><button id="prev" class="navbutton" aria-label="上一次启动">←</button><select id="selector" aria-label="选择真机启动轮次"></select><button id="next" class="navbutton" aria-label="下一次启动">→</button></div>
+<article class="body" aria-live="polite">
+<div class="split"><h3 id="title"></h3><span id="kind" class="tag"></span></div>
+<p id="outcome"></p>
+<div class="ticker"><div class="split"><b>内核启动时间线</b><span id="elapsed" class="meta"></span></div><div class="scale" aria-hidden="true"><div class="base"></div><div class="mark" id="lab"></div><div class="mark end" id="stock"></div><i class="point" id="initPoint"></i></div><div class="axis"><span>0 s</span><span>2 s</span><span>4 s</span><span>6 s</span><span>8 s</span></div><div id="timekeys" class="timekeys"></div></div>
+<div class="identity"><div class="rootbox" id="input"></div><span class="arrow">→</span><div class="rootbox out" id="output"></div></div>
+<div class="badges"><span>只读检查通过</span><span>Android 已启动</span><span>屏幕模块 13 / 13</span></div>
+<details class="proof"><summary>本轮磁盘现场与校验摘要</summary><div id="digests"></div></details>
+</article></div>
+<p class="footnote">图中的绿段从临时入口运行到原 init 开始，橙段从厂商晚挂载开始到 F2FS 挂载完成。测试进程耗时单独计量。第 1 至 11 次共用一份合成卷，第 12 次读入手机闪存上采集的写入现场。</p>
+</section>
+<section class="card flash body" id="write"><div><span class="kicker">UFS　/　4 KiB 直接 I/O</span><h2>哪些写入留了下来？</h2><p id="summary"></p></div><div class="recfigure"><div class="split"><strong>逐条校验</strong><span class="meta">每格 4 KiB</span></div><div id="records" class="records" aria-hidden="true"></div><div class="split reclegend"><span><i class="dot"></i> 已同步的 256 条</span><span class="lost"><i class="dot"></i> 未同步的 1 条</span></div></div></section>
+<section id="ack"><div class="split section-head"><h2>九套 GKI 测试内核</h2><span class="meta">QEMU · ARM64 · 合成盘</span></div>
+<div class="card matrix body"><div class="split"><div class="rbuttons"><select id="kernel" aria-label="内核系列"></select><select id="suite" aria-label="测试组"><option value="normal">中断与恢复 · 17 次</option><option value="failures">异常输入 · 9 次</option></select></div><span class="meta" id="stats"></span></div>
+<div class="steps" id="steps"></div><div class="row legend"><span><i></i>完成挂载核验</span><span><i class="off"></i>未进入挂载核验</span><span><i class="cut"></i>本次中断</span></div><div id="detail" aria-live="polite"></div></div>
+<p class="footnote">每套内核各跑两组，再跨内核轮换一遍。共 260 次启动，其中 170 次复核启动选择，拒绝错误的顶层挂载，再核对正确子卷。其余在更早的步骤停止或测试只读保护。这里没有启动 Android 框架。</p></section>
+<section class="card body"><div class="split"><h3>手机已退出试验启动</h3><span class="tag">已核对</span></div><p class="footnote">另一次临时启动已回到此前的内核和原 ramdisk。屏幕修复服务正常，Canopy 0.4.0 可启动，boot_a 摘要未变。现有 ROM 对系统数据的文件系统要求仍未解决，清空手机无法补齐这些接口。</p></section>
+</main>
+<footer><span>Canopy Startup · GPL-2.0-only</span><div class="links"><a href="https://github.com/csbxd/Canopy-Btrfs/blob/main/docs/rmx3701-startup.md">技术说明</a><a href="https://github.com/csbxd/Canopy-Btrfs/blob/main/evidence/device/rmx3701-startup.json">真机记录</a><a href="https://github.com/csbxd/Canopy-Btrfs">源代码</a></div></footer>
+<script type="application/json" id="evidence">@@EVIDENCE@@</script>
+<script>
+"use strict";
+const $=id=>document.getElementById(id);
+const {phone,ack}=JSON.parse($("evidence").textContent);
+const runs=phone.runs;
+const number=x=>x.toLocaleString("zh-CN");
+const pad=n=>String(n).padStart(2,"0");
+const el=(tag,text,cls)=>{const node=document.createElement(tag);if(text!==undefined)node.textContent=text;if(cls)node.className=cls;return node};
+const value=(id,num,unit)=>$(id).replaceChildren(document.createTextNode(num+" "),el("small",unit));
+const flash=phone.ufs_input_before_boot_12.result.ordinary;
+const last=runs.at(-1).result;
+value("boots",runs.length,"次");
+value("returns",runs.filter(b=>b.result.action==="auto-return").length,"次");
+value("rows",last.recovered_rows,"/ "+flash.committed_rows);
+value("total",ack.boots,"次启动");
+const story=[
+["建立基线","先把版本 1 保存为只读快照。原卷写入版本 2 后，从快照创建可写的试用卷，准备下一次启动。"],
+["试用卷写入后中断","试用卷挂到测试环境的 /data 后，写入版本 3 并核对。写入进程在确认前被终止，卷仍挂载，卸载前两次读取的底层块一致。"],
+["自动恢复原卷","读到未确认的版本 3。控制器将原卷 256 切回 /data，修改过的试用卷 258 仍保留版本 3，可以单独读取。"],
+["交换后中断","原卷与候选卷交换并完成同步。测试在记录试用成功之前终止进程，下一轮需要根据磁盘上的实际子卷身份继续。"],
+["回退时再次中断","启动时发现交换已经落盘，当前候选为 259。写入回退意图后、实际切回之前再次终止控制器。"],
+["继续未完成的回退","读取上一次的回退意图，核对子卷身份后恢复原卷 256。两次连续中断后，试用卷 259 和只读快照 257 都能读出。"],
+["确认发布前中断","确认内容已经写入临时文件并同步，正式记录尚未更新。新一轮启动仍需按照未确认试用处理。"],
+["未发布的确认被忽略","临时文件没有被当作正式确认。控制器重新挂载版本 2，保留版本 3 的备用根。"],
+["确认落盘后中断","确认记录已经完成改名、同步和读回。终止进程，检查下一次启动能否保留明确接受的试用版本。"],
+["保留已接受版本","确认记录与活动卷一致，继续使用版本 3。版本 2 仍在备用位置，操作者可以明确请求返回。"],
+["手动返回版本 2","使用试用卷的标识发出明确返回请求。活动根切回 256，之前已经接受的版本 3 仍然完整。"],
+["读回闪存中断现场","没有试用请求，控制器保留原卷。新进程重试得到一致选择，挂载后复核身份，已同步的 256 条记录全部逐字节通过。"]
+];
+const actions={"no-trial":"保留当前卷","auto-return":"自动回退","accepted":"确认有效","original":"原卷已恢复"};
+const phases={"armed":"等待试用","testing":"尚未确认","switching":"正在交换","reverting":"正在回退","returned":"已返回","accepted":"已接受","no-trial":"正常启动","empty":"尚未准备"};
+const events={"trial-mounted":"挂载期间中断","after-exchange":"交换后停止","before-revert":"回退前停止","accept-before-publish":"确认前停止","accepted":"确认后停止"};
+const sampleLabel=state=>state?"子卷 "+state.active_id+" · 版本 "+state.active_version:"空白测试卷";
+const about=state=>state?phases[state.phase]:"逻辑扇区 4 KiB";
+const timeText=us=>(us/1e6).toFixed(3)+" s";
+const percent=us=>(us/8e4)+"%";
+function box(id,label,head,detail){
+ $(id).replaceChildren(el("div",label,"meta"),el("strong",head),el("small",detail));
+}
+function evidencePair(label,data){
+ $("digests").append(el("span",label,"meta"),el("code",data));
+}
+let current=2;
+function show(i){
+ current=(i+runs.length)%runs.length;
+ const boot=runs[current],r=boot.result,k=boot.kernel_log_us;
+ $("selector").value=String(current);
+ Array.from($("rounds").children).forEach((b,n)=>b.setAttribute("aria-pressed",String(n===current)));
+ $("title").textContent=pad(boot.boot)+"　"+story[current][0];
+ $("kind").className="tag"+(r.interrupted?" orange":"");
+ $("kind").textContent=r.interrupted?"进程中断":actions[r.action];
+ $("outcome").textContent=story[current][1];
+ $("elapsed").textContent="测试进程 "+boot.duration_ms+" ms";
+ $("lab").style.left=percent(k.rdinit);
+ $("lab").style.width=percent(k.first_stage_init-k.rdinit);
+ $("stock").style.left=percent(k.vendor_late_fs);
+ $("stock").style.width=percent(k.f2fs-k.vendor_late_fs);
+ $("initPoint").style.left=percent(k.first_stage_init);
+ $("timekeys").replaceChildren();
+ [["控制器运行",k.rdinit],["原 init 开始",k.first_stage_init],["厂商 late-fs",k.vendor_late_fs],["F2FS 就绪",k.f2fs]].forEach(([label,time])=>{
+  const div=el("div");div.append(el("strong",timeText(time)),el("span",label));$("timekeys").append(div)
+ });
+ const s=r.recovered||r.after;
+ if(current===11){
+   box("input","中断时可见",flash.visible_rows+" 条记录","包含一次未同步的改名");
+   box("output","下一次启动",r.recovered_rows+" 条记录","已同步的 1 MiB 全部一致");
+ }else{
+   box("input","启动时读到",sampleLabel(r.before),about(r.before));
+   if(r.interrupted)box("output","中断边界",events[r.event],"卸载前两次读回一致");
+   else box("output","本次挂载",sampleLabel(s),"备用 "+s.alternate_id+" · 版本 "+s.alternate_version);
+ }
+ $("digests").replaceChildren();
+ evidencePair("逻辑容量",number(phone.volume_bytes)+" B");
+ evidencePair("启动记录",boot.round+" / "+(r.event||r.action));
+ evidencePair("输入 · SHA-256 · "+number(boot.input_bytes)+" B",boot.input_sha256);
+ evidencePair("输出 · SHA-256 · "+number(boot.output_bytes)+" B",boot.output_sha256);
+ evidencePair("早期测试程序 · SHA-256",boot.worker_sha256);
+}
+runs.forEach((boot,i)=>{
+ const n=pad(i+1),name=story[i][0];
+ const btn=el("button",undefined,"round"+(boot.result.interrupted?" cut":""));
+ btn.append(el("span",n,"nn"),el("span",name),el("i"));
+ btn.onclick=()=>show(i);$("rounds").append(btn);
+ $("selector").append(new Option(n+"　"+name,i));
+});
+$("selector").onchange=e=>show(Number(e.target.value));
+$("prev").onclick=()=>show(current-1);
+$("next").onclick=()=>show(current+1);
+show(2);
+$("summary").textContent="在手机 F2FS 上用匿名稀疏文件承载 Btrfs 测试卷。先同步文件和目录，再以 "+flash.visible_rows+" 条记录的版本替换文件，未做第二次同步。终止写入进程后，下一次测试启动读到 "+last.recovered_rows+" 条。未同步的写入没有持久性保证。";
+for(let i=0;i<flash.visible_rows;i++)$("records").append(el("i"));
+const descriptions={"guard-setup":"建立只读快照","guard-before":"交换前中断","guard-rename":"改名后、同步前中断","guard-after":"交换落盘后中断","guard-before-back":"回退前再次中断","guard-after-back":"回退交换后中断","guard-mount":"挂载试用卷前中断","guard-trial":"试用卷写入后中断","guard-commit":"正式确认后中断","guard-confirm":"保持已经接受的版本","guard-return":"手动切回原卷","guard-final":"再次启动核对原卷","guard-arm-cut":"准备试用时中断","guard-retry-arm":"重新准备试用","guard-intent-cut":"交换意图发布前中断","guard-accept-cut":"确认发布前中断","guard-recover-unpublished":"舍弃未发布的确认","guard-retire-cut":"归档过程中中断","guard-refuse":"拒绝异常记录与不安全布局","guard-ro":"只读挂载保护"};
+ack.sequences.forEach((group,i)=>$("kernel").append(new Option(i===0?"九套内核轮换":group.name.replace("android","Android ").replace("-"," · "),i)));
+function suite(){
+ const group=ack.sequences[Number($("kernel").value)];
+ const cases=group[$("suite").value];
+ $("stats").textContent="离线检查 "+cases.filter(r=>r.offline_check).length+" / "+cases.length;
+ $("steps").replaceChildren();
+ cases.forEach((run,i)=>{
+  const btn=el("button",pad(i+1),"cell"+(run.startup_verified?"":" off")+(run.interrupt_requested?" cut":""));
+  const name=descriptions[run.step]||"自动恢复原卷";
+  btn.title=name;
+  btn.setAttribute("aria-label",pad(i+1)+" "+name);
+  btn.onclick=()=>{
+   Array.from($("steps").children).forEach((b,n)=>b.setAttribute("aria-pressed",String(n===i)));
+   const stage=phases[run.at_boot]+" → "+phases[run.phase];
+   const selection=run.verified_version?"已读回版本 "+run.verified_version:run.interrupt_requested?"按计划中断":"按预期拒绝写入";
+   $("detail").replaceChildren(el("strong",pad(i+1)+"　"+name),el("p",stage+"　·　"+selection+"　·　只读检查通过"),el("p",run.kernel+"　/　"+run.step,"num"));
+  };
+  $("steps").append(btn);
+ });
+ $("steps").firstElementChild.click();
+}
+$("kernel").onchange=suite;
+$("suite").onchange=suite;
+suite();
+</script>
+</body>
+</html>

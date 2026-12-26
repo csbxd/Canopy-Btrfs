@@ -8,7 +8,7 @@ Canopy 是一款面向 ARM64 Android 10 及以上设备的开源应用。默认�
 
 ### RMX3701 挂载前启动实测
 
-[12 次真机启动和一次恢复原入口](docs/rmx3701-startup.md) · [真机时序与卷身份](evidence/device/rmx3701-startup.json) · [九套 ACK 内核的 260 次启动](evidence/recovery/startup-ack.json)
+[启动工具和离线报告](https://github.com/csbxd/Canopy-Btrfs/releases/tag/startup-v0.1.0) · [12 次真机启动和一次恢复原入口](docs/rmx3701-startup.md) · [真机时序与卷身份](evidence/device/rmx3701-startup.json) · [九套 ACK 内核的 260 次启动](evidence/recovery/startup-ack.json)
 
 恢复控制器已通过临时 ramdisk 在原 Android init 之前运行。等容量独立 Btrfs 测试卷验证了试用失败回退、回退过程中再次中断以及确认落盘的边界。闪存对照保住了全部 256 条已同步记录。现场由电脑跨启动转交，**手机真正的 Android /data 仍为 F2FS**，未刷写、清空或强制断电。新工具 `canopy-startup` 供已适配 Btrfs 的 ROM 在挂载前选择、挂载后核验，重复调用不会消耗第二次试用机会。
 

@@ -80,6 +80,7 @@
 tools/build-recovery.sh build/startup startup
 tools/build-recovery.sh build/ram preboot-lab
 cargo test --locked --features startup --all-targets
+cargo run --locked --example startup_report -- build/Canopy-RMX3701.html
 ```
 
 `canopy-startup` 只提供 prepare 和 verify。`canopy-preboot` 只用于受控的临时实验 ramdisk，要求 PID 1、固定入口名和匹配的特定内核。两个文件都不是 APK 或可刷入镜像。源码不含设备 ramdisk、OEM 模块、屏幕修复文件或手机数据。
