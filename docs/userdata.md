@@ -65,6 +65,22 @@ userdata 的块设备
 4. 6.1 及以后可以搜到 fscrypt 的文件名处理函数。静态核对单列文件名辅助函数和实际加密操作注册。运行时在新目录查询 FS_IOC_GET_ENCRYPTION_POLICY_EX。支持该接口但尚未设置策略的目录常返回 ENODATA。本次基线 Btrfs 返回 ENOTTY。另见 [Linux fscrypt 的支持范围](https://docs.kernel.org/filesystems/fscrypt.html)。
 5. 单独把 Btrfs 编成模块还受 KMI、导出符号、版本校验、签名、依赖及装载时机约束。早期数据挂载更适合内建驱动和恢复环境同步提供支持。设备实验对比了 7,297 个导出符号和 838 个厂商模块。CRC 一致不能替代结构布局、行为兼容性及外设实测。
 
+### 4 KiB 页实测小结
+
+九条版本化分支全部编译并启动。每一行的只读快照、三种压缩、重挂载、可写克隆、离线选择候选根并切回原根都通过。每一行的 Btrfs 查询 fscrypt 策略都返回 ENOTTY，设置项目 ID 和 casefold 标志没有通过。对照用的内层 F2FS 则通过两个临时密钥和离线快照恢复。每个链接都指向该分支的逐项测量值。
+
+| ACK 系列 | 实际测试 | Btrfs fs-verity | 管理程序按 ID 删除 |
+|---|---|---|---|
+| Android 11 | [5.4.302](../evidence/qemu/android11-5.4.json) | 不支持 | 不支持 |
+| Android 12、13 | [12 · 5.10.276](../evidence/qemu/android12-5.10.json)、[13 · 5.10.276](../evidence/qemu/android13-5.10.json) | 不支持 | 通过 |
+| Android 13、14 | [13 · 5.15.227](../evidence/qemu/android13-5.15.json)、[14 · 5.15.227](../evidence/qemu/android14-5.15.json) | 通过 | 通过 |
+| Android 14 | [6.1.195](../evidence/qemu/android14-6.1.json) | 通过 | 通过 |
+| Android 15 | [6.6.165](../evidence/qemu/android15-6.6.json) | 通过 | 通过 |
+| Android 16 | [6.12.122](../evidence/qemu/android16-6.12.json) | 通过 | 通过 |
+| Android 17 | [6.18.39](../evidence/qemu/android17-6.18.json) | 通过 | 通过 |
+
+在 RMX3701 真机用 4 MiB 变化日志作对照，默认无显式压缩时引用 4 MiB 数据区段，Zstd 为 512 KiB，Zlib 为 640 KiB，LZO 为 1 MiB。对已压缩的 gzip 对照，三种策略均未生成二次压缩区段。[数据与复现说明](../evidence/device/app.md)列出各后端结果。真实媒体、数据库和加密数据的收益需要单独测量。
+
 ## 加密兼容性
 
 [Android FBE](https://source.android.com/docs/security/features/encryption/file-based)将设备加密存储 DE、凭据加密存储 CE 和不同用户的可用时点分开。目录策略在创建时应用，挂载旧文件树之后不能通过一个开关完成转换。[元数据加密](https://source.android.com/docs/security/features/encryption/metadata)保护 FBE 未覆盖的内容及布局，并不能单独提供每位用户的独立解锁边界。即使底层 dm-default-key 可以工作，上层仍需完整的 fscrypt 行为。

@@ -46,3 +46,9 @@ tests/qemu.sh build/obj/arch/arm64/boot/Image build/layer.cpio.gz build/layer.lo
 可选的 `native-v7` 客体供单独移植上游实验补丁的内核使用。它检查标准 v2 策略与设备策略标志，执行双密钥写入、快照、重挂载、克隆及逐字节读回。未经移植的 ACK 不具备该功能。所有实验仅在合成卷中执行。
 
 客体还会在合成 /data 已完全卸载后，交换活动子卷与可写候选，重新挂载核对旧版本，再恢复原来的子卷并核对原有数据、子卷 UUID 和嵌套目录。此测试仅编入 Rust 的 guest 目标，要求 PID 1 与专有测试标记。它验证 Linux 层的选择和回退逻辑，没有处理 Android 系统密钥、升级事务或真实跨重启恢复。
+
+## 端到端命令
+
+`kernel/validate-one.sh android17-6.18 4 build/check-17` 组合以上步骤，下载锁定提交，检查 Btrfs 目录和配置摘要，构建并执行两种客体试验。第三个参数必须指向新目录。可将 ACK_ARCHIVE 指向本地已验证归档。16 KiB 页将第二个参数改为 16。Android 11 的 5.4 客体使用 cortex-a72 虚拟 CPU，默认 max 配置在本次环境下没有输出早期控制台信息。5.4、5.10 使用 LLVM 12，5.15 及以后使用 LLVM 22。编译器和对应工具应位于 PATH 的前端。
+
+从 [build](../evidence/build) 可核对本次的 Image 和配置摘要及相对 gki_defconfig 的变化。构建时间、临时模块签名证书和工具链可能让重新构建的 Image 摘要不同。QEMU 的签名列表、虚拟平台固件、时钟等诊断不能作为真实硬件验证。本项目不发布替换 OEM 引导分区的通用镜像。
