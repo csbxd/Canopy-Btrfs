@@ -77,7 +77,7 @@ SQLite 写连接报告未提交的 99 且其他读连接仍见版本二后，开
 | 第 6 次 | 259 | 进入桌面，读到 Zstd 和版本一。改为 Zlib 与版本三后中断 |
 | 第 7 次 | 256 | 再次读到 LZO 和版本二，两个中断卷都保留，初始快照仍在 |
 
-[6.18.39 实测](../evidence/recovery/trial-618.json)记录每次真实挂载、应用与数据库状态。没有主机磁盘替换操作。除第 4 次在打开应用前中断，其他启动均检查 Launcher3 和已安装 APK 摘要，并核对打开应用之前与停止应用后的 512 MiB 镜像版本关系。
+[6.6.165](../evidence/recovery/trial-66.json)、[6.12.122](../evidence/recovery/trial-612.json) 和 [6.18.39](../evidence/recovery/trial-618.json) 均完成上述七次启动。逐轮记录包含每次真实挂载、应用与数据库状态。没有主机磁盘替换操作。除第 4 次在打开应用前中断，其他启动均检查 Launcher3 和已安装 APK 摘要，并核对打开应用之前与停止应用后的 512 MiB 镜像版本关系。
 
 ```bash
 cargo build --release --locked --features guest --target aarch64-unknown-linux-musl

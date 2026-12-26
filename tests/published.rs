@@ -1478,5 +1478,7 @@ fn assert_android_trial_restart(version: &str) {
 
 #[test]
 fn interrupted_android_trials_return_to_the_original() {
-    assert_android_trial_restart("618");
+    for version in ["66", "612", "618"] {
+        assert_android_trial_restart(version);
+    }
 }
