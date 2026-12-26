@@ -1,0 +1,1096 @@
+{
+  "schema": 1,
+  "device": "RMX3701",
+  "rom": "RMX3701_16.0.5.1310(EX01)",
+  "android": 16,
+  "kernel": "5.10.276-android12-9-o-ds",
+  "hardware": true,
+  "temporary_boot": true,
+  "entry": "rdinit=/canopy-preboot",
+  "android_init_preserved": true,
+  "ramdisk_entries_preserved": 15,
+  "late_mount_rc": "/vendor/etc/init/hw/init.target.rc",
+  "late_mount_line": 136,
+  "late_mount_command": "mount_all /vendor/etc/fstab.qcom --late",
+  "original_android_data": "f2fs",
+  "android_data_after": "f2fs",
+  "physical_userdata_replaced": false,
+  "android_framework_on_btrfs": false,
+  "formatted_phone": false,
+  "hardware_power_cut": false,
+  "security_configuration_changed": false,
+  "flashed_partitions": 0,
+  "screen_module": "rmx3700_screen_fix v1.3",
+  "test_scope": "Btrfs /data in an isolated early userspace root before Android init",
+  "medium": "sparse tmpfs file on loop0",
+  "host_relay": true,
+  "block_bytes": 4096,
+  "volume_bytes": 1004885045248,
+  "subvolume": "@userdata",
+  "options": [
+    "subvolid=5",
+    "notreelog"
+  ],
+  "method": "SIGKILL of test writer, two backing reads before unmount, transport through RAM and host",
+  "source_1_to_11": "d4155953792f79c607cc44b35e2cf4a9fd93fc32",
+  "source_12": "5af0402242882f47cd84d04b85ac6db6f979d819",
+  "ufs_writer_source": "e1ac063c0582c9eb38ead3fb32268836f0f38a70",
+  "ufs_input_before_boot_12": {
+    "generator_sha256": "3ff4eaf8eb65cc5a24119222a7b0277536b89bd42e3f161b7c7bb10b7cdb7d8d",
+    "capture_sha256": "937db51a50df6fb9459ef160b8eae879c6373cc11e9d5dd542f19d3d0a409bc8",
+    "physical_capture_survived_reboot": true,
+    "capture_readonly_check": true,
+    "allocated_bytes": 1884160,
+    "backing": "F2FS regular file",
+    "captured_bytes": 1032480,
+    "direct_io": true,
+    "disk_bytes": 1004885045248,
+    "result": {
+      "before": null,
+      "data_mounted_at_cut": true,
+      "event": "renamed-without-fsync",
+      "identical_reads": 2,
+      "interrupted": true,
+      "ordinary": {
+        "active_id": 256,
+        "active_uuid": "f6315fb7f9a5a24ba335079d069c4ab9",
+        "committed_bytes": 1048576,
+        "committed_rows": 256,
+        "file_and_directory_fsync": true,
+        "fsid": "d1b9c3f758654c6c929fcf51be6063d0",
+        "second_rename_synced": false,
+        "visible_rows": 257
+      },
+      "sampled_before_unmount": true,
+      "signal": 9
+    },
+    "schema": "canopy-ufs-1",
+    "sector_bytes": 4096,
+    "system_data_replaced": false
+  },
+  "runs": [
+    {
+      "boot": 1,
+      "input_bytes": 189344,
+      "output_bytes": 1135408,
+      "result": {
+        "action": "no-trial",
+        "active_id": 256,
+        "after": {
+          "active_id": 256,
+          "active_uuid": "f9fcf6d7a88f4c47b62d4af6b3b353d6",
+          "active_version": 2,
+          "alternate_id": 258,
+          "alternate_version": 1,
+          "fsid": "023a05071bf24ea6b7ccb326a9fee46c",
+          "health": {
+            "deviceErrors": {
+              "corruption": 0,
+              "flush": 0,
+              "generation": 0,
+              "read": 0,
+              "write": 0
+            },
+            "devices": 1,
+            "nestedSubvolumes": 0,
+            "nodeSize": 16384,
+            "sectorSize": 4096
+          },
+          "phase": "armed",
+          "snapshot_id": 257,
+          "snapshot_verified": true
+        },
+        "before": null,
+        "interrupted": false,
+        "loop_released": true,
+        "mount_guard": true,
+        "mounted": "/data",
+        "recovered": null,
+        "subvolume": "@userdata",
+        "verified_version": 2
+      },
+      "round": "seed",
+      "duration_ms": 176,
+      "kernel_log_us": {
+        "rdinit": 1405770,
+        "btrfs": 1413664,
+        "first_stage_init": 1788171,
+        "second_stage_init": 2598094,
+        "vendor_late_fs": 5362426,
+        "f2fs": 6345468,
+        "post_fs_data": 6351069
+      },
+      "input_sha256": "4fd3066ac149145826dd5a0a21be806379247bee45cac3a49cee5791a6585449",
+      "output_sha256": "fb06054b6b3ca63de775146c831807616a30f9a5a1f01be5467b305307a69078",
+      "worker_sha256": "1bab3d242da74a76eeca13f98e2e0584439f2487e58d84954b25cc72dbb57eac",
+      "boot_completed": true,
+      "screen_service_applied": true,
+      "boot_a_same_digest": true,
+      "kernel_rehearsal": true,
+      "offline_data_checksums": true,
+      "report_readback": true,
+      "fresh_boot": true,
+      "screen_files_unchanged": 13
+    },
+    {
+      "boot": 2,
+      "input_bytes": 1135408,
+      "output_bytes": 1213460,
+      "result": {
+        "before": {
+          "active_id": 256,
+          "active_uuid": "f9fcf6d7a88f4c47b62d4af6b3b353d6",
+          "active_version": 2,
+          "alternate_id": 258,
+          "alternate_version": 1,
+          "fsid": "023a05071bf24ea6b7ccb326a9fee46c",
+          "health": {
+            "deviceErrors": {
+              "corruption": 0,
+              "flush": 0,
+              "generation": 0,
+              "read": 0,
+              "write": 0
+            },
+            "devices": 1,
+            "nestedSubvolumes": 0,
+            "nodeSize": 16384,
+            "sectorSize": 4096
+          },
+          "phase": "armed",
+          "snapshot_id": 257,
+          "snapshot_verified": true
+        },
+        "data_mounted_at_cut": true,
+        "event": "trial-mounted",
+        "identical_reads": 2,
+        "interrupted": true,
+        "loop_released": true,
+        "sampled_before_unmount": true,
+        "signal": 9
+      },
+      "round": "cut-trial",
+      "duration_ms": 192,
+      "kernel_log_us": {
+        "rdinit": 1430528,
+        "btrfs": 1438010,
+        "first_stage_init": 1831412,
+        "second_stage_init": 2656489,
+        "vendor_late_fs": 5375070,
+        "f2fs": 6423480,
+        "post_fs_data": 6432934
+      },
+      "input_sha256": "fb06054b6b3ca63de775146c831807616a30f9a5a1f01be5467b305307a69078",
+      "output_sha256": "3f344aa5370867645bbed1da9a814b08accbc2e1f13ba7dcd3c147158aba36ec",
+      "worker_sha256": "1bab3d242da74a76eeca13f98e2e0584439f2487e58d84954b25cc72dbb57eac",
+      "boot_completed": true,
+      "screen_service_applied": true,
+      "boot_a_same_digest": true,
+      "kernel_rehearsal": true,
+      "offline_data_checksums": true,
+      "report_readback": true,
+      "fresh_boot": true,
+      "screen_files_unchanged": 13
+    },
+    {
+      "boot": 3,
+      "input_bytes": 1213460,
+      "output_bytes": 1213460,
+      "result": {
+        "action": "auto-return",
+        "active_id": 256,
+        "after": {
+          "active_id": 256,
+          "active_uuid": "f9fcf6d7a88f4c47b62d4af6b3b353d6",
+          "active_version": 2,
+          "alternate_id": 259,
+          "alternate_version": 1,
+          "fsid": "023a05071bf24ea6b7ccb326a9fee46c",
+          "health": {
+            "deviceErrors": {
+              "corruption": 0,
+              "flush": 0,
+              "generation": 0,
+              "read": 0,
+              "write": 0
+            },
+            "devices": 1,
+            "nestedSubvolumes": 0,
+            "nodeSize": 16384,
+            "sectorSize": 4096
+          },
+          "phase": "armed",
+          "snapshot_id": 257,
+          "snapshot_verified": true
+        },
+        "before": {
+          "active_id": 258,
+          "active_uuid": "baa980914019d94693dc33c1f68808e2",
+          "active_version": 3,
+          "alternate_id": 256,
+          "alternate_version": 2,
+          "fsid": "023a05071bf24ea6b7ccb326a9fee46c",
+          "health": {
+            "deviceErrors": {
+              "corruption": 0,
+              "flush": 0,
+              "generation": 0,
+              "read": 0,
+              "write": 0
+            },
+            "devices": 1,
+            "nestedSubvolumes": 0,
+            "nodeSize": 16384,
+            "sectorSize": 4096
+          },
+          "phase": "testing",
+          "snapshot_id": 257,
+          "snapshot_verified": true
+        },
+        "interrupted": false,
+        "loop_released": true,
+        "mount_guard": true,
+        "mounted": "/data",
+        "recovered": {
+          "active_id": 256,
+          "active_uuid": "f9fcf6d7a88f4c47b62d4af6b3b353d6",
+          "active_version": 2,
+          "alternate_id": 258,
+          "alternate_version": 3,
+          "fsid": "023a05071bf24ea6b7ccb326a9fee46c",
+          "health": {
+            "deviceErrors": {
+              "corruption": 0,
+              "flush": 0,
+              "generation": 0,
+              "read": 0,
+              "write": 0
+            },
+            "devices": 1,
+            "nestedSubvolumes": 0,
+            "nodeSize": 16384,
+            "sectorSize": 4096
+          },
+          "phase": "returned",
+          "snapshot_id": 257,
+          "snapshot_verified": true
+        },
+        "subvolume": "@userdata",
+        "verified_version": 2
+      },
+      "round": "recover",
+      "duration_ms": 213,
+      "kernel_log_us": {
+        "rdinit": 1421272,
+        "btrfs": 1439539,
+        "first_stage_init": 1850304,
+        "second_stage_init": 2639190,
+        "vendor_late_fs": 5548114,
+        "f2fs": 6661338,
+        "post_fs_data": 6667594
+      },
+      "input_sha256": "3f344aa5370867645bbed1da9a814b08accbc2e1f13ba7dcd3c147158aba36ec",
+      "output_sha256": "c0ec239591a40195c11577b78d857124c4db65ac43b0e27d6f42ba019a25fbe0",
+      "worker_sha256": "1bab3d242da74a76eeca13f98e2e0584439f2487e58d84954b25cc72dbb57eac",
+      "boot_completed": true,
+      "screen_service_applied": true,
+      "boot_a_same_digest": true,
+      "kernel_rehearsal": true,
+      "offline_data_checksums": true,
+      "report_readback": true,
+      "fresh_boot": true,
+      "screen_files_unchanged": 13
+    },
+    {
+      "boot": 4,
+      "input_bytes": 1213460,
+      "output_bytes": 1213460,
+      "result": {
+        "before": {
+          "active_id": 256,
+          "active_uuid": "f9fcf6d7a88f4c47b62d4af6b3b353d6",
+          "active_version": 2,
+          "alternate_id": 259,
+          "alternate_version": 1,
+          "fsid": "023a05071bf24ea6b7ccb326a9fee46c",
+          "health": {
+            "deviceErrors": {
+              "corruption": 0,
+              "flush": 0,
+              "generation": 0,
+              "read": 0,
+              "write": 0
+            },
+            "devices": 1,
+            "nestedSubvolumes": 0,
+            "nodeSize": 16384,
+            "sectorSize": 4096
+          },
+          "phase": "armed",
+          "snapshot_id": 257,
+          "snapshot_verified": true
+        },
+        "data_mounted_at_cut": false,
+        "event": "after-exchange",
+        "identical_reads": 2,
+        "interrupted": true,
+        "loop_released": true,
+        "sampled_before_unmount": true,
+        "signal": 9
+      },
+      "round": "cut-after",
+      "duration_ms": 148,
+      "kernel_log_us": {
+        "rdinit": 1406649,
+        "btrfs": 1424481,
+        "first_stage_init": 1764154,
+        "second_stage_init": 2585159,
+        "vendor_late_fs": 5516084,
+        "f2fs": 6661826,
+        "post_fs_data": 6667580
+      },
+      "input_sha256": "c0ec239591a40195c11577b78d857124c4db65ac43b0e27d6f42ba019a25fbe0",
+      "output_sha256": "b546a22e9cc4b8b5d586a4cc63ad752ccbfbef11d80645b03859c8f4be59e1b5",
+      "worker_sha256": "1bab3d242da74a76eeca13f98e2e0584439f2487e58d84954b25cc72dbb57eac",
+      "boot_completed": true,
+      "screen_service_applied": true,
+      "boot_a_same_digest": true,
+      "kernel_rehearsal": true,
+      "offline_data_checksums": true,
+      "report_readback": true,
+      "fresh_boot": true,
+      "screen_files_unchanged": 13
+    },
+    {
+      "boot": 5,
+      "input_bytes": 1213460,
+      "output_bytes": 1213460,
+      "result": {
+        "before": {
+          "active_id": 259,
+          "active_uuid": "f6df14b6d753cf4eacdedb3b9835fae0",
+          "active_version": 1,
+          "alternate_id": 256,
+          "alternate_version": 2,
+          "fsid": "023a05071bf24ea6b7ccb326a9fee46c",
+          "health": {
+            "deviceErrors": {
+              "corruption": 0,
+              "flush": 0,
+              "generation": 0,
+              "read": 0,
+              "write": 0
+            },
+            "devices": 1,
+            "nestedSubvolumes": 0,
+            "nodeSize": 16384,
+            "sectorSize": 4096
+          },
+          "phase": "switching",
+          "snapshot_id": 257,
+          "snapshot_verified": true
+        },
+        "data_mounted_at_cut": false,
+        "event": "before-revert",
+        "identical_reads": 2,
+        "interrupted": true,
+        "loop_released": true,
+        "sampled_before_unmount": true,
+        "signal": 9
+      },
+      "round": "cut-revert",
+      "duration_ms": 152,
+      "kernel_log_us": {
+        "rdinit": 1430198,
+        "btrfs": 1448045,
+        "first_stage_init": 1795770,
+        "second_stage_init": 2555415,
+        "vendor_late_fs": 5603839,
+        "f2fs": 6747173,
+        "post_fs_data": 6752504
+      },
+      "input_sha256": "b546a22e9cc4b8b5d586a4cc63ad752ccbfbef11d80645b03859c8f4be59e1b5",
+      "output_sha256": "f7eaf5be359ebd6b4afc341ba0fc5fd40684420f72cafec36e001cffc5944c94",
+      "worker_sha256": "1bab3d242da74a76eeca13f98e2e0584439f2487e58d84954b25cc72dbb57eac",
+      "boot_completed": true,
+      "screen_service_applied": true,
+      "boot_a_same_digest": true,
+      "kernel_rehearsal": true,
+      "offline_data_checksums": true,
+      "report_readback": true,
+      "fresh_boot": true,
+      "screen_files_unchanged": 13
+    },
+    {
+      "boot": 6,
+      "input_bytes": 1213460,
+      "output_bytes": 1213460,
+      "result": {
+        "action": "auto-return",
+        "active_id": 256,
+        "after": {
+          "active_id": 256,
+          "active_uuid": "f9fcf6d7a88f4c47b62d4af6b3b353d6",
+          "active_version": 2,
+          "alternate_id": 260,
+          "alternate_version": 1,
+          "fsid": "023a05071bf24ea6b7ccb326a9fee46c",
+          "health": {
+            "deviceErrors": {
+              "corruption": 0,
+              "flush": 0,
+              "generation": 0,
+              "read": 0,
+              "write": 0
+            },
+            "devices": 1,
+            "nestedSubvolumes": 0,
+            "nodeSize": 16384,
+            "sectorSize": 4096
+          },
+          "phase": "armed",
+          "snapshot_id": 257,
+          "snapshot_verified": true
+        },
+        "before": {
+          "active_id": 259,
+          "active_uuid": "f6df14b6d753cf4eacdedb3b9835fae0",
+          "active_version": 1,
+          "alternate_id": 256,
+          "alternate_version": 2,
+          "fsid": "023a05071bf24ea6b7ccb326a9fee46c",
+          "health": {
+            "deviceErrors": {
+              "corruption": 0,
+              "flush": 0,
+              "generation": 0,
+              "read": 0,
+              "write": 0
+            },
+            "devices": 1,
+            "nestedSubvolumes": 0,
+            "nodeSize": 16384,
+            "sectorSize": 4096
+          },
+          "phase": "reverting",
+          "snapshot_id": 257,
+          "snapshot_verified": true
+        },
+        "interrupted": false,
+        "loop_released": true,
+        "mount_guard": true,
+        "mounted": "/data",
+        "recovered": {
+          "active_id": 256,
+          "active_uuid": "f9fcf6d7a88f4c47b62d4af6b3b353d6",
+          "active_version": 2,
+          "alternate_id": 259,
+          "alternate_version": 1,
+          "fsid": "023a05071bf24ea6b7ccb326a9fee46c",
+          "health": {
+            "deviceErrors": {
+              "corruption": 0,
+              "flush": 0,
+              "generation": 0,
+              "read": 0,
+              "write": 0
+            },
+            "devices": 1,
+            "nestedSubvolumes": 0,
+            "nodeSize": 16384,
+            "sectorSize": 4096
+          },
+          "phase": "returned",
+          "snapshot_id": 257,
+          "snapshot_verified": true
+        },
+        "subvolume": "@userdata",
+        "verified_version": 2
+      },
+      "round": "recover",
+      "duration_ms": 213,
+      "kernel_log_us": {
+        "rdinit": 1424053,
+        "btrfs": 1430699,
+        "first_stage_init": 1852158,
+        "second_stage_init": 2680448,
+        "vendor_late_fs": 5597501,
+        "f2fs": 6787633,
+        "post_fs_data": 6793512
+      },
+      "input_sha256": "f7eaf5be359ebd6b4afc341ba0fc5fd40684420f72cafec36e001cffc5944c94",
+      "output_sha256": "74421eb4c0ae7ad40ac2b46ccd0c5e202f55bd192f755c6ed3644fe56b1b3185",
+      "worker_sha256": "1bab3d242da74a76eeca13f98e2e0584439f2487e58d84954b25cc72dbb57eac",
+      "boot_completed": true,
+      "screen_service_applied": true,
+      "boot_a_same_digest": true,
+      "kernel_rehearsal": true,
+      "offline_data_checksums": true,
+      "report_readback": true,
+      "fresh_boot": true,
+      "screen_files_unchanged": 13
+    },
+    {
+      "boot": 7,
+      "input_bytes": 1213460,
+      "output_bytes": 1250432,
+      "result": {
+        "before": {
+          "active_id": 256,
+          "active_uuid": "f9fcf6d7a88f4c47b62d4af6b3b353d6",
+          "active_version": 2,
+          "alternate_id": 260,
+          "alternate_version": 1,
+          "fsid": "023a05071bf24ea6b7ccb326a9fee46c",
+          "health": {
+            "deviceErrors": {
+              "corruption": 0,
+              "flush": 0,
+              "generation": 0,
+              "read": 0,
+              "write": 0
+            },
+            "devices": 1,
+            "nestedSubvolumes": 0,
+            "nodeSize": 16384,
+            "sectorSize": 4096
+          },
+          "phase": "armed",
+          "snapshot_id": 257,
+          "snapshot_verified": true
+        },
+        "data_mounted_at_cut": false,
+        "event": "accept-before-publish",
+        "identical_reads": 2,
+        "interrupted": true,
+        "loop_released": true,
+        "sampled_before_unmount": true,
+        "signal": 9
+      },
+      "round": "cut-accept",
+      "duration_ms": 217,
+      "kernel_log_us": {
+        "rdinit": 1413375,
+        "btrfs": 1431665,
+        "first_stage_init": 1842275,
+        "second_stage_init": 2619596,
+        "vendor_late_fs": 5637693,
+        "f2fs": 6882654,
+        "post_fs_data": 6891848
+      },
+      "input_sha256": "74421eb4c0ae7ad40ac2b46ccd0c5e202f55bd192f755c6ed3644fe56b1b3185",
+      "output_sha256": "2ab2a236e0f38c92f3e6cbc3fb83f57b921d38dc848dd253816f5ef4a90d1fad",
+      "worker_sha256": "1bab3d242da74a76eeca13f98e2e0584439f2487e58d84954b25cc72dbb57eac",
+      "boot_completed": true,
+      "screen_service_applied": true,
+      "boot_a_same_digest": true,
+      "kernel_rehearsal": true,
+      "offline_data_checksums": true,
+      "report_readback": true,
+      "fresh_boot": true,
+      "screen_files_unchanged": 13
+    },
+    {
+      "boot": 8,
+      "input_bytes": 1250432,
+      "output_bytes": 1275080,
+      "result": {
+        "action": "auto-return",
+        "active_id": 256,
+        "after": {
+          "active_id": 256,
+          "active_uuid": "f9fcf6d7a88f4c47b62d4af6b3b353d6",
+          "active_version": 2,
+          "alternate_id": 261,
+          "alternate_version": 1,
+          "fsid": "023a05071bf24ea6b7ccb326a9fee46c",
+          "health": {
+            "deviceErrors": {
+              "corruption": 0,
+              "flush": 0,
+              "generation": 0,
+              "read": 0,
+              "write": 0
+            },
+            "devices": 1,
+            "nestedSubvolumes": 0,
+            "nodeSize": 16384,
+            "sectorSize": 4096
+          },
+          "phase": "armed",
+          "snapshot_id": 257,
+          "snapshot_verified": true
+        },
+        "before": {
+          "active_id": 260,
+          "active_uuid": "b63b89a3f60bf64c9c49b44edcbcdb1f",
+          "active_version": 3,
+          "alternate_id": 256,
+          "alternate_version": 2,
+          "fsid": "023a05071bf24ea6b7ccb326a9fee46c",
+          "health": {
+            "deviceErrors": {
+              "corruption": 0,
+              "flush": 0,
+              "generation": 0,
+              "read": 0,
+              "write": 0
+            },
+            "devices": 1,
+            "nestedSubvolumes": 0,
+            "nodeSize": 16384,
+            "sectorSize": 4096
+          },
+          "phase": "testing",
+          "snapshot_id": 257,
+          "snapshot_verified": true
+        },
+        "interrupted": false,
+        "loop_released": true,
+        "mount_guard": true,
+        "mounted": "/data",
+        "recovered": {
+          "active_id": 256,
+          "active_uuid": "f9fcf6d7a88f4c47b62d4af6b3b353d6",
+          "active_version": 2,
+          "alternate_id": 260,
+          "alternate_version": 3,
+          "fsid": "023a05071bf24ea6b7ccb326a9fee46c",
+          "health": {
+            "deviceErrors": {
+              "corruption": 0,
+              "flush": 0,
+              "generation": 0,
+              "read": 0,
+              "write": 0
+            },
+            "devices": 1,
+            "nestedSubvolumes": 0,
+            "nodeSize": 16384,
+            "sectorSize": 4096
+          },
+          "phase": "returned",
+          "snapshot_id": 257,
+          "snapshot_verified": true
+        },
+        "subvolume": "@userdata",
+        "verified_version": 2
+      },
+      "round": "recover",
+      "duration_ms": 157,
+      "kernel_log_us": {
+        "rdinit": 1419893,
+        "btrfs": 1437974,
+        "first_stage_init": 1757880,
+        "second_stage_init": 2581447,
+        "vendor_late_fs": 5696366,
+        "f2fs": 6927983,
+        "post_fs_data": 6937230
+      },
+      "input_sha256": "2ab2a236e0f38c92f3e6cbc3fb83f57b921d38dc848dd253816f5ef4a90d1fad",
+      "output_sha256": "a674e363feea896c062b6cccb6b1dd337268418e29431044615d6bfd2f32d62e",
+      "worker_sha256": "1bab3d242da74a76eeca13f98e2e0584439f2487e58d84954b25cc72dbb57eac",
+      "boot_completed": true,
+      "screen_service_applied": true,
+      "boot_a_same_digest": true,
+      "kernel_rehearsal": true,
+      "offline_data_checksums": true,
+      "report_readback": true,
+      "fresh_boot": true,
+      "screen_files_unchanged": 13
+    },
+    {
+      "boot": 9,
+      "input_bytes": 1275080,
+      "output_bytes": 1316160,
+      "result": {
+        "before": {
+          "active_id": 256,
+          "active_uuid": "f9fcf6d7a88f4c47b62d4af6b3b353d6",
+          "active_version": 2,
+          "alternate_id": 261,
+          "alternate_version": 1,
+          "fsid": "023a05071bf24ea6b7ccb326a9fee46c",
+          "health": {
+            "deviceErrors": {
+              "corruption": 0,
+              "flush": 0,
+              "generation": 0,
+              "read": 0,
+              "write": 0
+            },
+            "devices": 1,
+            "nestedSubvolumes": 0,
+            "nodeSize": 16384,
+            "sectorSize": 4096
+          },
+          "phase": "armed",
+          "snapshot_id": 257,
+          "snapshot_verified": true
+        },
+        "data_mounted_at_cut": false,
+        "event": "accepted",
+        "identical_reads": 2,
+        "interrupted": true,
+        "loop_released": true,
+        "sampled_before_unmount": true,
+        "signal": 9
+      },
+      "round": "cut-accepted",
+      "duration_ms": 171,
+      "kernel_log_us": {
+        "rdinit": 1433382,
+        "btrfs": 1451636,
+        "first_stage_init": 1814099,
+        "second_stage_init": 2606173,
+        "vendor_late_fs": 5788555,
+        "f2fs": 7051642,
+        "post_fs_data": 7057886
+      },
+      "input_sha256": "a674e363feea896c062b6cccb6b1dd337268418e29431044615d6bfd2f32d62e",
+      "output_sha256": "198704a7e4a2327a96cb0dd5a4e0429a1f056e783cf38d811058e3e722fc62a2",
+      "worker_sha256": "1bab3d242da74a76eeca13f98e2e0584439f2487e58d84954b25cc72dbb57eac",
+      "boot_completed": true,
+      "screen_service_applied": true,
+      "boot_a_same_digest": true,
+      "kernel_rehearsal": true,
+      "offline_data_checksums": true,
+      "report_readback": true,
+      "fresh_boot": true,
+      "screen_files_unchanged": 13
+    },
+    {
+      "boot": 10,
+      "input_bytes": 1316160,
+      "output_bytes": 1312052,
+      "result": {
+        "action": "accepted",
+        "active_id": 261,
+        "after": {
+          "active_id": 261,
+          "active_uuid": "13d524b0d399764ab73b74445574e173",
+          "active_version": 3,
+          "alternate_id": 256,
+          "alternate_version": 2,
+          "fsid": "023a05071bf24ea6b7ccb326a9fee46c",
+          "health": {
+            "deviceErrors": {
+              "corruption": 0,
+              "flush": 0,
+              "generation": 0,
+              "read": 0,
+              "write": 0
+            },
+            "devices": 1,
+            "nestedSubvolumes": 0,
+            "nodeSize": 16384,
+            "sectorSize": 4096
+          },
+          "phase": "accepted",
+          "snapshot_id": 257,
+          "snapshot_verified": true
+        },
+        "before": {
+          "active_id": 261,
+          "active_uuid": "13d524b0d399764ab73b74445574e173",
+          "active_version": 3,
+          "alternate_id": 256,
+          "alternate_version": 2,
+          "fsid": "023a05071bf24ea6b7ccb326a9fee46c",
+          "health": {
+            "deviceErrors": {
+              "corruption": 0,
+              "flush": 0,
+              "generation": 0,
+              "read": 0,
+              "write": 0
+            },
+            "devices": 1,
+            "nestedSubvolumes": 0,
+            "nodeSize": 16384,
+            "sectorSize": 4096
+          },
+          "phase": "accepted",
+          "snapshot_id": 257,
+          "snapshot_verified": true
+        },
+        "interrupted": false,
+        "loop_released": true,
+        "mount_guard": true,
+        "mounted": "/data",
+        "recovered": {
+          "active_id": 261,
+          "active_uuid": "13d524b0d399764ab73b74445574e173",
+          "active_version": 3,
+          "alternate_id": 256,
+          "alternate_version": 2,
+          "fsid": "023a05071bf24ea6b7ccb326a9fee46c",
+          "health": {
+            "deviceErrors": {
+              "corruption": 0,
+              "flush": 0,
+              "generation": 0,
+              "read": 0,
+              "write": 0
+            },
+            "devices": 1,
+            "nestedSubvolumes": 0,
+            "nodeSize": 16384,
+            "sectorSize": 4096
+          },
+          "phase": "accepted",
+          "snapshot_id": 257,
+          "snapshot_verified": true
+        },
+        "subvolume": "@userdata",
+        "verified_version": 3
+      },
+      "round": "confirm",
+      "duration_ms": 176,
+      "kernel_log_us": {
+        "rdinit": 1417477,
+        "btrfs": 1436310,
+        "first_stage_init": 1802312,
+        "second_stage_init": 2663523,
+        "vendor_late_fs": 5585156,
+        "f2fs": 6690372,
+        "post_fs_data": 6696129
+      },
+      "input_sha256": "198704a7e4a2327a96cb0dd5a4e0429a1f056e783cf38d811058e3e722fc62a2",
+      "output_sha256": "c8fda4767cf917101d84b551d55ade6bb01204980bf15a5701825171817821bf",
+      "worker_sha256": "1bab3d242da74a76eeca13f98e2e0584439f2487e58d84954b25cc72dbb57eac",
+      "boot_completed": true,
+      "screen_service_applied": true,
+      "boot_a_same_digest": true,
+      "kernel_rehearsal": true,
+      "offline_data_checksums": true,
+      "report_readback": true,
+      "fresh_boot": true,
+      "screen_files_unchanged": 13
+    },
+    {
+      "boot": 11,
+      "input_bytes": 1312052,
+      "output_bytes": 1320268,
+      "result": {
+        "action": "original",
+        "active_id": 256,
+        "after": {
+          "active_id": 256,
+          "active_uuid": "f9fcf6d7a88f4c47b62d4af6b3b353d6",
+          "active_version": 2,
+          "alternate_id": 261,
+          "alternate_version": 3,
+          "fsid": "023a05071bf24ea6b7ccb326a9fee46c",
+          "health": {
+            "deviceErrors": {
+              "corruption": 0,
+              "flush": 0,
+              "generation": 0,
+              "read": 0,
+              "write": 0
+            },
+            "devices": 1,
+            "nestedSubvolumes": 0,
+            "nodeSize": 16384,
+            "sectorSize": 4096
+          },
+          "phase": "returned",
+          "snapshot_id": 257,
+          "snapshot_verified": true
+        },
+        "before": {
+          "active_id": 261,
+          "active_uuid": "13d524b0d399764ab73b74445574e173",
+          "active_version": 3,
+          "alternate_id": 256,
+          "alternate_version": 2,
+          "fsid": "023a05071bf24ea6b7ccb326a9fee46c",
+          "health": {
+            "deviceErrors": {
+              "corruption": 0,
+              "flush": 0,
+              "generation": 0,
+              "read": 0,
+              "write": 0
+            },
+            "devices": 1,
+            "nestedSubvolumes": 0,
+            "nodeSize": 16384,
+            "sectorSize": 4096
+          },
+          "phase": "accepted",
+          "snapshot_id": 257,
+          "snapshot_verified": true
+        },
+        "interrupted": false,
+        "loop_released": true,
+        "mount_guard": true,
+        "mounted": "/data",
+        "recovered": {
+          "active_id": 256,
+          "active_uuid": "f9fcf6d7a88f4c47b62d4af6b3b353d6",
+          "active_version": 2,
+          "alternate_id": 261,
+          "alternate_version": 3,
+          "fsid": "023a05071bf24ea6b7ccb326a9fee46c",
+          "health": {
+            "deviceErrors": {
+              "corruption": 0,
+              "flush": 0,
+              "generation": 0,
+              "read": 0,
+              "write": 0
+            },
+            "devices": 1,
+            "nestedSubvolumes": 0,
+            "nodeSize": 16384,
+            "sectorSize": 4096
+          },
+          "phase": "returned",
+          "snapshot_id": 257,
+          "snapshot_verified": true
+        },
+        "subvolume": "@userdata",
+        "verified_version": 2
+      },
+      "round": "return",
+      "duration_ms": 157,
+      "kernel_log_us": {
+        "rdinit": 1427355,
+        "btrfs": 1446239,
+        "first_stage_init": 1792852,
+        "second_stage_init": 2611890,
+        "vendor_late_fs": 5564872,
+        "f2fs": 6636000,
+        "post_fs_data": 6641288
+      },
+      "input_sha256": "c8fda4767cf917101d84b551d55ade6bb01204980bf15a5701825171817821bf",
+      "output_sha256": "15c348b59fda4476145d3589a158f44c94955e577fd52e4030418e02f765b721",
+      "worker_sha256": "1bab3d242da74a76eeca13f98e2e0584439f2487e58d84954b25cc72dbb57eac",
+      "boot_completed": true,
+      "screen_service_applied": true,
+      "boot_a_same_digest": true,
+      "kernel_rehearsal": true,
+      "offline_data_checksums": true,
+      "report_readback": true,
+      "fresh_boot": true,
+      "screen_files_unchanged": 13
+    },
+    {
+      "boot": 12,
+      "input_bytes": 1032480,
+      "output_bytes": 1036588,
+      "result": {
+        "action": "no-trial",
+        "active_id": 256,
+        "after": {
+          "active_id": 256,
+          "active_uuid": "f6315fb7f9a5a24ba335079d069c4ab9",
+          "active_version": 2,
+          "fsid": "d1b9c3f758654c6c929fcf51be6063d0",
+          "health": {
+            "deviceErrors": {
+              "corruption": 0,
+              "flush": 0,
+              "generation": 0,
+              "read": 0,
+              "write": 0
+            },
+            "devices": 1,
+            "nestedSubvolumes": 0,
+            "nodeSize": 16384,
+            "sectorSize": 4096
+          },
+          "phase": "no-trial",
+          "snapshot_id": 257,
+          "snapshot_verified": true
+        },
+        "all_rows_compared": true,
+        "before": {
+          "active_id": 256,
+          "active_uuid": "f6315fb7f9a5a24ba335079d069c4ab9",
+          "active_version": 2,
+          "fsid": "d1b9c3f758654c6c929fcf51be6063d0",
+          "health": {
+            "deviceErrors": {
+              "corruption": 0,
+              "flush": 0,
+              "generation": 0,
+              "read": 0,
+              "write": 0
+            },
+            "devices": 1,
+            "nestedSubvolumes": 0,
+            "nodeSize": 16384,
+            "sectorSize": 4096
+          },
+          "phase": "no-trial",
+          "snapshot_id": 257,
+          "snapshot_verified": true
+        },
+        "committed_rows": 256,
+        "fresh_process_retry": true,
+        "interrupted": false,
+        "loop_released": true,
+        "mount_guard": true,
+        "mounted": "/data",
+        "recovered_rows": 256,
+        "subvolume": "@userdata",
+        "unsynced_replacement_lost": true,
+        "verified_mount": true,
+        "verified_version": 2
+      },
+      "round": "reopen",
+      "duration_ms": 115,
+      "kernel_log_us": {
+        "rdinit": 1407454,
+        "btrfs": 1423844,
+        "first_stage_init": 1729155,
+        "second_stage_init": 2571921,
+        "vendor_late_fs": 5204680,
+        "f2fs": 6312733,
+        "post_fs_data": 6321113
+      },
+      "input_sha256": "937db51a50df6fb9459ef160b8eae879c6373cc11e9d5dd542f19d3d0a409bc8",
+      "output_sha256": "744fcfa0c162cb874a9a7835ce159a17f3ea0c100372f15aec41f92126aa89e1",
+      "worker_sha256": "5e99adfcbf08a9fd81f9950340d3cd59c7ab0f13254224119ab8cca227918938",
+      "boot_completed": true,
+      "screen_service_applied": true,
+      "boot_a_same_digest": true,
+      "kernel_rehearsal": true,
+      "offline_data_checksums": true,
+      "report_readback": true,
+      "fresh_boot": true,
+      "screen_files_unchanged": 13
+    }
+  ],
+  "return_to_previous_ram_boot": {
+    "same_prior_kernel": true,
+    "original_ramdisk": true,
+    "boot_a_same_digest": true,
+    "boot_completed": true,
+    "no_test_rdinit": true,
+    "screen_files_unchanged": 13,
+    "screen_service_applied": true,
+    "canopy_0_4_0_apk_unchanged": true,
+    "launch_status": "ok",
+    "no_test_mounts": true,
+    "storage": "f2fs",
+    "temporary_files_removed": true,
+    "kernel_log_us": {
+      "init": 1420767,
+      "first_stage_init": 1571249,
+      "vendor_late_fs": 5285373,
+      "f2fs": 6418287
+    }
+  },
+  "unsupported_layout_check": {
+    "original_data": "f2fs",
+    "management_root_absent": true,
+    "prepare_rejected": true,
+    "verify_rejected": true,
+    "receipt_directory_absent": true,
+    "startup_sha256": "fb5a608a0d34a534b128fbfee2e204b9f2f2ed2ec370be859b2e65637cf69f7e"
+  }
+}
