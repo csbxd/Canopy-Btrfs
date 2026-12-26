@@ -21,7 +21,7 @@ const DISK: &str = "volume.raw";
 const SEED: &str = "seed.sparse";
 const LABEL: &str = "power-baseline";
 const USER: &str = "user";
-const RECORDS: u32 = 256;
+use crate::restart_data::{RECORDS, ledger, stored, update, witness};
 fn owned(file: &File) -> Result<()> {
     let st = file.metadata()?;
     ensure(
@@ -57,41 +57,6 @@ fn disk(f: &File) -> Result<()> {
             && u32at(&sb, 148) == 16384,
         "not the local test volume",
     )
-}
-fn ledger(count: u32) -> Vec<u8> {
-    let mut out = Vec::with_capacity(count as usize * 4096);
-    for i in 1..=count {
-        let row = format!("Canopy ledger / {i:08} / {count:08}\n");
-        out.extend_from_slice(&row.as_bytes().repeat(160)[..4096]);
-    }
-    out
-}
-fn stored(dir: &Fd) -> Result<u32> {
-    let mut data = Vec::new();
-    dir.dir(USER)?
-        .reader("ledger")?
-        .take(257 * 4096 + 1)
-        .read_to_end(&mut data)?;
-    if data == ledger(RECORDS) {
-        Ok(RECORDS)
-    } else if data == ledger(RECORDS + 1) {
-        Ok(RECORDS + 1)
-    } else {
-        Err(bad("missing, mixed or incomplete records"))
-    }
-}
-fn update(dir: &Fd, name: &str, data: &[u8], sync: bool) -> Result<()> {
-    let mut f = dir.create("incoming")?;
-    f.write_all(data)?;
-    if sync {
-        f.sync_file()?;
-    }
-    drop(f);
-    dir.rename("incoming", name, 0)?;
-    if sync {
-        dir.sync_file()?;
-    }
-    Ok(())
 }
 fn write_sample(v: &Volume, which: usize) -> Result<()> {
     v.policy(POLICY[which - 1])?;
@@ -140,7 +105,7 @@ fn state(root: &Fd) -> Result<Value> {
             1
         };
         verify(&d, which)?;
-        json!({"version":which,"id":d.info()?.id,"rows":stored(&d)?})
+        json!({"version":which,"id":d.info()?.id,"rows":stored(&d)?,"kernel_commit":witness(&d)?})
     } else {
         Value::Null
     };
@@ -149,7 +114,7 @@ fn state(root: &Fd) -> Result<Value> {
         "version":version,"alternate":alt,"original":hex(&snapshot.origin),"snapshot":hex(&snapshot.uuid),
         "phase":status["decision"]["phase"].as_str().unwrap_or("normal"),"rows":rows,
         "bytes_checked":rows as u64*4096,"compression":POLICY[version-1],"payload_stored":payload,
-        "snapshot_checked":true,"health":health}),
+        "kernel_commit":witness(&v.data)?,"snapshot_checked":true,"health":health}),
     )
 }
 fn setup(root: Fd) -> Result<Value> {

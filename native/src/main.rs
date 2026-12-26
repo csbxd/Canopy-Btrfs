@@ -51,6 +51,15 @@ mod recovery_device;
     )
 ))]
 mod recovery_sample;
+#[cfg(any(
+    feature = "local-recovery",
+    all(
+        target_os = "android",
+        feature = "ufs-lab",
+        not(any(feature = "lkl", feature = "embedded", feature = "guest"))
+    )
+))]
+mod restart_data;
 #[cfg(feature = "embedded")]
 mod seed;
 #[cfg(all(feature = "startup", not(any(feature = "lkl", feature = "embedded"))))]
@@ -282,10 +291,23 @@ fn dispatch() -> Result<Option<Value>> {
         not(any(feature = "lkl", feature = "embedded", feature = "guest"))
     ))]
     if cfg!(feature = "ufs-lab") {
-        if args != ["cut-dirty"] {
-            return Err(invalid("expected cut-dirty"));
-        }
-        return ufs::run().map(Some);
+        return match args
+            .iter()
+            .map(String::as_str)
+            .collect::<Vec<_>>()
+            .as_slice()
+        {
+            ["cut-dirty"] => ufs::run().map(Some),
+            ["probe-local"] => ufs::local(None).map(Some),
+            ["hold-local", boot] => ufs::local(Some(
+                boot.parse::<u32>()
+                    .map_err(|_| invalid("expected boot counter"))?,
+            ))
+            .map(Some),
+            _ => Err(invalid(
+                "expected cut-dirty, probe-local or hold-local BOOT_COUNT",
+            )),
+        };
     }
     #[cfg(all(feature = "startup", not(any(feature = "lkl", feature = "embedded"))))]
     if !cfg!(any(feature = "guest", feature = "recovery-lab")) {
