@@ -1,0 +1,291 @@
+{
+  "added": [
+    "__fscrypt_file_open",
+    "fscrypt_context_for_new_extent",
+    "fscrypt_get_extent_info",
+    "fscrypt_load_extent_info",
+    "fscrypt_mergeable_extent_bio",
+    "fscrypt_prepare_new_extent",
+    "fscrypt_put_extent_info",
+    "fscrypt_set_bio_crypt_ctx_from_extent"
+  ],
+  "added_count": 8,
+  "arm64_lists_union": {
+    "changed": 22,
+    "in_baseline": 9409,
+    "listed": 9620,
+    "missing": 0
+  },
+  "baseline_exports": 16868,
+  "baseline_zero_crc": [],
+  "candidate_exports": 16876,
+  "candidate_zero_crc": [],
+  "changed": [
+    "__d_drop",
+    "__d_lookup_unhash_wake",
+    "d_add",
+    "d_add_ci",
+    "d_alloc",
+    "d_alloc_anon",
+    "d_alloc_name",
+    "d_alloc_parallel",
+    "d_delete",
+    "d_drop",
+    "d_exact_alias",
+    "d_find_alias",
+    "d_find_any_alias",
+    "d_hash_and_lookup",
+    "d_instantiate",
+    "d_instantiate_anon",
+    "d_instantiate_new",
+    "d_invalidate",
+    "d_lookup",
+    "d_make_root",
+    "d_mark_dontcache",
+    "d_move",
+    "d_obtain_alias",
+    "d_obtain_root",
+    "d_prune_aliases",
+    "d_rehash",
+    "d_same_name",
+    "d_set_d_op",
+    "d_set_fallthru",
+    "d_splice_alias",
+    "d_tmpfile",
+    "dget_parent",
+    "dput",
+    "is_subdir",
+    "path_has_submounts",
+    "shrink_dcache_parent",
+    "shrink_dcache_sb",
+    "take_dentry_name_snapshot"
+  ],
+  "changed_count": 38,
+  "list_overlaps": {
+    "abi_gki_aarch64": {
+      "changed": 0,
+      "in_baseline": 4,
+      "listed": 4,
+      "missing": 0
+    },
+    "abi_gki_aarch64_amlogic": {
+      "changed": 6,
+      "in_baseline": 2705,
+      "listed": 2732,
+      "missing": 0
+    },
+    "abi_gki_aarch64_asr": {
+      "changed": 0,
+      "in_baseline": 49,
+      "listed": 49,
+      "missing": 0
+    },
+    "abi_gki_aarch64_asus": {
+      "changed": 0,
+      "in_baseline": 9,
+      "listed": 9,
+      "missing": 0
+    },
+    "abi_gki_aarch64_db845c": {
+      "changed": 0,
+      "in_baseline": 1918,
+      "listed": 1953,
+      "missing": 0
+    },
+    "abi_gki_aarch64_exynos": {
+      "changed": 4,
+      "in_baseline": 2474,
+      "listed": 2489,
+      "missing": 0
+    },
+    "abi_gki_aarch64_exynosauto": {
+      "changed": 0,
+      "in_baseline": 1471,
+      "listed": 1471,
+      "missing": 0
+    },
+    "abi_gki_aarch64_fips140": {
+      "changed": 0,
+      "in_baseline": 144,
+      "listed": 144,
+      "missing": 0
+    },
+    "abi_gki_aarch64_galaxy": {
+      "changed": 0,
+      "in_baseline": 268,
+      "listed": 280,
+      "missing": 0
+    },
+    "abi_gki_aarch64_honor": {
+      "changed": 2,
+      "in_baseline": 313,
+      "listed": 313,
+      "missing": 0
+    },
+    "abi_gki_aarch64_imx": {
+      "changed": 0,
+      "in_baseline": 2847,
+      "listed": 2908,
+      "missing": 0
+    },
+    "abi_gki_aarch64_kunit": {
+      "changed": 0,
+      "in_baseline": 2,
+      "listed": 34,
+      "missing": 0
+    },
+    "abi_gki_aarch64_lenovo": {
+      "changed": 0,
+      "in_baseline": 1357,
+      "listed": 1361,
+      "missing": 0
+    },
+    "abi_gki_aarch64_moto": {
+      "changed": 0,
+      "in_baseline": 571,
+      "listed": 571,
+      "missing": 0
+    },
+    "abi_gki_aarch64_mtk": {
+      "changed": 1,
+      "in_baseline": 3806,
+      "listed": 3824,
+      "missing": 0
+    },
+    "abi_gki_aarch64_mtktv": {
+      "changed": 5,
+      "in_baseline": 1848,
+      "listed": 1852,
+      "missing": 0
+    },
+    "abi_gki_aarch64_nothing": {
+      "changed": 6,
+      "in_baseline": 175,
+      "listed": 175,
+      "missing": 0
+    },
+    "abi_gki_aarch64_nvidia": {
+      "changed": 0,
+      "in_baseline": 425,
+      "listed": 425,
+      "missing": 0
+    },
+    "abi_gki_aarch64_oplus": {
+      "changed": 5,
+      "in_baseline": 606,
+      "listed": 606,
+      "missing": 0
+    },
+    "abi_gki_aarch64_paragon": {
+      "changed": 1,
+      "in_baseline": 14,
+      "listed": 14,
+      "missing": 0
+    },
+    "abi_gki_aarch64_pixel": {
+      "changed": 1,
+      "in_baseline": 3349,
+      "listed": 3376,
+      "missing": 0
+    },
+    "abi_gki_aarch64_pixel_watch": {
+      "changed": 1,
+      "in_baseline": 2454,
+      "listed": 2462,
+      "missing": 0
+    },
+    "abi_gki_aarch64_qcom": {
+      "changed": 1,
+      "in_baseline": 2487,
+      "listed": 2496,
+      "missing": 0
+    },
+    "abi_gki_aarch64_siengine": {
+      "changed": 0,
+      "in_baseline": 1853,
+      "listed": 1884,
+      "missing": 0
+    },
+    "abi_gki_aarch64_sunxi": {
+      "changed": 0,
+      "in_baseline": 104,
+      "listed": 112,
+      "missing": 0
+    },
+    "abi_gki_aarch64_tcl": {
+      "changed": 0,
+      "in_baseline": 10,
+      "listed": 10,
+      "missing": 0
+    },
+    "abi_gki_aarch64_transsion": {
+      "changed": 0,
+      "in_baseline": 96,
+      "listed": 96,
+      "missing": 0
+    },
+    "abi_gki_aarch64_tuxera": {
+      "changed": 2,
+      "in_baseline": 53,
+      "listed": 53,
+      "missing": 0
+    },
+    "abi_gki_aarch64_type_visibility": {
+      "changed": 0,
+      "in_baseline": 4,
+      "listed": 4,
+      "missing": 0
+    },
+    "abi_gki_aarch64_unisoc": {
+      "changed": 0,
+      "in_baseline": 697,
+      "listed": 697,
+      "missing": 0
+    },
+    "abi_gki_aarch64_virtual_device": {
+      "changed": 0,
+      "in_baseline": 1436,
+      "listed": 1496,
+      "missing": 0
+    },
+    "abi_gki_aarch64_vivo": {
+      "changed": 0,
+      "in_baseline": 439,
+      "listed": 439,
+      "missing": 0
+    },
+    "abi_gki_aarch64_wonder": {
+      "changed": 0,
+      "in_baseline": 321,
+      "listed": 330,
+      "missing": 0
+    },
+    "abi_gki_aarch64_xiaomi": {
+      "changed": 7,
+      "in_baseline": 646,
+      "listed": 646,
+      "missing": 0
+    },
+    "abi_gki_aarch64_xiaomi_wear": {
+      "changed": 7,
+      "in_baseline": 414,
+      "listed": 414,
+      "missing": 0
+    },
+    "abi_gki_aarch64_xiaomi_xring": {
+      "changed": 0,
+      "in_baseline": 2817,
+      "listed": 2831,
+      "missing": 0
+    },
+    "abi_gki_aarch64_zebra": {
+      "changed": 0,
+      "in_baseline": 15,
+      "listed": 16,
+      "missing": 0
+    }
+  },
+  "matching_nonzero_records": 16830,
+  "missing": [],
+  "missing_count": 0
+}

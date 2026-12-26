@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-only
-//! Stage the delta of the pinned 6.18 product on the older 6.12 ACK interfaces.
+//! Stage the changes from a reviewed ACK product on an older sibling ACK.
 //! The caller checks the source, common ancestor and complete post-images.
 //! This executable never writes to the input trees or to a device.
 use std::{
@@ -44,14 +44,15 @@ fn main() -> Result<()> {
         .skip(1)
         .map(PathBuf::from)
         .collect::<Vec<_>>();
-    let [base, orig, new, dest] = args.as_slice() else {
+    let [receipts, base, orig, new, dest] = args.as_slice() else {
         return Err(io::Error::other(
-            "merge ACK16_BASE ACK17_ORIGINAL ACK17_PREPARED NEW_STAGE",
+            "merge MANIFEST_DIR TARGET_BASE PARENT_BASE PARENT_PREPARED NEW_STAGE",
         ));
     };
-    let all = paths(include_str!("merge.sha256"))?;
-    let existing = paths(include_str!("parent.sha256"))?;
-    if !existing.is_subset(&all) || all != paths(include_str!("result.sha256"))? {
+    let read = |file: &str| paths(&fs::read_to_string(receipts.join(file))?);
+    let all = read("merge.sha256")?;
+    let existing = read("parent.sha256")?;
+    if !existing.is_subset(&all) || all != read("result.sha256")? {
         return Err(io::Error::other("inconsistent kernel source manifests"));
     }
     fs::create_dir(dest)?;

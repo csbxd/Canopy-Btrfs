@@ -37,7 +37,7 @@ if [[ "$mode" = native* ]];then
     (cd "$out/parent" && sha256sum --quiet -c "$here/parent.sha256")
     "$here/../kernel.sh" "$out/reference" prepare-only
     rustc --edition=2024 "$here/merge.rs" -o "$out/merge"
-    "$out/merge" "$out/common" "$out/parent" "$out/reference/common" "$out/stage"
+    "$out/merge" "$here" "$out/common" "$out/parent" "$out/reference/common" "$out/stage"
     (
         cd "$out/stage"
         sha256sum --quiet -c "$here/merge.sha256"

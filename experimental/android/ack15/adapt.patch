@@ -1,0 +1,895 @@
+--- a/fs/btrfs/bio.c
++++ b/fs/btrfs/bio.c
+@@ -204,7 +204,7 @@
+ 		mirror = prev_repair_mirror(fbio, mirror);
+ 		btrfs_repair_io_failure(fs_info, btrfs_ino(inode),
+ 				  repair_bbio->file_offset, fs_info->sectorsize,
+-				  logical, page_folio(bv->bv_page), bv->bv_offset, mirror);
++				  logical, bv->bv_page, bv->bv_offset, mirror);
+ 	} while (mirror != fbio->bbio->mirror_num);
+ }
+ 
+@@ -231,18 +231,17 @@
+ 			goto done;
+ 		}
+ 
++		fscrypt_set_bio_crypt_ctx_from_extent(&repair_bbio->bio,
++						       repair_bbio->fscrypt_info,
++						       repair_bbio->file_offset -
++						       repair_bbio->orig_start,
++						       GFP_NOFS);
++
+ 		btrfs_submit_bio(repair_bbio, mirror);
+ 		return;
+ 	}
+ 
+-	do {
+-		mirror = prev_repair_mirror(fbio, mirror);
+-		btrfs_repair_io_failure(fs_info, btrfs_ino(inode),
+-				  repair_bbio->file_offset, fs_info->sectorsize,
+-				  repair_bbio->saved_iter.bi_sector << SECTOR_SHIFT,
+-				  bv->bv_page, bv->bv_offset, mirror);
+-	} while (mirror != fbio->bbio->mirror_num);
+-
++	handle_repair(repair_bbio, bv);
+ done:
+ 	btrfs_repair_done(fbio);
+ 	bio_put(&repair_bbio->bio);
+@@ -790,7 +789,8 @@
+ 		 */
+ 		if (inode && !(inode->flags & BTRFS_INODE_NODATASUM) &&
+ 		    !test_bit(BTRFS_FS_STATE_NO_CSUMS, &fs_info->fs_state) &&
+-		    !btrfs_is_data_reloc_root(inode->root)) {
++		    !btrfs_is_data_reloc_root(inode->root) &&
++		    !IS_ENCRYPTED(&inode->vfs_inode)) {
+ 			if (should_async_write(bbio) &&
+ 			    btrfs_wq_submit_bio(bbio, bioc, &smap, mirror_num))
+ 				goto done;
+--- a/fs/btrfs/bio.h
++++ b/fs/btrfs/bio.h
+@@ -13,6 +13,8 @@
+ 
+ struct btrfs_bio;
+ struct btrfs_fs_info;
++struct btrfs_inode;
++struct fscrypt_extent_info;
+ 
+ #define BTRFS_BIO_INLINE_CSUM_SIZE	64
+ 
+@@ -108,6 +110,8 @@
+ /* Submit using blkcg_punt_bio_submit. */
+ #define REQ_BTRFS_CGROUP_PUNT			REQ_FS_PRIVATE
+ 
++blk_status_t btrfs_check_encrypted_read_bio(struct btrfs_bio *bbio,
++					    struct bio *enc_bio);
+ void btrfs_submit_bio(struct btrfs_bio *bbio, int mirror_num);
+ void btrfs_submit_repair_write(struct btrfs_bio *bbio, int mirror_num, bool dev_replace);
+ int btrfs_repair_io_failure(struct btrfs_fs_info *fs_info, u64 ino, u64 start,
+--- a/fs/btrfs/compression.c
++++ b/fs/btrfs/compression.c
+@@ -302,6 +302,8 @@
+ 	cb->bbio.ordered = ordered;
+ 	btrfs_add_compressed_bio_pages(cb);
+ 
++	fscrypt_set_bio_crypt_ctx_from_extent(&cb->bbio.bio, ordered->fscrypt_info, 0, GFP_NOFS);
++
+ 	btrfs_submit_bio(&cb->bbio, 0);
+ }
+ 
+@@ -507,6 +509,7 @@
+ 	cb->bbio.fscrypt_info = fscrypt_get_extent_info(em->fscrypt_info);
+ 	cb->bbio.orig_start = 0;
+ 
++	fscrypt_set_bio_crypt_ctx_from_extent(&cb->bbio.bio, em->fscrypt_info, 0, GFP_NOFS);
+ 	free_extent_map(em);
+ 
+ 	cb->nr_pages = DIV_ROUND_UP(compressed_len, PAGE_SIZE);
+--- a/fs/btrfs/defrag.c
++++ b/fs/btrfs/defrag.c
+@@ -141,7 +141,7 @@
+ 	 * the encryption context.
+ 	 */
+ 	if (IS_ENCRYPTED(&inode->vfs_inode))
+-		return;
++		return 0;
+ 
+ 	if (test_bit(BTRFS_INODE_IN_DEFRAG, &inode->runtime_flags))
+ 		return 0;
+--- a/fs/btrfs/delayed-inode.c
++++ b/fs/btrfs/delayed-inode.c
+@@ -1769,8 +1769,10 @@
+  * btrfs_readdir_delayed_dir_index - read dir info stored in the delayed tree
+  *
+  */
+-int btrfs_readdir_delayed_dir_index(struct dir_context *ctx,
+-				    struct list_head *ins_list)
++int btrfs_readdir_delayed_dir_index(const struct inode *inode,
++				     struct fscrypt_str *fstr,
++				     struct dir_context *ctx,
++				     const struct list_head *ins_list)
+ {
+ 	struct btrfs_dir_item *di;
+ 	struct btrfs_delayed_item *curr, *next;
+--- a/fs/btrfs/delayed-inode.h
++++ b/fs/btrfs/delayed-inode.h
+@@ -156,8 +156,11 @@
+ 				     struct list_head *del_list);
+ int btrfs_should_delete_dir_index(struct list_head *del_list,
+ 				  u64 index);
+-int btrfs_readdir_delayed_dir_index(struct dir_context *ctx,
+-				    struct list_head *ins_list);
++struct fscrypt_str;
++int btrfs_readdir_delayed_dir_index(const struct inode *inode,
++				     struct fscrypt_str *fstr,
++				     struct dir_context *ctx,
++				     const struct list_head *ins_list);
+ 
+ /* Used during directory logging. */
+ void btrfs_log_get_delayed_items(struct btrfs_inode *inode,
+--- a/fs/btrfs/dir-item.c
++++ b/fs/btrfs/dir-item.c
+@@ -457,9 +457,8 @@
+  * this walks through all the entries in a dir item and finds one
+  * for a specific name.
+  */
+-struct btrfs_dir_item *btrfs_match_dir_item_name(struct btrfs_fs_info *fs_info,
+-						 struct btrfs_path *path,
+-						 const char *name, int name_len)
++struct btrfs_dir_item *btrfs_match_dir_item_fname(const struct btrfs_path *path,
++						  struct fscrypt_name *name)
+ {
+ 	struct btrfs_dir_item *dir_item;
+ 	unsigned long name_ptr;
+@@ -495,7 +494,7 @@
+  * for a specific name.
+  */
+ struct btrfs_dir_item *btrfs_match_dir_item_name(struct btrfs_fs_info *fs_info,
+-						 const struct btrfs_path *path,
++						 struct btrfs_path *path,
+ 						 const char *name, int name_len)
+ {
+ 	struct fscrypt_name fname = {
+--- a/fs/btrfs/dir-item.h
++++ b/fs/btrfs/dir-item.h
+@@ -5,6 +5,7 @@
+ 
+ int btrfs_check_dir_item_collision(struct btrfs_root *root, u64 dir,
+ 			  const struct fscrypt_str *name);
++struct fscrypt_name;
+ int btrfs_insert_dir_item(struct btrfs_trans_handle *trans,
+ 			  const struct fscrypt_str *name, struct btrfs_inode *dir,
+ 			  struct btrfs_key *location, u8 type, u64 index);
+--- a/fs/btrfs/extent_io.c
++++ b/fs/btrfs/extent_io.c
+@@ -740,7 +740,7 @@
+ 	struct btrfs_bio *bbio = bio_ctrl->bbio;
+ 	struct bio *bio = &bbio->bio;
+ 	struct inode *inode = &bbio->inode->vfs_inode;
+-	const u64 file_offset = folio_pos(folio) + pg_offset;
++	const u64 file_offset = page_offset(page) + pg_offset;
+ 	struct bio_vec *bvec = bio_last_bvec_all(bio);
+ 	const sector_t sector = disk_bytenr >> SECTOR_SHIFT;
+ 
+@@ -875,6 +875,19 @@
+ 			len = bio_ctrl->len_to_oe_boundary;
+ 		}
+ 
++		/*
++		 * Encryption has to allocate bounce buffers to encrypt the bio,
++		 * and we need to make sure that it doesn't split the bio so we
++		 * retain all of our special info in the btrfs_bio, so submit
++		 * any bio that gets up to BIO_MAX_VECS worth of segments.
++		 */
++		if (IS_ENCRYPTED(&inode->vfs_inode) &&
++		    bio_data_dir(&bio_ctrl->bbio->bio) == WRITE &&
++		    bio_segments(&bio_ctrl->bbio->bio) == BIO_MAX_VECS) {
++			submit_one_bio(bio_ctrl);
++			continue;
++		}
++
+ 		if (bio_add_page(&bio_ctrl->bbio->bio, page, len, pg_offset) != len) {
+ 			/* bio full: move on to a new one */
+ 			submit_one_bio(bio_ctrl);
+@@ -1177,6 +1190,11 @@
+ 
+ 		bio_ctrl->last_em_start = em->start;
+ 
++		if (compress_type == BTRFS_COMPRESS_NONE &&
++		    block_start != EXTENT_MAP_HOLE && block_start != EXTENT_MAP_INLINE) {
++			bio_ctrl->orig_start = em->orig_start;
++			bio_ctrl->fscrypt_info = fscrypt_get_extent_info(em->fscrypt_info);
++		}
+ 		free_extent_map(em);
+ 		em = NULL;
+ 
+@@ -1208,6 +1226,8 @@
+ 			submit_one_bio(bio_ctrl);
+ 		submit_extent_page(bio_ctrl, disk_bytenr, page, iosize,
+ 				   pg_offset);
++		fscrypt_put_extent_info(bio_ctrl->fscrypt_info);
++		bio_ctrl->fscrypt_info = NULL;
+ 		cur = cur + iosize;
+ 		pg_offset += iosize;
+ 	}
+@@ -4468,18 +4488,13 @@
+ 	size_t cur;
+ 	size_t offset;
+ 	char *kaddr;
+-	unsigned long i = get_eb_folio_index(eb, start);
++	unsigned long i = get_eb_page_index(start);
+ 	struct sha256_state sctx;
+ 
+ 	if (check_eb_range(eb, start, len))
+ 		return;
+ 
+-	if (eb->addr) {
+-		sha256(eb->addr + start, len, out);
+-		return;
+-	}
+-
+-	offset = get_eb_offset_in_folio(eb, start);
++	offset = get_eb_offset_in_page(eb, start);
+ 
+ 	/*
+ 	 * TODO: This should maybe be using the crypto API, not the fallback,
+@@ -4488,10 +4503,10 @@
+ 	 */
+ 	sha256_init(&sctx);
+ 	while (len > 0) {
+-		assert_eb_folio_uptodate(eb, i);
++		assert_eb_page_uptodate(eb, eb->pages[i]);
+ 
+ 		cur = min(len, PAGE_SIZE - offset);
+-		kaddr = folio_address(eb->folios[i]);
++		kaddr = page_address(eb->pages[i]);
+ 		sha256_update(&sctx, (u8 *)(kaddr + offset), cur);
+ 
+ 		len -= cur;
+--- a/fs/btrfs/extent_map.c
++++ b/fs/btrfs/extent_map.c
+@@ -35,6 +35,7 @@
+ void extent_map_tree_init(struct extent_map_tree *tree)
+ {
+ 	tree->map = RB_ROOT_CACHED;
++	tree->flags = 0;
+ 	INIT_LIST_HEAD(&tree->modified_extents);
+ 	INIT_LIST_HEAD(&tree->freed_extents);
+ 	rwlock_init(&tree->lock);
+@@ -58,16 +59,14 @@
+ 	return em;
+ }
+ 
+-static void free_extent_map(struct extent_map *em)
++static void release_map_memory(struct extent_map *em)
+ {
++	if (test_bit(EXTENT_FLAG_FS_MAPPING, &em->flags))
++		kfree(em->map_lookup);
+ 	fscrypt_put_extent_info(em->fscrypt_info);
+ 	kmem_cache_free(extent_map_cache, em);
+ }
+ 
+-/*
+- * Drop the reference out on @em by one and free the structure if the reference
+- * count hits zero.
+- */
+ void free_extent_map(struct extent_map *em)
+ {
+ 	if (!em)
+@@ -75,9 +74,77 @@
+ 	if (refcount_dec_and_test(&em->refs)) {
+ 		WARN_ON(extent_map_in_tree(em));
+ 		WARN_ON(!list_empty(&em->list));
+-		if (test_bit(EXTENT_FLAG_FS_MAPPING, &em->flags))
+-			kfree(em->map_lookup);
+-		kmem_cache_free(extent_map_cache, em);
++		release_map_memory(em);
++	}
++}
++
++/*
++ * Drop a ref for the extent map in the given tree.
++ *
++ * @tree:	tree that the em is a part of.
++ * @em:		the em to drop the reference to.
++ *
++ * Drop the reference count on @em by one, if the reference count hits 0 and
++ * there is an object on the em that can't be safely freed in the current
++ * context (if we are holding the extent_map_tree->lock for example), then add
++ * it to the freed_extents list on the extent_map_tree for later processing.
++ *
++ * This must be followed by a btrfs_free_pending_extent_maps() to clear
++ * the pending frees.
++ */
++void btrfs_free_extent_map_safe(struct extent_map_tree *tree,
++				struct extent_map *em)
++{
++	lockdep_assert_held_write(&tree->lock);
++
++	if (!em)
++		return;
++
++	if (!refcount_dec_and_test(&em->refs))
++		return;
++
++	WARN_ON(extent_map_in_tree(em));
++	WARN_ON(!list_empty(&em->list));
++
++	/*
++	 * We could take a lock freeing the fscrypt_info, so add this to the
++	 * list of freed_extents to be freed later.
++	 */
++	if (em->fscrypt_info) {
++		list_add_tail(&em->free_list, &tree->freed_extents);
++		set_bit(EXTENT_MAP_TREE_PENDING_FREES, &tree->flags);
++		return;
++	}
++
++	/* Nothing scary here, just free the object. */
++	release_map_memory(em);
++}
++
++/*
++ * Free the em objects that exist on the em tree
++ *
++ * @tree:	the tree to free the objects from.
++ *
++ * If there are any objects on the em->freed_extents list go ahead and
++ * free them here in a safe way.  This is to be coupled with any uses of
++ * btrfs_free_extent_map_safe().
++ */
++void btrfs_free_pending_extent_maps(struct extent_map_tree *tree)
++{
++	struct extent_map *em;
++
++	/* Avoid taking the write lock if we don't have any pending frees. */
++	if (!test_and_clear_bit(EXTENT_MAP_TREE_PENDING_FREES, &tree->flags))
++		return;
++
++	write_lock(&tree->lock);
++	while ((em = list_first_entry_or_null(&tree->freed_extents,
++					      struct extent_map, free_list))) {
++		list_del_init(&em->free_list);
++		write_unlock(&tree->lock);
++		release_map_memory(em);
++		cond_resched();
++		write_lock(&tree->lock);
+ 	}
+ 	write_unlock(&tree->lock);
+ }
+@@ -194,6 +261,10 @@
+ /* Check to see if two extent_map structs are adjacent and safe to merge. */
+ static int mergable_maps(struct extent_map *prev, struct extent_map *next)
+ {
++	/* Distinct extents need to keep distinct companion references. */
++	if (prev->fscrypt_info || next->fscrypt_info)
++		return 0;
++
+ 	if (test_bit(EXTENT_FLAG_PINNED, &prev->flags))
+ 		return 0;
+ 
+@@ -693,7 +764,7 @@
+ 		clear_bit(EXTENT_FLAG_PINNED, &em->flags);
+ 		clear_bit(EXTENT_FLAG_LOGGING, &em->flags);
+ 		remove_extent_mapping(tree, em);
+-		free_extent_map(em);
++		btrfs_free_extent_map_safe(tree, em);
+ 		cond_resched_rwlock_write(&tree->lock);
+ 	}
+ 	write_unlock(&tree->lock);
+@@ -826,6 +897,7 @@
+ 			split->generation = gen;
+ 			split->flags = flags;
+ 			split->compress_type = em->compress_type;
++			split->fscrypt_info = fscrypt_get_extent_info(em->fscrypt_info);
+ 			replace_extent_mapping(em_tree, em, split, modified);
+ 			free_extent_map(split);
+ 			split = split2;
+@@ -843,6 +915,7 @@
+ 			split->block_start = em->block_start;
+ 			split->flags = flags;
+ 			split->compress_type = em->compress_type;
++			split->fscrypt_info = fscrypt_get_extent_info(em->fscrypt_info);
+ 			split->generation = gen;
+ 
+ 			if (em->block_start < EXTENT_MAP_LAST_BYTE) {
+@@ -919,12 +992,13 @@
+ 		free_extent_map(em);
+ next:
+ 		/* Once for us (for our lookup reference). */
+-		free_extent_map(em);
++		btrfs_free_extent_map_safe(em_tree, em);
+ 
+ 		em = next_em;
+ 	}
+ 
+ 	write_unlock(&em_tree->lock);
++	btrfs_free_pending_extent_maps(em_tree);
+ 
+ 	free_extent_map(split);
+ 	free_extent_map(split2);
+@@ -1048,15 +1122,17 @@
+ 	split_mid->flags = flags;
+ 	split_mid->compress_type = em->compress_type;
+ 	split_mid->generation = em->generation;
++	split_mid->fscrypt_info = fscrypt_get_extent_info(em->fscrypt_info);
+ 	add_extent_mapping(em_tree, split_mid, 1);
+ 
+ 	/* Once for us */
+ 	free_extent_map(em);
+ 	/* Once for the tree */
+-	free_extent_map(em);
++	btrfs_free_extent_map_safe(em_tree, em);
+ 
+ out_unlock:
+ 	write_unlock(&em_tree->lock);
++	btrfs_free_pending_extent_maps(em_tree);
+ 	unlock_extent(&inode->io_tree, start, start + len - 1, NULL);
+ 	free_extent_map(split_mid);
+ out_free_pre:
+--- a/fs/btrfs/extent_map.h
++++ b/fs/btrfs/extent_map.h
+@@ -5,6 +5,8 @@
+ 
+ #include <linux/rbtree.h>
+ #include <linux/refcount.h>
++#include <linux/btrfs_tree.h>
++#include <linux/bitops.h>
+ 
+ #define EXTENT_MAP_LAST_BYTE ((u64)-4)
+ #define EXTENT_MAP_HOLE ((u64)-3)
+@@ -27,6 +29,7 @@
+ 	EXTENT_FLAG_FS_MAPPING,
+ 	/* This em is merged from two or more physically adjacent ems */
+ 	EXTENT_FLAG_MERGED,
++	EXTENT_FLAG_ENCRYPT_FSCRYPT,
+ };
+ 
+ struct extent_map {
+@@ -56,6 +59,7 @@
+ 	unsigned int compress_type;
+ 	struct list_head list;
+ 	struct list_head free_list;
++	struct fscrypt_extent_info *fscrypt_info;
+ };
+ 
+ enum extent_map_flags {
+@@ -64,6 +68,7 @@
+ 
+ struct extent_map_tree {
+ 	struct rb_root_cached map;
++	unsigned long flags;
+ 	struct list_head modified_extents;
+ 	struct list_head freed_extents;
+ 	rwlock_t lock;
+@@ -71,6 +76,22 @@
+ 
+ struct btrfs_inode;
+ 
++static inline void btrfs_extent_map_set_encryption(struct extent_map *em,
++						   enum btrfs_encryption_type type)
++{
++	if (type == BTRFS_ENCRYPTION_FSCRYPT)
++		set_bit(EXTENT_FLAG_ENCRYPT_FSCRYPT, &em->flags);
++}
++
++static inline enum btrfs_encryption_type btrfs_extent_map_encryption(const struct extent_map *em)
++{
++	return test_bit(EXTENT_FLAG_ENCRYPT_FSCRYPT, &em->flags) ?
++		BTRFS_ENCRYPTION_FSCRYPT : BTRFS_ENCRYPTION_NONE;
++}
++
++void btrfs_free_extent_map_safe(struct extent_map_tree *tree, struct extent_map *em);
++void btrfs_free_pending_extent_maps(struct extent_map_tree *tree);
++
+ static inline int extent_map_in_tree(const struct extent_map *em)
+ {
+ 	return !RB_EMPTY_NODE(&em->rb_node);
+--- a/fs/btrfs/file-item.c
++++ b/fs/btrfs/file-item.c
+@@ -341,7 +341,7 @@
+ 	struct btrfs_fs_info *fs_info = inode->root->fs_info;
+ 
+ 	return (inode->flags & BTRFS_INODE_NODATASUM) ||
+-		test_bit(BTRFS_FS_STATE_NO_DATA_CSUMS, &fs_info->fs_state);
++		test_bit(BTRFS_FS_STATE_NO_CSUMS, &fs_info->fs_state);
+ }
+ 
+ /*
+--- a/fs/btrfs/file.c
++++ b/fs/btrfs/file.c
+@@ -18,6 +18,7 @@
+ #include <linux/iversion.h>
+ #include <linux/fsverity.h>
+ #include "ctree.h"
++#include "fscrypt.h"
+ #include "disk-io.h"
+ #include "transaction.h"
+ #include "btrfs_inode.h"
+@@ -1577,6 +1578,9 @@
+ 	unsigned int ilock_flags = 0;
+ 	struct iomap_dio *dio;
+ 
++	if (IS_ENCRYPTED(inode))
++		goto buffered;
++
+ 	if (iocb->ki_flags & IOCB_NOWAIT)
+ 		ilock_flags |= BTRFS_ILOCK_TRY;
+ 
+@@ -3934,6 +3938,9 @@
+ 
+ 	filp->f_mode |= FMODE_NOWAIT | FMODE_BUF_RASYNC | FMODE_BUF_WASYNC |
+ 		        FMODE_CAN_ODIRECT;
++	ret = fscrypt_file_open(inode, filp);
++	if (ret)
++		return ret;
+ 
+ 	ret = fsverity_file_open(inode, filp);
+ 	if (ret)
+@@ -3973,6 +3980,8 @@
+ 	ssize_t read = 0;
+ 	ssize_t ret;
+ 
++	if (IS_ENCRYPTED(inode))
++		return (iocb->ki_flags & IOCB_NOWAIT) ? -EAGAIN : 0;
+ 	if (fsverity_active(inode))
+ 		return 0;
+ 
+--- a/fs/btrfs/fs.h
++++ b/fs/btrfs/fs.h
+@@ -3,6 +3,8 @@
+ #ifndef BTRFS_FS_H
+ #define BTRFS_FS_H
+ 
++#include <linux/fscrypt.h>
++
+ #include <linux/blkdev.h>
+ #include <linux/fs.h>
+ #include <linux/btrfs_tree.h>
+@@ -224,18 +226,9 @@
+ 	 BTRFS_FEATURE_INCOMPAT_RAID1C34	|	\
+ 	 BTRFS_FEATURE_INCOMPAT_ZONED)
+ 
+-/* In 6.12 the other development formats are gated by BTRFS_DEBUG.
+- * The SDK experiment must not enable them by opting into fscrypt.
+- */
++/* Keep the 6.6 debugging format separate from experimental fscrypt. */
+ #ifdef CONFIG_BTRFS_DEBUG
+-	/*
+-	 * Features under developmen like Extent tree v2 support is enabled
+-	 * only under CONFIG_BTRFS_DEBUG.
+-	 */
+-#define BTRFS_FEATURE_INCOMPAT_SUPP		\
+-	(BTRFS_FEATURE_INCOMPAT_SUPP_STABLE |	\
+-	 BTRFS_FEATURE_INCOMPAT_EXTENT_TREE_V2)
+-
++#define BTRFS_DEBUG_FEATURES BTRFS_FEATURE_INCOMPAT_EXTENT_TREE_V2
+ #else
+ #define BTRFS_DEBUG_FEATURES 0ULL
+ #endif
+--- a/fs/btrfs/fscrypt.c
++++ b/fs/btrfs/fscrypt.c
+@@ -158,7 +158,7 @@
+ 		goto out_err;
+ 
+ 	BTRFS_I(inode)->flags |= BTRFS_INODE_ENCRYPT;
+-	btrfs_sync_inode_flags_to_i_flags(BTRFS_I(inode));
++	btrfs_sync_inode_flags_to_i_flags(inode);
+ 	inode_inc_iversion(inode);
+ 	inode_set_ctime_current(inode);
+ 	ret = btrfs_update_inode(trans, BTRFS_I(inode));
+@@ -249,7 +249,7 @@
+ 	unsigned long nofs_flag;
+ 	int ret;
+ 
+-	if (em->disk_bytenr == EXTENT_MAP_HOLE)
++	if (em->block_start == EXTENT_MAP_HOLE)
+ 		return 0;
+ 	if (btrfs_extent_map_encryption(em) != BTRFS_ENCRYPTION_FSCRYPT)
+ 		return 0;
+@@ -356,7 +356,7 @@
+ 	if (ret)
+ 		return ret;
+ 
+-	dir = btrfs_iget(parent_ino, root);
++	dir = btrfs_iget(root->fs_info->sb, parent_ino, root);
+ 	if (IS_ERR(dir)) {
+ 		ret = PTR_ERR(dir);
+ 		goto out;
+--- a/fs/btrfs/inode.c
++++ b/fs/btrfs/inode.c
+@@ -634,7 +634,8 @@
+ 	 * compressed) data fits in a leaf and the configured maximum inline
+ 	 * size.
+ 	 */
+-	if (size < i_size_read(&inode->vfs_inode) ||
++	if (IS_ENCRYPTED(&inode->vfs_inode) ||
++	    size < i_size_read(&inode->vfs_inode) ||
+ 	    size > fs_info->sectorsize ||
+ 	    data_len > BTRFS_MAX_INLINE_DATA_SIZE(fs_info) ||
+ 	    data_len > fs_info->max_inline)
+@@ -1173,8 +1174,6 @@
+ 		ret = PTR_ERR(em);
+ 		goto out_free_reserve;
+ 	}
+-	free_extent_map(em);
+-
+ 	ordered = btrfs_alloc_ordered_extent(inode, start,	/* file_offset */
+ 				       async_extent->ram_size,	/* num_bytes */
+ 				       async_extent->ram_size,	/* ram_bytes */
+@@ -1182,7 +1181,8 @@
+ 				       ins.offset,		/* disk_num_bytes */
+ 				       0,			/* offset */
+ 				       1 << BTRFS_ORDERED_COMPRESSED,
+-				       async_extent->compress_type);
++				       async_extent->compress_type, em->fscrypt_info);
++	free_extent_map(em);
+ 	if (IS_ERR(ordered)) {
+ 		btrfs_drop_extent_map_range(inode, start, end, false);
+ 		ret = PTR_ERR(ordered);
+@@ -1451,12 +1451,11 @@
+ 			ret = PTR_ERR(em);
+ 			goto out_reserve;
+ 		}
+-		free_extent_map(em);
+-
+ 		ordered = btrfs_alloc_ordered_extent(inode, start, ram_size,
+ 					ram_size, ins.objectid, cur_alloc_size,
+ 					0, 1 << BTRFS_ORDERED_REGULAR,
+-					BTRFS_COMPRESS_NONE);
++					BTRFS_COMPRESS_NONE, em->fscrypt_info);
++		free_extent_map(em);
+ 		if (IS_ERR(ordered)) {
+ 			ret = PTR_ERR(ordered);
+ 			goto out_drop_extent_cache;
+@@ -2234,7 +2233,7 @@
+ 				is_prealloc
+ 				? (1 << BTRFS_ORDERED_PREALLOC)
+ 				: (1 << BTRFS_ORDERED_NOCOW),
+-				BTRFS_COMPRESS_NONE);
++				BTRFS_COMPRESS_NONE, NULL);
+ 		btrfs_dec_nocow_writers(nocow_bg);
+ 		if (IS_ERR(ordered)) {
+ 			if (is_prealloc) {
+@@ -2373,7 +2372,7 @@
+ 	ASSERT(!(end <= page_offset(locked_page) ||
+ 		 start >= page_offset(locked_page) + PAGE_SIZE));
+ 
+-	if (should_nocow(inode, start, end)) {
++	if (!IS_ENCRYPTED(&inode->vfs_inode) && should_nocow(inode, start, end)) {
+ 		ret = run_delalloc_nocow(inode, locked_page, start, end);
+ 		goto out;
+ 	}
+@@ -3185,7 +3184,7 @@
+ 			     test_bit(BTRFS_ORDERED_ENCODED, &oe->flags) ||
+ 			     test_bit(BTRFS_ORDERED_TRUNCATED, &oe->flags);
+ 
+-	return insert_reserved_file_extent(trans, BTRFS_I(oe->inode),
++	return insert_reserved_file_extent(trans, BTRFS_I(oe->inode), oe->fscrypt_info,
+ 					   oe->file_offset, &stack_fi,
+ 					   update_inode_bytes, oe->qgroup_rsv);
+ }
+@@ -4493,7 +4492,7 @@
+ 	} else {
+ 		ret = btrfs_del_root_ref(trans, objectid,
+ 					 root->root_key.objectid, dir_ino,
+-					 &index, &fname.disk_name);
++					 &index, &fname);
+ 		if (ret) {
+ 			btrfs_abort_transaction(trans, ret);
+ 			goto out;
+@@ -6584,7 +6583,7 @@
+ 
+ 	if (args->encrypt) {
+ 		BTRFS_I(inode)->flags |= BTRFS_INODE_ENCRYPT;
+-		btrfs_sync_inode_flags_to_i_flags(BTRFS_I(inode));
++		btrfs_sync_inode_flags_to_i_flags(inode);
+ 	}
+ 
+ 	/*
+@@ -6772,7 +6771,7 @@
+ 		int err;
+ 		err = btrfs_del_root_ref(trans, key.objectid,
+ 					 root->root_key.objectid, parent_ino,
+-					 &local_index, name);
++					 &local_index, &fname);
+ 		if (err)
+ 			btrfs_abort_transaction(trans, err);
+ 	} else if (add_backref) {
+@@ -7274,7 +7273,7 @@
+ 					     block_start, block_len, 0,
+ 					     (1 << type) |
+ 					     (1 << BTRFS_ORDERED_DIRECT),
+-					     BTRFS_COMPRESS_NONE);
++					     BTRFS_COMPRESS_NONE, NULL);
+ 	if (IS_ERR(ordered)) {
+ 		if (em) {
+ 			free_extent_map(em);
+@@ -7587,6 +7586,21 @@
+ 		em->compress_type = compress_type;
+ 	}
+ 
++	if (IS_ENCRYPTED(&inode->vfs_inode)) {
++		struct fscrypt_extent_info *info;
++
++		if (type != BTRFS_ORDERED_REGULAR && type != BTRFS_ORDERED_COMPRESSED) {
++			free_extent_map(em);
++			return ERR_PTR(-EOPNOTSUPP);
++		}
++		info = fscrypt_prepare_new_extent(&inode->vfs_inode);
++		if (IS_ERR(info)) {
++			free_extent_map(em);
++			return ERR_CAST(info);
++		}
++		em->fscrypt_info = info;
++		btrfs_extent_map_set_encryption(em, BTRFS_ENCRYPTION_FSCRYPT);
++	}
+ 	ret = btrfs_replace_extent_map_range(inode, em, true);
+ 	if (ret) {
+ 		free_extent_map(em);
+@@ -8894,6 +8908,7 @@
+ 	extent_io_tree_init(fs_info, &ei->file_extent_tree,
+ 			    IO_TREE_INODE_FILE_EXTENT);
+ 	mutex_init(&ei->log_mutex);
++	init_rwsem(&ei->extent_pair_lock);
+ 	btrfs_ordered_inode_tree_init(&ei->ordered_tree);
+ 	INIT_LIST_HEAD(&ei->delalloc_inodes);
+ 	INIT_LIST_HEAD(&ei->delayed_iput);
+@@ -8916,6 +8931,7 @@
+ 
+ void btrfs_free_inode(struct inode *inode)
+ {
++	fscrypt_free_inode(inode);
+ 	kmem_cache_free(btrfs_inode_cachep, BTRFS_I(inode));
+ }
+ 
+@@ -10896,14 +10912,13 @@
+ 		ret = PTR_ERR(em);
+ 		goto out_free_reserved;
+ 	}
+-	free_extent_map(em);
+-
+ 	ordered = btrfs_alloc_ordered_extent(inode, start, num_bytes, ram_bytes,
+ 				       ins.objectid, ins.offset,
+ 				       encoded->unencoded_offset,
+ 				       (1 << BTRFS_ORDERED_ENCODED) |
+ 				       (1 << BTRFS_ORDERED_COMPRESSED),
+-				       compression);
++				       compression, em->fscrypt_info);
++	free_extent_map(em);
+ 	if (IS_ERR(ordered)) {
+ 		btrfs_drop_extent_map_range(inode, start, end, false);
+ 		ret = PTR_ERR(ordered);
+--- a/fs/btrfs/ioctl.c
++++ b/fs/btrfs/ioctl.c
+@@ -187,6 +187,8 @@
+ 		new_fl |= S_NOATIME;
+ 	if (binode->flags & BTRFS_INODE_DIRSYNC)
+ 		new_fl |= S_DIRSYNC;
++	if (binode->flags & BTRFS_INODE_ENCRYPT)
++		new_fl |= S_ENCRYPTED;
+ 	if (binode->ro_flags & BTRFS_INODE_RO_VERITY)
+ 		new_fl |= S_VERITY;
+ 
+--- a/fs/btrfs/ordered-data.c
++++ b/fs/btrfs/ordered-data.c
+@@ -281,15 +281,18 @@
+ 			struct btrfs_inode *inode, u64 file_offset,
+ 			u64 num_bytes, u64 ram_bytes, u64 disk_bytenr,
+ 			u64 disk_num_bytes, u64 offset, unsigned long flags,
+-			int compress_type)
++			int compress_type, struct fscrypt_extent_info *info)
+ {
+ 	struct btrfs_ordered_extent *entry;
+ 
+ 	ASSERT((flags & ~BTRFS_ORDERED_TYPE_FLAGS) == 0);
+ 
+-	entry = alloc_ordered_extent(inode, file_offset, num_bytes, ram_bytes,
+-				     disk_bytenr, disk_num_bytes, offset, flags,
+-				     compress_type);
++	/* Only new COW extents are supported for encrypted data in this lab. */
++	if (IS_ENCRYPTED(&inode->vfs_inode) && !info)
++		return ERR_PTR(-EOPNOTSUPP);
++	entry = alloc_ordered_extent(inode, file_offset, file_offset - offset, num_bytes,
++				     ram_bytes, disk_bytenr, disk_num_bytes, offset, flags,
++				     compress_type, info);
+ 	if (!IS_ERR(entry))
+ 		insert_ordered_extent(entry);
+ 	return entry;
+--- a/fs/btrfs/ordered-data.h
++++ b/fs/btrfs/ordered-data.h
+@@ -194,7 +194,7 @@
+ 			struct btrfs_inode *inode, u64 file_offset,
+ 			u64 num_bytes, u64 ram_bytes, u64 disk_bytenr,
+ 			u64 disk_num_bytes, u64 offset, unsigned long flags,
+-			int compress_type);
++			int compress_type, struct fscrypt_extent_info *info);
+ void btrfs_add_ordered_sum(struct btrfs_ordered_extent *entry,
+ 			   struct btrfs_ordered_sum *sum);
+ struct btrfs_ordered_extent *btrfs_lookup_ordered_extent(struct btrfs_inode *inode,
+--- a/fs/btrfs/root-tree.c
++++ b/fs/btrfs/root-tree.c
+@@ -6,6 +6,7 @@
+ #include <linux/err.h>
+ #include <linux/uuid.h>
+ #include "ctree.h"
++#include "fscrypt.h"
+ #include "fs.h"
+ #include "messages.h"
+ #include "transaction.h"
+--- a/fs/btrfs/send.c
++++ b/fs/btrfs/send.c
+@@ -1858,7 +1858,7 @@
+ 	struct inode *inode;
+ 	int ret = 0;
+ 
+-	inode = btrfs_iget(ino, root);
++	inode = btrfs_iget(root->fs_info->sb, ino, root);
+ 	if (IS_ERR(inode))
+ 		return PTR_ERR(inode);
+ 
+@@ -5471,7 +5471,7 @@
+ 		return -EINVAL;
+ 	}
+ 
+-	dir = btrfs_iget(nce->parent_ino, root);
++	dir = btrfs_iget(root->fs_info->sb, nce->parent_ino, root);
+ 	if (IS_ERR(dir))
+ 		return PTR_ERR(dir);
+ 
+--- a/fs/btrfs/super.c
++++ b/fs/btrfs/super.c
+@@ -1701,7 +1701,6 @@
+ 
+ 	sync_filesystem(sb);
+ 	set_bit(BTRFS_FS_STATE_REMOUNTING, &fs_info->fs_state);
+-	btrfs_set_free_space_cache_settings(fs_info, &ctx->mount_opt);
+ 
+ 	if (data) {
+ 		void *new_sec_opts = NULL;
+--- a/fs/btrfs/tree-log.c
++++ b/fs/btrfs/tree-log.c
+@@ -4778,6 +4778,8 @@
+ 	struct btrfs_file_extent_item fi = { 0 };
+ 	struct extent_buffer *leaf;
+ 	struct btrfs_key key;
++	u8 fscrypt_ctx[FSCRYPT_SET_CONTEXT_MAX_SIZE];
++	ssize_t fscrypt_context_size;
+ 	u64 extent_offset = em->start - em->orig_start;
+ 	u64 block_len;
+ 	int ret;
+@@ -4809,6 +4811,7 @@
+ 	btrfs_set_stack_file_extent_num_bytes(&fi, em->len);
+ 	btrfs_set_stack_file_extent_ram_bytes(&fi, em->ram_bytes);
+ 	btrfs_set_stack_file_extent_compression(&fi, em->compress_type);
++	btrfs_set_stack_file_extent_encryption(&fi, encryption);
+ 
+ 	ret = log_extent_csums(trans, inode, log, em, ctx);
+ 	if (ret)
+@@ -5060,7 +5063,7 @@
+ 		 */
+ 		if (ret) {
+ 			clear_em_logging(tree, em);
+-			free_extent_map(em);
++			btrfs_free_extent_map_safe(tree, em);
+ 			continue;
+ 		}
+ 
+@@ -5069,7 +5072,7 @@
+ 		ret = log_one_extent(trans, inode, em, path, ctx);
+ 		write_lock(&tree->lock);
+ 		clear_em_logging(tree, em);
+-		free_extent_map(em);
++		btrfs_free_extent_map_safe(tree, em);
+ 	}
+ 	WARN_ON(!list_empty(&extents));
+ 	write_unlock(&tree->lock);
+--- a/include/uapi/linux/btrfs.h
++++ b/include/uapi/linux/btrfs.h
+@@ -334,6 +334,7 @@
+ #define BTRFS_FEATURE_INCOMPAT_ZONED		(1ULL << 12)
+ #define BTRFS_FEATURE_INCOMPAT_EXTENT_TREE_V2	(1ULL << 13)
+ #define BTRFS_FEATURE_INCOMPAT_RAID_STRIPE_TREE	(1ULL << 14)
++#define BTRFS_FEATURE_INCOMPAT_ENCRYPT		(1ULL << 15)
+ 
+ struct btrfs_ioctl_feature_flags {
+ 	__u64 compat_flags;

@@ -833,3 +833,25 @@ fn background_ack16_and_layered_ack15() {
         }
     }
 }
+
+#[test]
+fn native_ack15_checks_actual_symbols_and_android_boot() {
+    check_android_branch_evidence("ack15", "6.6.165-", "ack15");
+    let exports = json("android/ack15-symbols.json");
+    assert_eq!(exports["baseline_exports"], 16868);
+    assert_eq!(exports["matching_nonzero_records"], 16830);
+    assert_eq!(exports["changed_count"], 38);
+    assert_eq!(exports["missing_count"], 0);
+    assert_eq!(exports["added_count"], 8);
+    assert_eq!(exports["arm64_lists_union"]["changed"], 22);
+    assert_eq!(exports["arm64_lists_union"]["in_baseline"], 9409);
+    let layout = json("android/ack15-layout.json");
+    assert_eq!(layout.as_object().unwrap().len(), 5);
+    for row in layout.as_object().unwrap().values() {
+        assert_eq!(row["before_bytes"], row["after_bytes"]);
+        assert_eq!(
+            row["offset_or_bitfield_changes"].as_object().unwrap().len(),
+            0
+        );
+    }
+}

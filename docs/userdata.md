@@ -141,6 +141,10 @@ RMX3701 使用 4 KiB 内存页。镜像的 Btrfs sectorsize、Btrfs nodesize、�
 
 沿用相同 Android 16 SDK 36 用户空间，更换为该代的 [ACK 6.12.122 适配](../experimental/android/ack16/README.md)。[原生五轮](../evidence/android/ack16-app.json)与[内层 F2FS 五轮](../evidence/android/ack16-f2fs.json)也都启动至桌面并解锁。换到原生可写克隆后，已安装的 0.3.0 恢复旧压缩属性，切回原卷后仍保留更新状态，私有镜像摘要均匹配。相同的虚拟机和合成数据便于比较内核行为，不能替代真实机型验证。
 
+### 6.6.165 的兼容性对照
+
+[Android 15 代 ACK 6.6.165](../experimental/android/ack15/README.md)还采用旧版页面和区段映射接口。在同一份 Android 16 SDK 用户空间上，[Btrfs 原生启动](../evidence/android/ack15-app.json)和 [F2FS 整盘恢复](../evidence/android/ack15-f2fs.json)各完成五次桌面启动。实验中的普通用户、应用私有卷摘要和文件版本检查通过。不过，6.6 的 ARM64 符号列表中有 22 项导出记录改变，不能直接用于设备。两次原始基线中的 debugfs 警告和另行构建的虚拟产品分开记录。
+
 ### 实验移植与厂商模块接口
 
 在 Android 17 的 6.18.39 上，首轮移植会改变公共结构和函数。第二轮使用 ACK 提供的预留字段，并把块加密实现所需的头文件依赖收窄到具体源文件。两种工具对公共类型的处理不同，必须分别比较。
