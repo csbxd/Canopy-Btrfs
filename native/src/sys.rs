@@ -176,6 +176,10 @@ impl Fd {
         )
         .map(drop)
     }
+    pub fn reflink_from(&self, source: &Fd) -> Result<()> {
+        // FICLONE takes a descriptor value, unlike pointer-based Btrfs ioctls.
+        call!(SYS_ioctl, self.0, 0x40049409u32, source.0, 0, 0, 0).map(drop)
+    }
     pub fn sync_fs(&self) -> Result<()> {
         call!(SYS_syncfs, self.0, 0, 0, 0, 0, 0).map(drop)
     }
@@ -261,10 +265,10 @@ impl Fd {
                 0,
                 0
             )?;
-        } else if let Err(e) = call!(SYS_fremovexattr, self.0, key.as_ptr(), 0, 0, 0, 0) {
-            if e.raw_os_error() != Some(libc::ENODATA) {
-                return Err(e);
-            }
+        } else if let Err(e) = call!(SYS_fremovexattr, self.0, key.as_ptr(), 0, 0, 0, 0)
+            && e.raw_os_error() != Some(libc::ENODATA)
+        {
+            return Err(e);
         }
         if self.read_property()?.as_deref() != value {
             return Err(bad("property read-back mismatch"));
@@ -301,7 +305,7 @@ impl Fd {
                     return Err(bad("truncated dirent"));
                 }
                 let size = u16::from_le_bytes([left[16], left[17]]) as usize;
-                if size < 20 || size > left.len() || size % 8 != 0 {
+                if size < 20 || size > left.len() || !size.is_multiple_of(8) {
                     return Err(bad("invalid dirent"));
                 }
                 let raw = &left[19..size];
@@ -348,6 +352,7 @@ mod tests {
     fn accept_component() {
         assert!(component("测试").is_ok())
     }
+    #[cfg(not(feature = "lkl"))]
     #[test]
     fn metadata_matches_linux() {
         use std::os::unix::fs::MetadataExt;

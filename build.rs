@@ -43,7 +43,7 @@ fn pack_seed() {
     let mut buf = vec![0u8; 1024 * 1024];
     for chunk in 0..512u32 {
         disk.read_exact(&mut buf).unwrap();
-        for (i, sector) in buf.chunks_exact(4096).enumerate() {
+        for (i, sector) in buf.as_chunks::<4096>().0.iter().enumerate() {
             if sector.iter().any(|b| *b != 0) {
                 seed.write_all(&(chunk * 256 + i as u32).to_le_bytes())
                     .unwrap();

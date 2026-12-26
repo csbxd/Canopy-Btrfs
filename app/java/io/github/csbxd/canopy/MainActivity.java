@@ -40,7 +40,7 @@ public final class MainActivity extends Activity {
     private long exportSize;
     private int exportTarget;
     private boolean busy,dark,closed;
-    private int paper,card,ink,muted,accent,accentText,tint,divider,alert,amber;
+    private int paper,card,ink,muted,accent,accentText,tint,divider,alert;
     private float density;
     private int dp(float d){return Math.round(d*density);}
     private boolean live(){return target==Storage.SYSTEM;}
@@ -76,7 +76,7 @@ public final class MainActivity extends Activity {
         ink=dark?0xffeef8f1:0xff172e29;muted=dark?0xffa8bdb5:0xff566962;
         accent=dark?0xffa9e5bb:0xff155d4d;accentText=dark?0xff113b2f:Color.WHITE;
         tint=dark?0xff294037:0xffe3f0e8;divider=dark?0xff303e38:0xffe2e9e3;
-        alert=dark?0xffffb5ac:0xffac372f;amber=dark?0xffffcf8d:0xff8a4d03;
+        alert=dark?0xffffb5ac:0xffac372f;
     }
     protected void onCreate(Bundle saved){
         super.onCreate(saved);
@@ -96,7 +96,6 @@ public final class MainActivity extends Activity {
             });
         }
         setContentView(shell);
-        // Screen capture remains available to the owner. We only show user-selected file names.
         drawPage();
         operate("正在打开私有卷",Storage.PRIVATE,tab,()->{
             device=storage.probe();
@@ -194,7 +193,7 @@ public final class MainActivity extends Activity {
     private void info(String s){new AlertDialog.Builder(this).setTitle("关于 Canopy").setMessage(s)
         .setPositiveButton("知道了",null).show();}
     private void help(){
-        info("默认私有卷使用 Linux 6.18 的 Btrfs 实现，运行在应用进程中。它只管理导入的文件，不接管系统 /data。\n\n快照与原文件共用存储介质。卸载应用、清除数据或损坏镜像都可能导致私有卷丢失，请另外导出重要文件。\n\n透明压缩只应用于新建文件，实际效果随内容变化。区段占用不包括元数据，也不等于删除快照能释放的空间。\n\nCanopy 0.1.0  ·  GPL-2.0-only\ngithub.com/csbxd/Canopy-Btrfs");
+        info("默认私有卷使用 Linux 6.18 的 Btrfs 实现，运行在应用进程中。它只管理导入的文件，不接管系统 /data。\n\n快照与原文件共用存储介质。卸载应用、清除数据或损坏镜像都可能导致私有卷丢失，请另外导出重要文件。\n\n透明压缩只应用于新建文件，实际效果随内容变化。区段占用按文件求和，可能重复计算共享区段。它不含元数据，也不等于删除快照能释放的空间。\n\nCanopy 0.2.0  ·  GPL-2.0-only\ngithub.com/csbxd/Canopy-Btrfs");
     }
     private void drawPage(){
         if(closed)return;
@@ -251,7 +250,13 @@ public final class MainActivity extends Activity {
         LinearLayout foot=box(true);
         String mode=live()?"Android 系统卷":target==0?"Linux 6.18  ·  免 Root":"内核直接挂载";
         flex(foot,text(mode,12,0xffd0e8dc,false));fit(foot,text("总计 "+size(total),12,0xffd0e8dc,false));
-        add(hero,foot,10);add(body,hero,0);
+        add(hero,foot,10);
+        if(!live()&&total<(4L<<30)){
+            fit(foot,icon(Art.ARROW,0xffe1f5df,15));
+            hero.setOnClickListener(v->{if(!busy)expandDialog();});
+            hero.setFocusable(true);
+        }
+        add(body,hero,0);
         LinearLayout actions=box(true);add(body,actions,12);
         if(!live()){flex(actions,button("导入文件",Art.IN,false,this::pickFile));gap(actions,10);}
         flex(actions,button("创建快照",Art.ADD,true,this::createSnapshot));
@@ -364,7 +369,8 @@ public final class MainActivity extends Activity {
         heading("设备与存储卷",Build.MANUFACTURER+"  "+Build.MODEL+"   ·   Android "+Build.VERSION.RELEASE);
         LinearLayout env=panel(16);rowTitle(env,"设备环境",Art.DEVICE);
         String fs=device==null?"unknown":device.optString("fs","unknown");
-        boolean known=device!=null&&!device.isNull("btrfs"),has=known&&device.optBoolean("btrfs");
+        boolean verified=state!=null&&(target==Storage.KERNEL||target==Storage.SYSTEM);
+        boolean known=verified||(device!=null&&!device.isNull("btrfs")),has=verified||(known&&device.optBoolean("btrfs"));
         pair(env,"内核版本",System.getProperty("os.version","—"),ink);
         pair(env,"系统 /data",fs.equals("unknown")?"不可读取":fs.toUpperCase(Locale.ROOT),ink);
         pair(env,"Btrfs 驱动",known?(has?"已加载":"未加载"):"当前权限不可见",has?accent:muted);
@@ -375,12 +381,38 @@ public final class MainActivity extends Activity {
             String name=e==5?"文件级加密":(e==3||e==4)?"已加密":"未确认";
             pair(env,"存储加密",name,ink);
         }catch(Exception ignored){}
+        if(state!=null&&!live()){
+            rule(env,15);
+            LinearLayout current=box(true);
+            flex(current,text(Storage.NAME[target]+"  ·  "+size(state.optLong("total")),13,ink,true));
+            if(state.optLong("total")<(4L<<30))fit(current,link("扩容",this::expandDialog));
+            else fit(current,badge("已达上限"));
+            add(env,current,7);
+            if(target==Storage.KERNEL)pair(env,"内核卷连接","已验证",accent);
+        }
         add(body,text("选择存储卷",17,ink,true),20);
         volumeCard(0,"无需 Root。使用内置 Linux 6.18 处理私有镜像，清除应用数据会删除此卷。",true);
         volumeCard(1,"使用设备内核和独立镜像，需要 Root。卸载应用后此卷仍保留。",!known||has);
         volumeCard(2,fs.equals("btrfs")?"仅连接已部署的 @userdata 和管理挂载点，需要 Root。不能在线回滚。":"需要预先部署 Btrfs /data。应用不会格式化或改动当前系统分区。",fs.equals("btrfs"));
         LinearLayout foot=box(true);fit(foot,link("开源代码",()->openSite("https://github.com/csbxd/Canopy-Btrfs")));
         gap(foot,10);fit(foot,link("许可与说明",this::help));add(body,foot,12);
+    }
+    private void expandDialog(){
+        if(live()||state==null)return;
+        ArrayList<String> labels=new ArrayList<>();
+        ArrayList<Integer> sizes=new ArrayList<>();
+        for(int mib:new int[]{1024,2048,4096}){
+            if(state.optLong("total")<((long)mib<<20)){
+                labels.add(size((long)mib<<20));sizes.add(mib);
+            }
+        }
+        if(sizes.isEmpty())return;
+        new AlertDialog.Builder(this).setTitle("扩容 · "+Storage.NAME[target])
+            .setItems(labels.toArray(new String[0]),(d,i)->{
+                String desc="将稀疏镜像从 "+size(state.optLong("total"))+" 扩展到 "+labels.get(i)+
+                    "，实际占用随数据增长。扩容不提供缩小操作，请先导出重要文件。";
+                confirm("确认扩容",desc,"扩容",false,()->commit("正在扩容","卷容量已更新",0,"grow",sizes.get(i).toString()));
+            }).setNegativeButton("取消",null).show();
     }
     private void volumeCard(int id,String desc,boolean enabled){
         LinearLayout b=panel(10);
@@ -455,7 +487,7 @@ public final class MainActivity extends Activity {
                 ()->storage.doOp(to,to==Storage.SYSTEM?"status":"init"),"已切换至"+Storage.NAME[to]);
         if(to==Storage.PRIVATE){enter.run();return;}
         String desc=to==Storage.KERNEL?
-            "将请求 Root 授权，打开或创建独立的 512 MiB 稀疏镜像。\n\n位置  /data/adb/canopy-btrfs/volume.img\n\n每次操作使用隔离挂载。该卷与应用私有卷相互独立，卸载应用后仍会保留。":
+            "将请求 Root 授权，打开现有的独立镜像，首次使用会创建 512 MiB 稀疏镜像。\n\n位置  /data/adb/canopy-btrfs/volume.img\n\n每次操作使用隔离挂载。该卷与应用私有卷相互独立，卸载应用后仍会保留。":
             "只连接已由系统管理员部署的 /mnt/canopy 与 /data。将请求 Root 权限，核对文件系统、子卷和目录归属。任何一项不匹配都会停止。";
         confirm("连接"+Storage.NAME[to],desc,"继续",false,enter);
     }
@@ -524,10 +556,42 @@ public final class MainActivity extends Activity {
                 "\n实际算法   "+method(f)+"\n修改时间   "+date(f.optLong("modified")*1000L);
         AlertDialog.Builder b=new AlertDialog.Builder(this).setTitle(name).setMessage(facts)
                 .setPositiveButton("导出文件",(d,w)->chooseExport(f)).setNegativeButton("关闭",null);
-        if(!history())b.setNeutralButton("删除",(d,w)->confirm("删除文件","从当前卷删除「"+name+"」。快照中已有的版本仍会保留。",
-                    "删除",true,()->commit("正在删除","文件已删除",1,"remove",name)));
-        AlertDialog d=b.show();
-        if(!history())d.getButton(AlertDialog.BUTTON_NEUTRAL).setTextColor(alert);
+        if(history()){
+            b.setNeutralButton("恢复文件",(d,w)->recoverSingle(name));
+        }else{
+            b.setNeutralButton("更多操作",(d,w)->fileMenu(f));
+        }
+        b.show();
+    }
+    private void recoverSingle(String name){
+        String id=view;
+        for(int i=0;i<snaps().length();i++){
+            JSONObject item=snaps().optJSONObject(i);
+            if(!id.equals(item.optString("name")))continue;
+            String uuid=item.optString("uuid");
+            confirm("只恢复这个文件","将「"+name+"」复制回当前卷。如果已有同名文件，会先创建安全快照。其他文件保持原样。","恢复",false,
+                ()->commit("正在恢复文件","已恢复至当前卷",1,"recover-file",id,uuid,name));
+            return;
+        }
+        message("此快照已不可用，请刷新");
+    }
+    private void fileMenu(JSONObject file){
+        String name=file.optString("name");
+        String[] choices={"快速复制 · Reflink","用当前策略重新压缩","删除文件"};
+        new AlertDialog.Builder(this).setTitle(name).setItems(choices,(dialog,i)->{
+            if(i==0){
+                prompt("快速复制","副本名称","副本-"+name,112,false,
+                    "使用 Btrfs 写时复制。两个文件起初共享数据区段，之后可以分别修改。","复制",
+                    copy->commit("正在复制并校验","已创建副本",1,"clone-file",name,copy));
+            }else if(i==1){
+                String policy=pretty(state.optString("policy"));
+                confirm("按"+policy+"策略重写","将先创建只读快照，再写入临时文件。只有逐字节校验通过才会替换原件。实际占用可能增加。","重写",false,
+                    ()->commit("正在重写并校验","重写完成，原快照已保留",1,"recompress",name));
+            }else{
+                confirm("删除文件","从当前卷删除「"+name+"」。已有快照中的文件仍会保留。","删除",true,
+                    ()->commit("正在删除","文件已删除",1,"remove",name));
+            }
+        }).setNegativeButton("取消",null).show();
     }
     private void pickFile(){
         if(live()||history())return;
@@ -537,7 +601,7 @@ public final class MainActivity extends Activity {
     }
     private void chooseExport(JSONObject f){
         exportTarget=target;exportName=f.optString("name");exportSize=f.optLong("bytes");exportView=view;
-        String mime=URLConnectionCompat.mime(exportName);
+        String mime=java.net.URLConnection.guessContentTypeFromName(exportName);if(mime==null)mime="application/octet-stream";
         try{startActivityForResult(new Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)
                 .setType(mime).putExtra(Intent.EXTRA_TITLE,exportName)
                 .addFlags(Intent.FLAG_GRANT_WRITE_URI_PERMISSION),SAVE);}
@@ -562,12 +626,6 @@ public final class MainActivity extends Activity {
                 if(exists)confirm("替换同名文件","「"+name+"」已存在。继续会替换当前版本，已有快照不受影响。","替换",true,run);
                 else run.run();
             });
-        }
-    }
-    private static final class URLConnectionCompat{
-        static String mime(String filename){
-            String t=java.net.URLConnection.guessContentTypeFromName(filename);
-            return t==null?"application/octet-stream":t;
         }
     }
 }

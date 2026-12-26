@@ -42,6 +42,23 @@ reject export current 工作.txt
 test "$(vault_op export "$key" 工作.txt)" = 版本甲
 vault_op drop "$key" "$uuid" | jq -e '(.snapshots|length)==1' >/dev/null
 reject drop "$key" "$uuid"
+vault_op clone-file zstd copy >/dev/null
+reject clone-file zstd copy
+reject clone-file zstd ../outside
+vault_op policy none >/dev/null
+vault_op recompress copy | jq -e '.files[]|select(.name=="copy")|.stored==4194304 and .encoded==0' >/dev/null
+vault_op export current zstd > "$scratch/original"
+vault_op export current copy | cmp - "$scratch/original"
+vault_op snapshot clone > "$scratch/c"
+key=$(jq -r .snapshots[0].name "$scratch/c"); uuid=$(jq -r .snapshots[0].uuid "$scratch/c")
+vault_op remove copy >/dev/null
+reject recover-file "$key" wrong copy
+vault_op recover-file "$key" "$uuid" copy >/dev/null
+vault_op export current copy | cmp - "$scratch/original"
+printf hi | vault_op replace copy >/dev/null
+vault_op recover-file "$key" "$uuid" copy >/dev/null
+vault_op export current copy | cmp - "$scratch/original"
+echo "PASS: byte-checked reflink, recompression and individual recovery"
 btrfs check --readonly "$img" >"$scratch/check" 2>&1
 grep 'no error found' "$scratch/check"
 echo 'PASS: persistence, compression, read-only snapshots, guarded restore, delete and offline check'

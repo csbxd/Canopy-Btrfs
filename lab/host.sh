@@ -14,6 +14,7 @@ done
 # maximum alignment LLD can otherwise put the Android ELF note and the
 # guest note on opposite sides of an unmapped range (Bionic startup crash).
 # Retain the guest metadata as ordinary, read-only data, not process notes.
-"${OBJCOPY:-objcopy}" --rename-section .notes=.canopy_guest_notes,alloc,readonly,contents \
+# LKL also has a writable .rodata. Keep it apart from the host read-only segment.
+"${OBJCOPY:-objcopy}" --rename-section .rodata=.data.canopy_guest --rename-section .notes=.canopy_guest_notes,alloc,readonly,contents \
    "$out/export/lib/lkl.o" "$obj/lkl.o"
 "${AR:-ar}" rcs "$obj/libcanopy_lkl.a" "$obj"/{fs,iomem,jmp_buf,posix-host,utils,virtio_blk,virtio,host,lkl}.o

@@ -76,6 +76,9 @@ fn check_private(path: &str) -> Result<()> {
     }
     Ok(())
 }
+// The setup descriptor must be writable. Hold a *read-only* reference
+// afterwards, so a filesystem can claim the device on kernels built with
+// CONFIG_BLK_DEV_WRITE_MOUNTED=n. AUTOCLEAR lasts until that last reference.
 pub(crate) fn loop_device(img: &File) -> Result<(File, String)> {
     let control = OpenOptions::new()
         .read(true)
@@ -109,7 +112,7 @@ pub(crate) fn loop_device(img: &File) -> Result<(File, String)> {
             cfg[0] = img.as_raw_fd() as u64 | (4096u64 << 32);
             cfg[7] = (4u64 | 16) << 32; // LO_FLAGS_AUTOCLEAR | LO_FLAGS_DIRECT_IO
             match code(unsafe { libc::ioctl(fd, 0x4c0a as _, cfg.as_ptr()) }) {
-                Ok(_) => return Ok((device, path)),
+                Ok(_) => return Ok((File::open(&path)?, path)),
                 Err(e) if e.raw_os_error() == Some(libc::EBUSY) => continue,
                 Err(e) if e.raw_os_error() == Some(libc::ENOTTY) => {}
                 Err(e) => return Err(e),
@@ -129,7 +132,7 @@ pub(crate) fn loop_device(img: &File) -> Result<(File, String)> {
             }
             return Err(e);
         }
-        return Ok((device, path));
+        return Ok((File::open(&path)?, path));
     }
     err(libc::EBUSY)
 }
@@ -443,11 +446,12 @@ pub fn persistent(cmd: &[&str], body: &mut dyn Read) -> Result<Option<Value>> {
         || st.uid() != 0
         || st.mode() & 0o077 != 0
         || st.nlink() != 1
-        || st.len() != crate::seed::LEN
+        || !crate::seed::supported(st.len())
     {
         return Err(invalid("not the private kernel volume"));
     }
     disk.try_lock().map_err(|_| Error::other("volume busy"))?;
+    crate::seed::grow_backing(&disk, cmd)?;
     try_existing(fs::DirBuilder::new().mode(0o700).create(MNT))?;
     check_private(MNT)?;
     if fs::read_dir(MNT)?.next().is_some() {

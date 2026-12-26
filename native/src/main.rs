@@ -42,6 +42,8 @@ fn op(volume: Volume, args: &[&str], input: &mut dyn Read) -> Result<Option<Valu
             volume.save(label).ctx("create read-only snapshot")?;
         }
         ["drop", name, uuid] => volume.delete_snapshot(name, uuid).ctx("delete snapshot")?,
+        #[cfg(feature = "embedded")]
+        ["grow", size] => volume.grow(size).ctx("grow volume")?,
         ["policy", policy] => volume.policy(policy).ctx("set compression")?,
         ["put", name] | ["replace", name] => volume
             .import(name, &mut *input, args[0] == "replace")
@@ -72,6 +74,11 @@ fn op(volume: Volume, args: &[&str], input: &mut dyn Read) -> Result<Option<Valu
                 .import(name, bytes.as_slice(), false)
                 .ctx("generate sample")?;
         }
+        ["recompress", name] => volume.recompress(name).ctx("recompress")?,
+        ["clone-file", name, new] => volume.clone_file(name, new).ctx("reflink")?,
+        ["recover-file", key, uuid, name] => {
+            volume.recover_one(key, uuid, name).ctx("restore file")?
+        }
         ["remove", name] => volume.remove(name)?,
         ["restore", name, uuid] => {
             volume.restore(name, uuid).ctx("restore snapshot")?;
@@ -99,7 +106,7 @@ fn run(args: &[&str], _input: &mut dyn Read) -> Result<Option<Value>> {
     if cmd == ["init"] {
         seed::provision(std::path::Path::new(path)).ctx("provision private image")?;
     }
-    lkl::mounted(std::path::Path::new(path), |top| {
+    lkl::mounted(std::path::Path::new(path), cmd, |top| {
         if cmd == ["init"] {
             layout(&top).ctx("initialize")?;
         }
@@ -130,10 +137,18 @@ fn run(args: &[&str], _input: &mut dyn Read) -> Result<Option<Value>> {
         .find(|p| p.len() > 2 && p[1] == "/data")
         .map(|p| p[2].to_owned())
         .unwrap_or_else(|| "unknown".to_owned());
-    let driver = std::fs::read_to_string("/proc/filesystems").ok().map(|s| {
-        s.lines()
-            .any(|l| l.split_whitespace().last() == Some("btrfs"))
-    });
+    let driver = std::fs::read_to_string("/proc/filesystems")
+        .ok()
+        .map(|s| {
+            s.lines()
+                .any(|l| l.split_whitespace().last() == Some("btrfs"))
+        })
+        .or_else(|| {
+            std::fs::metadata("/sys/fs/btrfs/features")
+                .ok()
+                .filter(|m| m.is_dir())
+                .map(|_| true)
+        });
     Ok(Some(serde_json::json!({"fs":fs,"btrfs":driver})))
 }
 fn main() {

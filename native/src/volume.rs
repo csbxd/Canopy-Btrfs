@@ -29,7 +29,7 @@ pub fn hex(data: &[u8]) -> String {
 }
 fn decode(h: &str, max: usize) -> Result<String> {
     if h.len() > 2 * max
-        || h.len() % 2 != 0
+        || !h.len().is_multiple_of(2)
         || !h
             .bytes()
             .all(|x| x.is_ascii_digit() || (b'a'..=b'f').contains(&x))
@@ -112,6 +112,24 @@ pub fn layout(top: &Fd) -> Result<()> {
     Ok(())
 }
 
+fn equal_bytes(mut a: Fd, mut b: Fd) -> Result<()> {
+    let mut left = a.stat()?.size;
+    if left != b.stat()?.size {
+        return Err(bad("length check failed"));
+    }
+    let mut buf1 = vec![0; 65536];
+    let mut buf2 = vec![0; 65536];
+    while left > 0 {
+        let n = left.min(65536) as usize;
+        a.read_exact(&mut buf1[..n])?;
+        b.read_exact(&mut buf2[..n])?;
+        if buf1[..n] != buf2[..n] {
+            return Err(bad("byte check failed"));
+        }
+        left -= n as u64;
+    }
+    Ok(())
+}
 pub struct Volume {
     pub top: Fd,
     pub history: Fd,
@@ -161,7 +179,7 @@ impl Volume {
             let (_, info) = self.snapshot(&name)?;
             v.push((name, info));
         }
-        v.sort_by(|a, b| b.1.id.cmp(&a.1.id));
+        v.sort_by_key(|item| std::cmp::Reverse(item.1.id));
         Ok(v)
     }
     pub fn snapshot(&self, name: &str) -> Result<(Fd, Info)> {
@@ -212,6 +230,30 @@ impl Volume {
         }
         Ok(())
     }
+    #[cfg(feature = "embedded")]
+    pub fn grow(&self, desired: &str) -> Result<()> {
+        self.private()?;
+        let size = desired
+            .parse::<u64>()
+            .map_err(|_| invalid("size"))?
+            .checked_mul(1 << 20)
+            .ok_or_else(|| invalid("overflow"))?;
+        if !crate::seed::supported(size) || size < self.data.space()?.total {
+            return Err(invalid("never shrink"));
+        }
+        if size == self.data.space()?.total {
+            return Ok(());
+        }
+        let mut args = [0u8; 4096];
+        args[8..11].copy_from_slice(b"max");
+        // BTRFS_IOC_RESIZE on our single device. Equivalent to resize max.
+        unsafe { self.top.ioctl(0x50009403, &mut args) }?;
+        self.top.sync_fs()?;
+        if self.data.space()?.total != size {
+            return Err(bad("resize verification"));
+        }
+        Ok(())
+    }
     pub fn policy(&self, how: &str) -> Result<()> {
         let property = match how {
             "none" => None,
@@ -242,7 +284,16 @@ impl Volume {
         rows.sort_by(|a, b| b.2.cmp(&a.2).then_with(|| a.0.cmp(&b.0)));
         Ok(rows)
     }
-    pub fn import(&self, name: &str, mut stream: impl Read, replace: bool) -> Result<()> {
+    // There is one writer per image (exclusive host-file lock). Never publish
+    // temporary data until the writer, fsync and optional byte check succeed.
+    fn publish(
+        &self,
+        name: &str,
+        replace: bool,
+        backup: Option<&str>,
+        source: Option<Fd>,
+        write: impl FnOnce(&mut Fd) -> Result<()>,
+    ) -> Result<()> {
         self.private()?;
         let target = blob(name)?;
         let entries = self.data.names(FILE_LIMIT + 32)?;
@@ -257,33 +308,72 @@ impl Volume {
         if entries.iter().any(|s| s == TEMP) {
             self.data.unlink(TEMP)?;
         }
-        let mut file = self.data.create(TEMP)?;
-        let written = (|| {
-            use std::io::Write;
-            let mut buf = [0u8; 65536];
-            let mut total = 0u64;
-            loop {
-                let n = stream.read(&mut buf)?;
-                if n == 0 {
-                    break;
-                }
-                total += n as u64;
-                if total > MAX_FILE {
-                    return err(libc::EFBIG);
-                }
-                self.room(n as u64)?;
-                file.write_all(&buf[..n])?;
+        if let Some(title) = backup.filter(|_| exists) {
+            self.save(title)?;
+        }
+        let mut temp = self.data.create(TEMP)?;
+        let result = (|| {
+            write(&mut temp)?;
+            temp.sync_file()?;
+            drop(temp);
+            if let Some(original) = source {
+                equal_bytes(original, self.data.reader(TEMP)?)?;
             }
-            file.sync_file()?;
-            drop(file);
             self.data
                 .rename(TEMP, &target, if replace { 0 } else { 1 })?;
             self.data.sync_fs()
         })();
-        if written.is_err() {
+        if result.is_err() {
             let _ = self.data.unlink(TEMP);
         }
-        written
+        result
+    }
+    fn copy_into(&self, mut reader: impl Read, file: &mut Fd) -> Result<()> {
+        use std::io::Write;
+        let mut buf = [0u8; 65536];
+        let mut total = 0u64;
+        loop {
+            let n = reader.read(&mut buf)?;
+            if n == 0 {
+                return Ok(());
+            }
+            total += n as u64;
+            if total > MAX_FILE {
+                return err(libc::EFBIG);
+            }
+            self.room(n as u64)?;
+            file.write_all(&buf[..n])?;
+        }
+    }
+    pub fn import(&self, name: &str, stream: impl Read, replace: bool) -> Result<()> {
+        self.publish(name, replace, None, None, |temp| {
+            self.copy_into(stream, temp)
+        })
+    }
+    pub fn recompress(&self, name: &str) -> Result<()> {
+        let original = self.file(ACTIVE, name)?;
+        self.room(original.stat()?.size)?;
+        let input = self.file(ACTIVE, name)?;
+        self.publish(name, true, Some("重写压缩前"), Some(original), |tmp| {
+            self.copy_into(input, tmp)
+        })
+    }
+    pub fn clone_file(&self, name: &str, destination: &str) -> Result<()> {
+        let src = self.file(ACTIVE, name)?;
+        let check = self.file(ACTIVE, name)?;
+        self.publish(destination, false, None, Some(check), |tmp| {
+            tmp.reflink_from(&src)
+        })
+    }
+    pub fn recover_one(&self, key: &str, uuid: &str, name: &str) -> Result<()> {
+        self.private()?;
+        let (view, _) = self.checked(key, uuid)?;
+        let id = blob(name)?;
+        let src = view.reader(&id)?;
+        let check = view.reader(&id)?;
+        self.publish(name, true, Some("单文件恢复前"), Some(check), |tmp| {
+            tmp.reflink_from(&src)
+        })
     }
     pub fn file(&self, view: &str, name: &str) -> Result<Fd> {
         self.private()?;

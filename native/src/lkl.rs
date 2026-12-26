@@ -19,7 +19,7 @@ unsafe extern "C" {
     fn canopy_unmount() -> i32;
 }
 static STARTED: AtomicBool = AtomicBool::new(false);
-pub fn mounted<T>(path: &Path, action: impl FnOnce(Fd) -> Result<T>) -> Result<T> {
+pub fn mounted<T>(path: &Path, _cmd: &[&str], action: impl FnOnce(Fd) -> Result<T>) -> Result<T> {
     if STARTED.swap(true, Ordering::SeqCst) {
         return err(libc::EALREADY);
     }
@@ -39,6 +39,8 @@ pub fn mounted<T>(path: &Path, action: impl FnOnce(Fd) -> Result<T>) -> Result<T
     }
     file.try_lock()
         .map_err(|_| Error::other("another operation holds the image"))?;
+    #[cfg(feature = "embedded")]
+    crate::seed::grow_backing(&file, _cmd)?;
     let mut buf = [0u8; 64];
     // SAFETY: file stays open for this process's one LKL lifetime.
     let rc = unsafe { canopy_mount(file.as_raw_fd(), buf.as_mut_ptr(), buf.len()) };
