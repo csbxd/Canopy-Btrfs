@@ -1,0 +1,373 @@
+--- a/drivers/md/dm-default-key.c
++++ b/drivers/md/dm-default-key.c
+@@ -251,9 +251,9 @@
+ 	dun_bytes = DIV_ROUND_UP(fls64(dkc->max_dun), 8);
+ 
+ 	err = blk_crypto_init_key(&dkc->key, key_bytes, key_size,
+ 				  dkc->key_type, cipher->mode_num,
+-				  dun_bytes, dkc->sector_size, NULL);
++				  dun_bytes, dkc->sector_size);
+ 	if (err) {
+ 		ti->error = "Error initializing blk-crypto key";
+ 		goto bad;
+ 	}
+--- a/block/blk-crypto-profile.c
++++ b/block/blk-crypto-profile.c
+@@ -352,10 +352,8 @@
+ 		return false;
+ 	if (profile->max_dun_bytes_supported < cfg->dun_bytes)
+ 		return false;
+ 	if (!(profile->key_types_supported & cfg->key_type))
+-		return false;
+-	if (cfg->process_bio && !blk_crypto_profile_is_fallback(profile))
+ 		return false;
+ 	return true;
+ }
+ 
+--- a/block/blk-crypto-internal.h
++++ b/block/blk-crypto-internal.h
+@@ -222,10 +222,8 @@
+ int blk_crypto_fallback_start_using_mode(enum blk_crypto_mode_num mode_num);
+ 
+ int blk_crypto_fallback_evict_key(const struct blk_crypto_key *key);
+ 
+-bool blk_crypto_profile_is_fallback(struct blk_crypto_profile *profile);
+-
+ #else /* CONFIG_BLK_INLINE_ENCRYPTION_FALLBACK */
+ 
+ static inline int
+ blk_crypto_fallback_start_using_mode(enum blk_crypto_mode_num mode_num)
+@@ -239,13 +237,7 @@
+ {
+ 	return 0;
+ }
+ 
+-static inline bool
+-blk_crypto_profile_is_fallback(struct blk_crypto_profile *profile)
+-{
+-	return false;
+-}
+-
+ #endif /* CONFIG_BLK_INLINE_ENCRYPTION_FALLBACK */
+ 
+ #endif /* __LINUX_BLK_CRYPTO_INTERNAL_H */
+--- a/include/linux/blk-crypto.h
++++ b/include/linux/blk-crypto.h
+@@ -6,9 +6,9 @@
+ #ifndef __LINUX_BLK_CRYPTO_H
+ #define __LINUX_BLK_CRYPTO_H
+ 
+ #include <linux/minmax.h>
+-#include <linux/blk_types.h>
++#include <linux/types.h>
+ #include <uapi/linux/blk-crypto.h>
+ 
+ enum blk_crypto_mode_num {
+ 	BLK_ENCRYPTION_MODE_INVALID,
+@@ -17,16 +17,8 @@
+ 	BLK_ENCRYPTION_MODE_ADIANTUM,
+ 	BLK_ENCRYPTION_MODE_SM4_XTS,
+ 	BLK_ENCRYPTION_MODE_MAX,
+ };
+-
+-/*
+- * orig_bio must be the bio that was submitted from the upper layer as the upper
+- * layer could have used a specific bioset and expect the orig_bio to be from
+- * its bioset.
+- */
+-typedef blk_status_t (*blk_crypto_process_bio_t)(struct bio *orig_bio,
+-						 struct bio *enc_bio);
+ 
+ /*
+  * Supported types of keys.  Must be bitflags due to their use in
+  * blk_crypto_profile::key_types_supported.
+@@ -84,16 +76,14 @@
+  *	ciphertext.  This is always a power of 2.  It might be e.g. the
+  *	filesystem block size or the disk sector size.
+  * @dun_bytes: the maximum number of bytes of DUN used when using this key
+  * @key_type: the type of this key -- either raw or hardware-wrapped
+- * @proces_bio: optional callback to process encrypted bios.
+  */
+ struct blk_crypto_config {
+ 	enum blk_crypto_mode_num crypto_mode;
+ 	unsigned int data_unit_size;
+ 	unsigned int dun_bytes;
+ 	enum blk_crypto_key_type key_type;
+-	blk_crypto_process_bio_t process_bio;
+ };
+ 
+ /**
+  * struct blk_crypto_key - an inline encryption key
+@@ -159,10 +149,9 @@
+ 			const u8 *key_bytes, size_t key_size,
+ 			enum blk_crypto_key_type key_type,
+ 			enum blk_crypto_mode_num crypto_mode,
+ 			unsigned int dun_bytes,
+-			unsigned int data_unit_size,
+-			blk_crypto_process_bio_t process_bio);
++			unsigned int data_unit_size);
+ 
+ int blk_crypto_start_using_key(struct block_device *bdev,
+ 			       const struct blk_crypto_key *key);
+ 
+--- a/block/blk-crypto.c
++++ b/block/blk-crypto.c
+@@ -265,8 +265,19 @@
+ {
+ 	const struct blk_crypto_key *bc_key = bio->bi_crypt_context->bc_key;
+ 	struct block_device *bdev = bio->bi_bdev;
+ 
++	/* A filesystem that needs the encoded-data completion hook can only
++	 * use a device with a supported software path in this experiment.
++	 * Never silently submit it without the required integrity handling.
++	 */
++	if (bio->bi_fscrypt_process &&
++	    blk_crypto_config_supported_natively(bdev, &bc_key->crypto_cfg)) {
++		bio->bi_status = BLK_STS_NOTSUPP;
++		bio_endio(bio);
++		return false;
++	}
++
+ 	/* Error if bio has no data. */
+ 	if (WARN_ON_ONCE(!bio_has_data(bio))) {
+ 		bio_io_error(bio);
+ 		return false;
+@@ -311,10 +322,8 @@
+  * @crypto_mode: identifier for the encryption algorithm to use
+  * @dun_bytes: number of bytes that will be used to specify the DUN when this
+  *	       key is used
+  * @data_unit_size: the data unit size to use for en/decryption
+- * @process_bio: the call back if the upper layer needs to process the encrypted
+- *		 bio
+  *
+  * Return: 0 on success, -errno on failure.  The caller is responsible for
+  *	   zeroizing both blk_key and key_bytes when done with them.
+  */
+@@ -322,10 +331,9 @@
+ 			const u8 *key_bytes, size_t key_size,
+ 			enum blk_crypto_key_type key_type,
+ 			enum blk_crypto_mode_num crypto_mode,
+ 			unsigned int dun_bytes,
+-			unsigned int data_unit_size,
+-			blk_crypto_process_bio_t process_bio)
++			unsigned int data_unit_size)
+ {
+ 	const struct blk_crypto_mode *mode;
+ 
+ 	memset(blk_key, 0, sizeof(*blk_key));
+@@ -357,9 +365,8 @@
+ 	blk_key->crypto_cfg.crypto_mode = crypto_mode;
+ 	blk_key->crypto_cfg.dun_bytes = dun_bytes;
+ 	blk_key->crypto_cfg.data_unit_size = data_unit_size;
+ 	blk_key->crypto_cfg.key_type = key_type;
+-	blk_key->crypto_cfg.process_bio = process_bio;
+ 	blk_key->data_unit_size_bits = ilog2(data_unit_size);
+ 	blk_key->size = key_size;
+ 	memcpy(blk_key->bytes, key_bytes, key_size);
+ 
+--- a/include/linux/blk_types.h
++++ b/include/linux/blk_types.h
+@@ -259,9 +259,10 @@
+ 
+ 	unsigned short		bi_vcnt;	/* how many bio_vec's */
+ 
+ 	ANDROID_OEM_DATA(1);
+-	ANDROID_KABI_RESERVE(1);
++	ANDROID_KABI_USE(1, blk_status_t (*bi_fscrypt_process)(struct bio *,
++							 struct bio *));
+ 	ANDROID_KABI_RESERVE(2);
+ 
+ 	/*
+ 	 * Everything starting with bi_max_vecs will be preserved by bio_reset()
+--- a/block/bio.c
++++ b/block/bio.c
+@@ -258,8 +258,9 @@
+ 	bio->bi_iter.bi_idx = 0;
+ 	bio->bi_iter.bi_bvec_done = 0;
+ 	bio->bi_end_io = NULL;
+ 	bio->bi_private = NULL;
++	bio->bi_fscrypt_process = NULL;
+ #ifdef CONFIG_BLK_CGROUP
+ 	bio->bi_blkg = NULL;
+ 	bio->issue_time_ns = 0;
+ 	if (bdev)
+@@ -836,8 +837,10 @@
+ 	bio->bi_ioprio = bio_src->bi_ioprio;
+ 	bio->bi_write_hint = bio_src->bi_write_hint;
+ 	bio->bi_write_stream = bio_src->bi_write_stream;
+ 	bio->bi_iter = bio_src->bi_iter;
++	if (bio_has_crypt_ctx(bio_src))
++		bio->bi_fscrypt_process = bio_src->bi_fscrypt_process;
+ 
+ 	if (bio->bi_bdev) {
+ 		if (bio->bi_bdev == bio_src->bi_bdev &&
+ 		    bio_flagged(bio_src, BIO_REMAPPED))
+--- a/include/linux/fscrypt.h
++++ b/include/linux/fscrypt.h
+@@ -143,16 +143,8 @@
+ 	 * the fscrypt_encrypt_block_inplace() and
+ 	 * fscrypt_decrypt_block_inplace() functions.
+ 	 */
+ 	unsigned int supports_subblock_data_units : 1;
+-
+-	/*
+-	 * If set then extent based encryption will be used for this file
+-	 * system, and fs/crypto/ will enforce limits on the policies that are
+-	 * allowed to be chosen.  Currently this means only v2 policies and a
+-	 * limited flags are supported.
+-	 */
+-	unsigned int has_per_extent_encryption : 1;
+ 
+ 	/*
+ 	 * This field exists only for backwards compatibility reasons and should
+ 	 * only be set by the filesystems that are setting it already.  It
+@@ -247,10 +239,16 @@
+ 	 * then it must implement this function.  Otherwise it's not needed.
+ 	 */
+ 	ANDROID_KABI_USE(1, unsigned int (*get_devices_new)(struct super_block *sb,
+ 							    struct block_device *devs[FSCRYPT_MAX_DEVICES]));
+-	ANDROID_KABI_USE(2, blk_crypto_process_bio_t process_bio);
+-	ANDROID_KABI_RESERVE(3);
++	ANDROID_KABI_USE(2, blk_status_t (*process_bio)(struct bio *, struct bio *));
++	/*
++	 * If set then extent based encryption will be used for this file
++	 * system, and fs/crypto/ will enforce limits on the policies that are
++	 * allowed to be chosen.  Currently this means only v2 policies and a
++	 * limited flags are supported.
++	 */
++	ANDROID_KABI_USE(3, unsigned int has_per_extent_encryption);
+ 	ANDROID_KABI_RESERVE(4);
+ 
+ 	ANDROID_OEM_DATA_ARRAY(1, 4);
+ };
+--- a/block/blk-crypto-fallback.c
++++ b/block/blk-crypto-fallback.c
+@@ -38,8 +38,12 @@
+ 		 "Number of preallocated bio fallback crypto contexts for blk-crypto to use during crypto API fallback");
+ 
+ struct bio_fallback_crypt_ctx {
+ 	struct bio_crypt_ctx crypt_ctx;
++	/* This hook belongs to this particular read completion, not to a
++	 * lower device-mapper bio submitted for the same pages.
++	 */
++	blk_status_t (*process_bio)(struct bio *, struct bio *);
+ 	/*
+ 	 * Copy of the bvec_iter when this bio was submitted.
+ 	 * We only want to en/decrypt the part of the bio as described by the
+ 	 * bvec_iter upon submission because bio might be split before being
+@@ -400,12 +404,12 @@
+ 		}
+ 	}
+ 
+ 	/* Process the encrypted bio before we submit it. */
+-	if (bc->bc_key->crypto_cfg.process_bio) {
++	if (src_bio->bi_fscrypt_process) {
+ 		blk_status_t status;
+ 
+-		status = bc->bc_key->crypto_cfg.process_bio(src_bio, enc_bio);
++		status = src_bio->bi_fscrypt_process(src_bio, enc_bio);
+ 		if (status != BLK_STS_OK) {
+ 			enc_bio->bi_status = status;
+ 			goto out_free_enc_bio;
+ 		}
+@@ -442,9 +446,9 @@
+ 	/*
+ 	 * We cannot split bio's that have process_bio, as they require the original bio.
+ 	 * The upper layer must make sure to limit the submitted bio's appropriately.
+ 	 */
+-	if (bio_segments(src_bio) > BIO_MAX_VECS && bc->bc_key->crypto_cfg.process_bio) {
++	if (bio_segments(src_bio) > BIO_MAX_VECS && src_bio->bi_fscrypt_process) {
+ 		src_bio->bi_status = BLK_STS_RESOURCE;
+ 		bio_endio(src_bio);
+ 		return;
+ 	}
+@@ -518,10 +522,10 @@
+ 	struct blk_crypto_keyslot *slot;
+ 	blk_status_t status;
+ 
+ 	/* Process the bio first before trying to decrypt. */
+-	if (bc->bc_key->crypto_cfg.process_bio) {
+-		status = bc->bc_key->crypto_cfg.process_bio(bio, bio);
++	if (f_ctx->process_bio) {
++		status = f_ctx->process_bio(bio, bio);
+ 		if (status != BLK_STS_OK)
+ 			goto out;
+ 	}
+ 
+@@ -537,20 +541,8 @@
+ 	mempool_free(f_ctx, bio_fallback_crypt_ctx_pool);
+ 
+ 	bio->bi_status = status;
+ 	bio_endio(bio);
+-}
+-
+-/**
+- * blk_crypto_profile_is_fallback - check if this profile is the fallback
+- *				    profile
+- * @profile: the profile we're checking
+- *
+- * This is just a quick check to make sure @profile is the fallback profile.
+- */
+-bool blk_crypto_profile_is_fallback(struct blk_crypto_profile *profile)
+-{
+-	return profile == blk_crypto_fallback_profile;
+ }
+ 
+ /**
+  * blk_crypto_fallback_decrypt_endio - queue bio for fallback decryption
+@@ -625,8 +617,10 @@
+ 	 * bi_end_io appropriately to trigger decryption when the bio is ended.
+ 	 */
+ 	f_ctx = mempool_alloc(bio_fallback_crypt_ctx_pool, GFP_NOIO);
+ 	f_ctx->crypt_ctx = *bc;
++	f_ctx->process_bio = bio->bi_fscrypt_process;
++	bio->bi_fscrypt_process = NULL;
+ 	f_ctx->crypt_iter = bio->bi_iter;
+ 	f_ctx->bi_private_orig = bio->bi_private;
+ 	f_ctx->bi_end_io_orig = bio->bi_end_io;
+ 	bio->bi_private = (void *)f_ctx;
+--- a/fs/crypto/inline_crypt.c
++++ b/fs/crypto/inline_crypt.c
+@@ -125,15 +125,19 @@
+ 	 * On all the filesystem's block devices, blk-crypto must support the
+ 	 * crypto configuration that the file would use.
+ 	 */
+ 	crypto_cfg.crypto_mode = ci->ci_mode->blk_crypto_mode;
+-	crypto_cfg.process_bio = sb->s_cop->process_bio;
+ 	crypto_cfg.data_unit_size = 1U << ci->ci_data_unit_bits;
+ 	crypto_cfg.dun_bytes = fscrypt_get_dun_bytes(ci);
+ 	crypto_cfg.key_type = is_hw_wrapped_key ?
+ 		BLK_CRYPTO_KEY_TYPE_HW_WRAPPED : BLK_CRYPTO_KEY_TYPE_RAW;
+ 
+ 	num_devs = fscrypt_get_devices(sb, devs);
++	if (sb->s_cop->has_per_extent_encryption &&
++	    (is_hw_wrapped_key || !sb->s_cop->process_bio || num_devs != 1 ||
++	     !IS_ENABLED(CONFIG_BLK_INLINE_ENCRYPTION_FALLBACK) ||
++	     blk_crypto_config_supported_natively(devs[0], &crypto_cfg)))
++		return -EOPNOTSUPP;
+ 	for (i = 0; i < num_devs; i++) {
+ 		if (!blk_crypto_config_supported(devs[i], &crypto_cfg))
+ 			return 0;
+ 	}
+@@ -166,10 +170,9 @@
+ 		return -ENOMEM;
+ 
+ 	err = blk_crypto_init_key(blk_key, key_bytes, key_size, key_type,
+ 				  crypto_mode, fscrypt_get_dun_bytes(ci),
+-				  1U << ci->ci_data_unit_bits,
+-				  sb->s_cop->process_bio);
++				  1U << ci->ci_data_unit_bits);
+ 	if (err) {
+ 		fscrypt_err(inode, "error %d initializing blk-crypto key", err);
+ 		goto fail;
+ 	}
+@@ -374,8 +377,9 @@
+ 
+ 	if (!ei)
+ 		return;
+ 	key = ei->prep_key.blk_key;
++	bio->bi_fscrypt_process = ei->sb->s_cop->process_bio;
+ 
+ 	dun[0] = pos >> key->data_unit_size_bits;
+ 	bio_crypt_set_ctx(bio, key, dun, gfp_mask);
+ }

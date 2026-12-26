@@ -51,3 +51,13 @@ cargo run --locked --example kmi -- baseline/vmlinux.symvers experiment/vmlinux.
 ## 主线开发树对照
 
 7.3.0 的 android-mainline 与 fscrypt-v8-wip 适配已通过同样的 [QEMU 测试](../evidence/experimental/next.json)，包括重挂载后独立装载两个临时密钥、确认 32 个加密 Zstd 区段、只读校验和克隆。设备所需的 IV_INO_LBLK_64 仍返回 EINVAL。另对 [6.18](../evidence/experimental/ack17-regression.json) 和 [7.3](../evidence/experimental/next-regression.json) 两份开发内核执行普通子卷和 F2FS 镜像回归，均通过。带补丁内核的空目录策略查询为 ENODATA，未移植基线的同一个查询为 ENOTTY。这是测试不同内核接口的重要对照。
+
+## 保留原有接口的第二套实验
+
+首轮移植改变了块层的公共配置结构和初始化函数。第二套仅用于合成单设备客体，保留原函数签名、块层配置结构和 DM 调用点。通过 [ACK 预留字段机制](https://android.googlesource.com/kernel/common/+/48a0ac47d03ce38abba8ab9322d634389ab8a71c/include/linux/android_kabi.h)存放按区段处理所需的状态。遇到未支持的加密硬件、硬件封装或多设备配置时，不把它们当成已验证的软件路径。方案没有改变原有设备的加密策略或降低检查要求。
+
+这一版的第一次合成映射试验在读完成阶段发生客体错误，未采用该构建。将文件系统回调与原始请求的完成状态绑定后，重新编译并在全新映射上[重复三次通过](../evidence/experimental/ack17-api-mapped.json)，另有[不带映射的原生测试](../evidence/experimental/ack17-api.json)。仓库仅提供修正后的适配。它没有进入手机测试内核或 APK。
+
+仍然要分别比较两种版本工具的结果。旧式 genksyms 根据预处理源码计算版本，预留字段展开的联合体也可能产生差异。对第一套使用的相同基线文件，这个版本的 [genksyms 对照](../evidence/experimental/ack17-api-genksyms.json)仍有 7,161 个已有导出的记录差异。不能因为使用了预留空间，就宣称模块二进制兼容。不要改写符号校验值、跳过版本检查或强行装载模块。
+
+`experimental/compare-interfaces.sh build/dwarf-check` 将分别构建使用 DWARF、标准稳定模式和相同实验配置的 ACK 对照与改动内核，执行符号核对及两种客体试验。需要 libdw、libelf 开发头文件与充足的构建空间。传入第二个参数 `prepare-only` 可只生成两份源树并检查最终摘要。可参考 [Linux 模块 DWARF 版本机制](https://docs.kernel.org/kbuild/gendwarfksyms.html)。两个工具产生的版本值不能相互混比，必须比较各自同配置下的成对结果。

@@ -1,0 +1,223 @@
+{
+  "added": [
+    "__fscrypt_file_open",
+    "fscrypt_context_for_new_extent",
+    "fscrypt_get_extent_info",
+    "fscrypt_load_extent_info",
+    "fscrypt_mergeable_extent_bio",
+    "fscrypt_prepare_new_extent",
+    "fscrypt_put_extent_info",
+    "fscrypt_set_bio_crypt_ctx_from_extent"
+  ],
+  "added_count": 8,
+  "arm64_lists_union": {
+    "changed": 3889,
+    "in_baseline": 9664,
+    "listed": 10116,
+    "missing": 0
+  },
+  "baseline_exports": 17341,
+  "candidate_exports": 17349,
+  "changed_count": 7161,
+  "changed_sample": [
+    "ANDROID_GKI_struct_dwc3",
+    "I_BDEV",
+    "___pskb_trim",
+    "__account_locked_vm",
+    "__alloc_frozen_pages_noprof",
+    "__alloc_pages_noprof",
+    "__alloc_skb",
+    "__amba_driver_register",
+    "__audit_inode_child",
+    "__balance_callbacks",
+    "__bforget",
+    "__bh_read",
+    "__bh_read_batch",
+    "__bio_add_page",
+    "__bio_advance"
+  ],
+  "list_overlaps": {
+    "allwinner": {
+      "changed": 35,
+      "in_baseline": 122,
+      "listed": 132,
+      "missing": 0
+    },
+    "asr": {
+      "changed": 27,
+      "in_baseline": 59,
+      "listed": 59,
+      "missing": 0
+    },
+    "base": {
+      "changed": 1,
+      "in_baseline": 3,
+      "listed": 3,
+      "missing": 0
+    },
+    "db845c": {
+      "changed": 753,
+      "in_baseline": 2064,
+      "listed": 2104,
+      "missing": 0
+    },
+    "desktop": {
+      "changed": 731,
+      "in_baseline": 1918,
+      "listed": 1957,
+      "missing": 0
+    },
+    "exynos": {
+      "changed": 816,
+      "in_baseline": 2334,
+      "listed": 2348,
+      "missing": 0
+    },
+    "exynosauto": {
+      "changed": 629,
+      "in_baseline": 1764,
+      "listed": 1764,
+      "missing": 0
+    },
+    "fips140": {
+      "changed": 85,
+      "in_baseline": 153,
+      "listed": 153,
+      "missing": 0
+    },
+    "galaxy": {
+      "changed": 119,
+      "in_baseline": 325,
+      "listed": 353,
+      "missing": 0
+    },
+    "honor": {
+      "changed": 197,
+      "in_baseline": 509,
+      "listed": 536,
+      "missing": 0
+    },
+    "imx": {
+      "changed": 1323,
+      "in_baseline": 3246,
+      "listed": 3290,
+      "missing": 0
+    },
+    "kunit": {
+      "changed": 0,
+      "in_baseline": 2,
+      "listed": 37,
+      "missing": 0
+    },
+    "lenovo": {
+      "changed": 759,
+      "in_baseline": 2068,
+      "listed": 2078,
+      "missing": 0
+    },
+    "mtk": {
+      "changed": 1155,
+      "in_baseline": 3020,
+      "listed": 3038,
+      "missing": 0
+    },
+    "nvidia": {
+      "changed": 387,
+      "in_baseline": 1026,
+      "listed": 1029,
+      "missing": 0
+    },
+    "oplus": {
+      "changed": 263,
+      "in_baseline": 527,
+      "listed": 532,
+      "missing": 0
+    },
+    "paragon": {
+      "changed": 44,
+      "in_baseline": 53,
+      "listed": 53,
+      "missing": 0
+    },
+    "pixel": {
+      "changed": 1155,
+      "in_baseline": 3299,
+      "listed": 3385,
+      "missing": 0
+    },
+    "pixel_watch": {
+      "changed": 937,
+      "in_baseline": 2539,
+      "listed": 2548,
+      "missing": 0
+    },
+    "qcom": {
+      "changed": 1474,
+      "in_baseline": 3779,
+      "listed": 4042,
+      "missing": 0
+    },
+    "rockchip": {
+      "changed": 1173,
+      "in_baseline": 2906,
+      "listed": 2957,
+      "missing": 0
+    },
+    "transsion": {
+      "changed": 44,
+      "in_baseline": 75,
+      "listed": 75,
+      "missing": 0
+    },
+    "trusty": {
+      "changed": 73,
+      "in_baseline": 281,
+      "listed": 281,
+      "missing": 0
+    },
+    "type_visibility": {
+      "changed": 1,
+      "in_baseline": 4,
+      "listed": 4,
+      "missing": 0
+    },
+    "unisoc": {
+      "changed": 1117,
+      "in_baseline": 2861,
+      "listed": 2882,
+      "missing": 0
+    },
+    "virtual_device": {
+      "changed": 529,
+      "in_baseline": 1389,
+      "listed": 1454,
+      "missing": 0
+    },
+    "vivo": {
+      "changed": 147,
+      "in_baseline": 404,
+      "listed": 404,
+      "missing": 0
+    },
+    "wonder": {
+      "changed": 139,
+      "in_baseline": 336,
+      "listed": 345,
+      "missing": 0
+    },
+    "xiaomi": {
+      "changed": 331,
+      "in_baseline": 625,
+      "listed": 625,
+      "missing": 0
+    },
+    "xring": {
+      "changed": 1089,
+      "in_baseline": 3021,
+      "listed": 3043,
+      "missing": 0
+    }
+  },
+  "missing": [],
+  "missing_count": 0
+}

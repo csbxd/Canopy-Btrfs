@@ -14,6 +14,10 @@ case "${CANOPY_EXPERIMENT:-}" in
     "") ;;
     ack17) export LOCALVERSION=-canopy-fscrypt-lab;;
     next) export LOCALVERSION=-canopy-fscrypt-next;;
+    dw-base|dw-api)
+        export LOCALVERSION="-canopy-lab-dwarf-${CANOPY_EXPERIMENT#dw-}"
+        export KBUILD_GENDWARFKSYMS_STABLE=1
+        ;;
     *) exit 2;;
 esac
 opts=(-C "$src" O="$out" HOSTCC=gcc HOSTCXX=g++ -j"${JOBS:-6}")
@@ -36,8 +40,12 @@ if [[ ! -e "$out/.config" ]]; then
         "${conf[@]}" -d ARM64_16K_PAGES -e ARM64_4K_PAGES
     fi
     if [[ -n "${CANOPY_EXPERIMENT:-}" ]];then
-        test -f "$src/fs/btrfs/fscrypt.c"
+        if [[ "$CANOPY_EXPERIMENT" != dw-base ]];then test -f "$src/fs/btrfs/fscrypt.c";fi
         "${conf[@]}" -e BTRFS_EXPERIMENTAL
+        if [[ "$CANOPY_EXPERIMENT" = dw-* ]];then
+            "${conf[@]}" -d DEBUG_INFO_NONE -d DEBUG_INFO_REDUCED -d DEBUG_INFO_SPLIT \
+              -e DEBUG_INFO_DWARF5 -d GENKSYMS -e GENDWARFKSYMS -d DEBUG_INFO_BTF -e DEBUG_INFO_COMPRESSED_NONE
+        fi
     fi
     make "${opts[@]}" olddefconfig
 fi
@@ -45,5 +53,9 @@ fi
 for k in BTRFS_FS BTRFS_FS_POSIX_ACL BLK_DEV_LOOP RD_GZIP DEVTMPFS FS_ENCRYPTION FS_VERITY "ARM64_${pages}K_PAGES"; do
     grep -qx "CONFIG_$k=y" "$out/.config" || { echo "Missing CONFIG_$k"; exit 1; }
 done
+if [[ "${CANOPY_EXPERIMENT:-}" = dw-* ]];then
+    grep -qx CONFIG_GENDWARFKSYMS=y "$out/.config"
+    grep -qx CONFIG_ANDROID_KABI_RESERVE=y "$out/.config"
+fi
 make "${opts[@]}" Image
 sha256sum "$out/arch/arm64/boot/Image"
