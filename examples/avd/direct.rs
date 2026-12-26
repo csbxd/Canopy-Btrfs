@@ -99,6 +99,9 @@ impl Product {
         require(status.success(), "virtual product failed, see product.log")?;
         let cfg = String::from(CFG) + &fs::read_to_string("verified.cfg")?;
         fs::write("test.initrd", bootconfig(fs::read("ramdisk")?, &cfg))?;
+        if oneshot::enabled() {
+            oneshot::prepare(&cfg)?;
+        }
         let Some((apk, meter)) = &self.helpers else {
             let image = "active/userdata.raw";
             fs::File::create_new(image)?.set_len(2 << 30)?;
@@ -146,6 +149,9 @@ impl Product {
         }
         if branch {
             fs::write("seed/virtual-branch", b"Canopy disposable AVD 36\n")?;
+        }
+        if oneshot::enabled() {
+            fs::write("seed/oneshot", b"no default subvolume changes")?;
         }
         make_volume(branch)
     }
@@ -310,7 +316,7 @@ pub fn check(s: &mut UnixStream, stage: &str, kernel: &str, options: &str) -> Re
             admin(s, "/mnt/canopy/manager data snapshot CanopyAVD")?;
         }
         let selection = match stage {
-            "prepare" | "trial" | "verify" => {
+            "prepare" | "trial" | "verify" | "retry" => {
                 let step = if stage == "trial" { "return" } else { stage };
                 let r: Value = serde_json::from_str(&admin(
                     s,

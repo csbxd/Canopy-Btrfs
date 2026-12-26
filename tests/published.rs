@@ -1413,3 +1413,70 @@ fn storage_restart_discards_actual_pending_writes_before_mounting_again() {
         );
     }
 }
+
+fn assert_android_trial_restart(version: &str) {
+    let row = json(&format!("recovery/trial-{version}.json"));
+    let control = json(&format!("recovery/ack-{version}.json"));
+    assert_eq!(row["kernel_sha256"], control["kernel_sha256"]);
+    assert_eq!(row["disk_files"], 1);
+    assert_eq!(row["host_snapshot"], false);
+    assert_eq!(row["btrfs_default_modified"], false);
+    assert_eq!(row["one_shot_launches"], 2);
+    assert_eq!(row["return_to_original"], 2);
+    let boots = row["runs"].as_array().unwrap();
+    let release = json("device/rmx3701-app-v4.json");
+    assert_eq!(boots.len(), 7);
+    let opts = [256, 256, 256, 258, 256, 259, 256];
+    for (index, item) in boots.iter().enumerate() {
+        let stop = matches!(index, 3 | 5);
+        let mount = item["mount_options"].as_str().unwrap();
+        assert!(
+            mount
+                .split(',')
+                .any(|v| v == format!("subvolid={}", opts[index]))
+        );
+        assert!(mount.split(',').any(|v| v == "notreelog"));
+        assert_eq!(item["clean_shutdown"], !stop);
+        if stop {
+            assert_eq!(item["ticket_consumed_before_boot"], true);
+            assert_eq!(item["qemu_sigkill"], true);
+        }
+        assert_eq!(item["boot_completed_observed"], index != 3);
+        if index == 3 {
+            continue;
+        }
+        let app = &item["native_btrfs"]["app"];
+        assert_eq!(app["apk_sha256"], release["apk_sha256"]);
+        assert_eq!(
+            app["private_policy_after"],
+            ["Zstd", "LZO", "LZO", "unused", "LZO", "Zlib", "LZO"][index]
+        );
+        assert_eq!(
+            item["wal"]["generation_after"],
+            [1, 2, 2, 0, 2, 3, 2][index]
+        );
+        if index >= 2 {
+            assert_eq!(
+                item["native_btrfs"]["selection"]["default_subvolume_modified"],
+                false
+            );
+            assert_eq!(
+                item["native_btrfs"]["selection"]["retained_failed_boot"],
+                index >= 4
+            );
+        }
+    }
+    for (a, b) in [(0, 1), (1, 2), (2, 4), (0, 5), (4, 6)] {
+        let left = &boots[a]["native_btrfs"]["app"]["private_after_sha256"];
+        assert_eq!(left.as_str().unwrap().len(), 64);
+        assert_eq!(
+            *left,
+            boots[b]["native_btrfs"]["app"]["private_before_sha256"]
+        );
+    }
+}
+
+#[test]
+fn interrupted_android_trials_return_to_the_original() {
+    assert_android_trial_restart("618");
+}

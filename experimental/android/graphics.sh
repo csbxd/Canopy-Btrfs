@@ -42,6 +42,9 @@ function prepare_virtual_graphics() {
     done
     e2fsck -pf vendor.img
     local blocks=32768
+    # The stock one-group image has no free inodes after graphics setup.
+    # The extra group accommodates the second, read-only fstab.
+    if [[ -f "$out/oneshot.enabled" ]];then blocks=33792;fi
     # A regular file in the verified, disposable virtual vendor image.
     # The test package is installed by PackageManager on first boot only.
     if [[ "$profile" = f2fs && -f "$out/app.enabled" ]];then

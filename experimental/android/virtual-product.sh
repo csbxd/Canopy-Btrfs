@@ -71,6 +71,11 @@ if [[ -e "$out/treelog-control.enabled" ]];then
     [[ "$profile" = branch && -f "$out/interrupt.enabled" && -f "$out/wal.enabled" ]]
     commit_option=""
 fi
+if [[ -f "$out/oneshot.enabled" ]];then
+    [[ "$profile" = branch && "$commit_option" = ",notreelog" ]]
+    # Pin the normal fstab to the original, independent of the default ID.
+    commit_option+=",subvol=@userdata"
+fi
 awk -v profile="$profile" -v commit_option="$commit_option" 'BEGIN{replaced=0}
     $2=="/data" {
         if ($1!="/dev/block/vdc" || $3!="ext4" || $5!~/fileencryption=aes-256-xts:aes-256-cts,/ ||
@@ -110,7 +115,27 @@ sif /etc/fstab.ranchu uid 0
 sif /etc/fstab.ranchu gid 0
 ea_set -f label /etc/fstab.ranchu security.selinux
 COMMANDS
+if [[ -f "$out/oneshot.enabled" ]];then
+    # Unmodified fs_mgr selects the matching fstab by the boot suffix.
+    # Both descriptions are part of the same immutable test product.
+    [[ $(grep -c 'mount_all /vendor/etc/fstab.ranchu --' init.ranchu.rc) == 2 ]]
+    sed -i 's|mount_all /vendor/etc/fstab.ranchu --|mount_all /vendor/etc/fstab.${ro.boot.fstab_suffix} --|' init.ranchu.rc
+    [[ $(grep -c 'subvol=@userdata ' fstab.ranchu) == 1 ]]
+    sed 's/subvol=@userdata /subvol=@canopy-trial /' fstab.ranchu >fstab.canopytrial
+    sed 's/subvol=@canopy-trial /subvol=@userdata /' fstab.canopytrial |cmp - fstab.ranchu
+    cat >>debugfs.txt <<'TRIAL'
+write fstab.canopytrial /etc/fstab.canopytrial
+sif /etc/fstab.canopytrial mode 0100644
+sif /etc/fstab.canopytrial uid 0
+sif /etc/fstab.canopytrial gid 0
+ea_set -f label /etc/fstab.canopytrial security.selinux
+TRIAL
+fi
 debugfs -w -f debugfs.txt vendor.img >debugfs.log 2>&1
+if [[ -f "$out/oneshot.enabled" ]];then
+    debugfs -R 'cat etc/fstab.canopytrial' vendor.img 2>/dev/null |cmp - fstab.canopytrial
+    debugfs -R 'ea_list etc/fstab.canopytrial' vendor.img 2>/dev/null |grep 'vendor_configs_file'
+fi
 debugfs -R 'cat etc/init/hw/init.ranchu.rc' vendor.img 2>/dev/null |cmp - init.ranchu.rc
 debugfs -R 'ea_list etc/init/hw/init.ranchu.rc' vendor.img 2>/dev/null |grep 'vendor_configs_file'
 debugfs -R 'cat etc/fstab.ranchu' vendor.img 2>/dev/null |cmp - fstab.ranchu
@@ -126,6 +151,9 @@ cat >ramfs <<'CPIO'
 dir /first_stage_ramdisk 0755 0 0
 file /first_stage_ramdisk/fstab.ranchu fstab.ranchu 0644 0 0
 CPIO
+if [[ -f "$out/oneshot.enabled" ]];then
+    echo 'file /first_stage_ramdisk/fstab.canopytrial fstab.canopytrial 0644 0 0' >>ramfs
+fi
 "$obj/usr/gen_init_cpio" ramfs | lz4 -q -l -c >vendor.cpio.lz4
 cp "$obj/arch/arm64/boot/Image" "$out/kernel"
 "${boot[@]}" --kernel "$out/kernel" --output boot.img

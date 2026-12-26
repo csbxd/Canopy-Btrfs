@@ -70,9 +70,31 @@ pub fn check(stage: &str) -> Result<Value> {
     }
     check_marker(&snapshot, OLD)?;
     check_marker(&v.data, NEW)?;
-    if stage == "prepare" {
+    let one_shot = Path::new("/mnt/canopy/oneshot").exists();
+    if stage == "retry" && !one_shot {
+        return err(libc::EPERM);
+    }
+    if matches!(stage, "prepare" | "retry") {
         if active.uuid != original.uuid {
             return err(libc::EXDEV);
+        }
+        if stage == "retry" {
+            let abandoned = v.top.dir(CANDIDATE)?;
+            let prior = abandoned.info()?;
+            if prior.origin != saved.uuid
+                || prior.read_only
+                || prior.id == original.id
+                || prior.parent != TOP
+                || prior.name != CANDIDATE
+                || abandoned.fsid()? != v.top.fsid()?
+            {
+                return err(libc::ESTALE);
+            }
+            check_marker(&abandoned, OLD)?;
+            // Do not reuse or discard the volume whose boot was interrupted.
+            drop(abandoned);
+            v.top.rename(CANDIDATE, "@failed-boot", 1)?;
+            v.top.sync_fs()?;
         }
         v.top.make_subvolume(CANDIDATE, Some(&snapshot), false)?;
     }
@@ -87,9 +109,28 @@ pub fn check(stage: &str) -> Result<Value> {
     {
         return err(libc::ESTALE);
     }
-    check_marker(&branch, if stage == "prepare" { OLD } else { TRIAL })?;
+    check_marker(
+        &branch,
+        if matches!(stage, "prepare" | "retry") {
+            OLD
+        } else {
+            TRIAL
+        },
+    )?;
+    if one_shot && stage != "prepare" {
+        let kept = v.top.dir("@failed-boot")?;
+        let prior = kept.info()?;
+        if prior.origin != saved.uuid
+            || prior.id == info.id
+            || prior.id == original.id
+            || prior.read_only
+        {
+            return err(libc::ESTALE);
+        }
+        check_marker(&kept, OLD)?;
+    }
     let (expected, next) = match stage {
-        "prepare" => (&original, Some(&info)),
+        "prepare" | "retry" => (&original, Some(&info)),
         "return" => (&info, Some(&original)),
         "verify" => (&original, None),
         _ => return Err(invalid("unknown virtual test stage")),
@@ -97,7 +138,9 @@ pub fn check(stage: &str) -> Result<Value> {
     if active.uuid != expected.uuid || active.id != expected.id {
         return err(libc::EXDEV);
     }
-    if let Some(next) = next {
+    if let Some(next) = next
+        && !one_shot
+    {
         live.sync_fs()?;
         // SAFETY: the DEFAULT_SUBVOL UAPI takes a pointer to one u64.
         // Only IDs obtained from the checked synthetic tree reach this ioctl.
@@ -107,9 +150,12 @@ pub fn check(stage: &str) -> Result<Value> {
             return Err(bad("running mount changed"));
         }
     }
-    Ok(
-        json!({"stage":stage,"active_id":active.id,"source_id":original.id,
+    let mut record = json!({"stage":stage,"active_id":active.id,"source_id":original.id,
         "snapshot_id":saved.id,"clone_id":info.id,"next_id":next.map(|n|n.id),
-        "snapshot_read_only":true,"parent_uuids_verified":true,"versions_checked":true}),
-    )
+        "snapshot_read_only":true,"parent_uuids_verified":true,"versions_checked":true});
+    if one_shot {
+        record["default_subvolume_modified"] = json!(false);
+        record["retained_failed_boot"] = json!(stage != "prepare");
+    }
+    Ok(record)
 }

@@ -139,7 +139,7 @@ pub fn before(s: &mut UnixStream, stage: &str) -> Result<Value> {
         "interrupted" if interrupt_test() => return keep_open(s, true),
         "update" if interrupt_test() => (2, None),
         "update" => (1, Some(2)),
-        "prepare" | "verify" => (2, None),
+        "prepare" | "retry" | "verify" => (2, None),
         "trial" => (1, Some(3)),
         _ => return Err(io::Error::other("unexpected SQLite test stage")),
     };

@@ -60,3 +60,28 @@ SQLite 写连接报告未提交的 99 且其他读连接仍见版本二后，开
 | [6.18.39](../evidence/recovery/cache-618-partial.json) | 部分落盘 | 344 | 278,528 | 97,280 | 103,936 |
 
 未改变内容的扇区不计入最后两列。测试全程以实际挂载的读写子卷和同步选项为准。该验证不包含 UFS 固件、电源管理、控制器故障或物理掉电。
+
+## 让试用卷只启动一次
+
+默认策略先尝试恢复当前卷的最新已提交内容。启动一份旧快照是独立的试用操作，不应无条件用旧版覆盖当前数据。以下是 Android 16 虚拟产品的原生子卷试验。
+
+本模式给测试版虚拟产品同时提供两份 fstab，只有 /data 的 subvol 选项不同。日常启动显式指定 `@userdata`，试启动显式指定 `@canopy-trial`。Android 按 [fstab_suffix 选择挂载描述](https://android.googlesource.com/platform/system/core/+/68be0c2c0006a0740d0b1809abe4717308f90d15/fs_mgr/libfstab/fstab.cpp#553)。两个描述都在同一只读系统盘中。客体内的工具核对子卷归属、快照只读属性及 UUID，既不改默认子卷，也不在使用中交换 /data。
+
+这次由 QEMU 主机模拟引导器的一次性选择。它先消耗请求并将目录同步到磁盘，再启动虚拟机。因此即使 Android 没有机会发送回调，下一次启动也回到原卷。在真实设备上还需要相应的引导器或挂载前组件，不能指望一款 APK 在系统尚未启动时处理这个请求。
+
+| 启动 | 子卷 | 观察 |
+|---|---:|---|
+| 第 1 至 3 次 | 256 | 用 0.4.0 发布 APK 生成样本和快照 257，原卷更新到 LZO 与数据库版本二，生成克隆 258 |
+| 第 4 次 | 258 | 已挂载且读到旧文件，在桌面完成前中断，无客体回调 |
+| 第 5 次 | 256 | 读回原卷 LZO 及版本二。保留上次失败卷为 @failed-boot，从只读快照重新生成 259 |
+| 第 6 次 | 259 | 进入桌面，读到 Zstd 和版本一。改为 Zlib 与版本三后中断 |
+| 第 7 次 | 256 | 再次读到 LZO 和版本二，两个中断卷都保留，初始快照仍在 |
+
+[6.18.39 实测](../evidence/recovery/trial-618.json)记录每次真实挂载、应用与数据库状态。没有主机磁盘替换操作。除第 4 次在打开应用前中断，其他启动均检查 Launcher3 和已安装 APK 摘要，并核对打开应用之前与停止应用后的 512 MiB 镜像版本关系。
+
+```bash
+cargo build --release --locked --features guest --target aarch64-unknown-linux-musl
+cargo run --locked --example avd -- --trial-recovery branch SDK.zip build/one-shot \
+  build/desktop/obj Canopy-0.4.0-arm64-v8a.apk \
+  target/aarch64-unknown-linux-musl/release/canopy
+```

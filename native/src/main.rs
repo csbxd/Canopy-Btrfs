@@ -144,7 +144,11 @@ fn run(args: &[&str], _input: &mut dyn Read) -> Result<Option<Value>> {
 #[cfg(not(feature = "lkl"))]
 fn run(args: &[&str], _input: &mut dyn Read) -> Result<Option<Value>> {
     #[cfg(all(feature = "guest", not(feature = "embedded")))]
-    if let ["avd-branch", stage @ ("prepare" | "return" | "verify")] = args {
+    if let [
+        "avd-branch",
+        stage @ ("prepare" | "return" | "verify" | "retry"),
+    ] = args
+    {
         return avd_branch::check(stage).map(Some);
     }
     #[cfg(feature = "guest")]

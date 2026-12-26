@@ -245,7 +245,7 @@ fn exercise_inner(s: &mut UnixStream, stage: &str, layered: bool) -> Result<Valu
     )?;
     let before = match stage {
         "first" | "update" | "trial" | "restored" => "Zstd",
-        "prepare" | "verify" | "current" | "final" => "LZO",
+        "prepare" | "retry" | "verify" | "current" | "final" => "LZO",
         _ => return Err(io::Error::other("expected app test sequence")),
     };
     wait_for(s, stage, before, stage != "first")?;

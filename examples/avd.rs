@@ -9,6 +9,8 @@ mod cache;
 mod direct;
 #[path = "avd/kernel_cycle.rs"]
 mod kernel_cycle;
+#[path = "avd/oneshot.rs"]
+mod oneshot;
 #[path = "avd/users.rs"]
 mod users;
 #[path = "avd/wal.rs"]
@@ -199,7 +201,11 @@ fn boot(name: &str, disk: &str) -> Result<(Vm, UnixStream)> {
     mkdir(name)?;
     let image = kernel_cycle::image(name)?;
     let kernel = format!("{image}kernel");
-    let initrd = format!("{image}test.initrd");
+    let initrd = if oneshot::enabled() {
+        oneshot::select_image(name)?.to_owned()
+    } else {
+        format!("{image}test.initrd")
+    };
     let system = format!("{image}system.img");
     for path in [kernel.as_str(), &initrd, &system, "metadata.raw", disk] {
         require(
@@ -422,6 +428,12 @@ fn stage(
         if let Some(expected) = before {
             check_sample(&mut shell, expected)?;
         }
+        if oneshot::enabled() {
+            oneshot::check_mount(&mut shell, name, fields[3])?;
+            if name == "early" {
+                return oneshot::early(&mut shell, fields[3]);
+            }
+        }
         let recovery = if wal::interrupt_test() && name == "update" {
             Some(wal::reopen(&mut shell)?)
         } else {
@@ -519,6 +531,9 @@ fn stage(
         }
         Ok(row)
     })();
+    if oneshot::enabled() && matches!(name, "early" | "trial") && result.is_ok() {
+        return oneshot::cut(vm, name, result?);
+    }
     if wal::interrupt_test() && name == "interrupted" && result.is_ok() {
         return wal::interrupt(vm, shell, result?);
     }
@@ -623,7 +638,8 @@ fn matrix(fs_type: &str) -> Result<Value> {
 fn main() -> Result<()> {
     let mut args: Vec<_> = env::args_os().skip(1).collect();
     let roundtrip = args.first().is_some_and(|v| v == "--roundtrip");
-    let app = roundtrip || args.first().is_some_and(|v| v == "--app");
+    let trial_test = args.first().is_some_and(|v| v == "--trial-recovery");
+    let app = roundtrip || trial_test || args.first().is_some_and(|v| v == "--app");
     let users = args.first().is_some_and(|v| v == "--users");
     let legacy = args.first().is_some_and(|v| v == "--wal-treelog-control");
     let loss = args.first().is_some_and(|v| v == "--cache-loss");
@@ -634,7 +650,7 @@ fn main() -> Result<()> {
         || args
             .first()
             .is_some_and(|v| v == "--wal-restart" || v == "--wal-full-commit");
-    let wal = cut || args.first().is_some_and(|v| v == "--wal");
+    let wal = cut || trial_test || args.first().is_some_and(|v| v == "--wal");
     let full = app || users || wal || args.first().is_some_and(|v| v == "--desktop");
     if full {
         args.remove(0);
@@ -706,6 +722,9 @@ fn main() -> Result<()> {
             b"hold SQLite open during the native snapshot",
         )?;
     }
+    if trial_test {
+        fs::write("oneshot.enabled", b"explicit subvolume for a single boot")?;
+    }
     if users {
         fs::write("users.enabled", b"exercise secondary user")?;
     }
@@ -736,7 +755,9 @@ fn main() -> Result<()> {
         let branch = args[0] == "branch";
         product.prepare(branch, &extra)?;
         kernel_cycle::prepare(&extra)?;
-        if branch {
+        if trial_test {
+            oneshot::exercise()?
+        } else if branch {
             native_matrix()?
         } else {
             matrix(product.name())?
