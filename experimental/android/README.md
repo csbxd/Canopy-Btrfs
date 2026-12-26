@@ -166,3 +166,23 @@ experimental/android/repeat-writes.sh build/desktop/obj build/edits-v2 build/rep
 | 切回原卷 | LZO | 打开前摘要等于准备恢复时的原卷，和试用分支不同 |
 
 在前述 `--desktop branch` 命令里把 `--desktop` 改为 `--app` 即可复跑。需要新的输出目录和当前 guest 构建。界面检查只适用于固定的 720 × 1280、320 dpi 虚拟显示屏。测试限定为新建虚拟盘和这一个应用的合成样本，不会向任何 ADB 设备发送输入。每次读取应用私有镜像摘要均在界面启动前或停止后进行。它验证了应用安装、首次初始化、跨启动保持和系统卷分支切换，不保证任意应用在写入时拍摄的快照都具有事务一致性。
+
+## 0.3.0 与多用户验证
+
+用 [0.3.0 发布 APK](https://github.com/csbxd/Canopy-Btrfs/releases/download/v0.3.0/Canopy-0.3.0-arm64-v8a.apk) 替换上文的 0.2.0 APK，可以重新验证[新版本的五次启动与界面操作](../../evidence/android/desktop-app-v3.json)。实际使用的是同一份签名文件和其中的管理程序。对应的 [F2FS 对照](../../evidence/android/desktop-f2fs-v2.json)使用相同内核构建。
+
+另用两份新盘运行以下试验。每组首次开机时通过 Android 用户管理服务创建测试用户 10。在每一次冷启动中都启动这个后台用户，核实 RUNNING_UNLOCKED，停止并重新启动，再核对 vold 对 system_de、user_de、system_ce 和 user 四个目录的策略验证。用户 0 始终在前台，用户 10 操作前后 system_server 进程相同。没有为这两个虚拟用户设置锁屏密码。
+
+```bash
+cargo run --locked --example avd -- --users branch SDK.zip build/users-native \
+  build/desktop/obj Canopy-0.3.0-arm64-v8a.apk \
+  target/aarch64-unknown-linux-musl/release/canopy
+cargo run --locked --example avd -- --users f2fs SDK.zip build/users-layer build/desktop/obj
+```
+
+| 测试路径 | 后台用户 10 完成停止和再解锁 | DE 与 CE 的 v2 标志 | 前台切换 |
+|---|---:|---|---|
+| [原生 Btrfs 快照分支](../../evidence/android/users-btrfs.json) | 5/5 | 0x02 | 未通过 |
+| [外层 Btrfs + F2FS](../../evidence/android/users-f2fs.json) | 5/5 | 0x0a | 未通过 |
+
+[前台切换是另一组人工对照](../../evidence/android/foreground.json)。在已有一次成功桌面启动的虚拟盘副本上创建并启动用户 10，尝试切换到该用户的桌面。Btrfs 和 F2FS 两种配置都观察到 system_server 在 SwiftShader 客体图形库 vulkan.pastel.so 的调用路径上异常退出，Zygote 重启后回到用户 0。两次均未观察到文件系统 I/O 报错，随后正常卸载。相同现象出现在两个文件系统上，目前证据指向测试产品的显示路径。不能由后台解锁推出前台切换可用。工作资料、跨用户隔离认证与凭据变更仍需单独验证。

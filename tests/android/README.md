@@ -8,10 +8,10 @@ adb -s "$SERIAL" install build/fixture/Canopy.apk
 adb -s "$SERIAL" shell am instrument -w io.github.csbxd.canopy.fixture/io.github.csbxd.canopy.Probe
 ```
 
-成功时输出 `canopy=PASS` 及 instrumentation code -1。样本覆盖 Zstd、LZO、reflink、重写压缩、快照、单文件恢复、整卷恢复、扩容以及四个页面。脚本只接受全新的 fixture 数据目录，拒绝在发布包中运行。生成的三张界面图可在卸载测试包前提取。
+成功时输出 `canopy=PASS` 及 instrumentation code -1。样本覆盖 Zstd、LZO、reflink、重写压缩、快照、单文件恢复、整卷恢复、扩容、逐字节对比、设备计数、Scrub 以及四个页面。脚本只接受全新的 fixture 数据目录，拒绝在发布包中运行。生成的五张界面图可在卸载测试包前提取。
 
 ```bash
-for page in overview files snapshots; do
+for page in overview files snapshots compare device; do
   adb -s "$SERIAL" exec-out run-as io.github.csbxd.canopy.fixture cat "files/qa/$page.png" > "build/$page.png"
 done
 adb -s "$SERIAL" uninstall io.github.csbxd.canopy.fixture

@@ -62,3 +62,9 @@ tests/qemu.sh build/obj/arch/arm64/boot/Image build/layer.cpio.gz build/layer.lo
 ## 模块版本的复核
 
 功能基线在不加载外部模块的 QEMU 中运行。对 Android 17 6.18.39 的 16 KiB 页结果，发现中断的构建留下不完整的符号记录后，已在空目录按相同配置重建并复跑两种扇区、直挂、分层与元数据映射。各项功能记录与先前一致，[构建记录](../evidence/build/android17-6.18-16k.json)已更新。该分支使用普通 genksyms 的 4 KiB 与 16 KiB 功能构建都有四个零版本值，分别为 cpufreq_frequency_table_verify、inet_rcv_saddr_equal、inet_sk_get_local_port_range 和 inet_csk_get_port。它们不适合作为厂商模块兼容证据。Android 17 上另有一组保留调试信息并使用[稳定 DWARF 机制的对照](../experimental/README.md)。
+
+## 0.3.0 的根引用与错误计数
+
+在[同一批 13 份内核镜像](../evidence/volume-health.json)上核对镜像摘要，重跑带有只读状态检查的 Rust 客体。使用 4 KiB 磁盘扇区，按照内核配置区分 4 KiB 和 16 KiB 内存页。所有客体均观察到一个刻意创建的直接子卷，父快照中它的内容不在。五项单设备错误计数为零。
+
+两种 Android 15 的 6.6 配置都在进入测试前输出了 `icc_debugfs_client_init` 调用 `debugfs_create_str` 的内核警告，**这两种配置没有通过严格的无警告门槛**。记录中的 strict_pass 为 false。存储结果可在各自串口日志的 CANOPY_PASS 行复核，不能直接把这一行当作整轮无警告。6.6、6.12 的 16 KiB 页配置另有小扇区实验性提示。未为消除警告改写测得的内核镜像。

@@ -1,0 +1,28 @@
+[
+  {
+    "fs": "btrfs",
+    "kernel_sha256": "465ca4c46e0add4c22e0c5b6f61fd5c62fc0a351094fe68bdc022423e3140797",
+    "profile": "ARM64 SDK 36 QEMU + AOSP Cuttlefish guest graphics 17174557",
+    "background_user10_unlocked": true,
+    "foreground_switch_passed": false,
+    "observed_component": "system_server",
+    "graphics_library": "vulkan.pastel.so",
+    "zygote_restarted": true,
+    "foreground_after_restart": 0,
+    "filesystem_errors_observed": false,
+    "clean_shutdown": true
+  },
+  {
+    "fs": "f2fs",
+    "kernel_sha256": "465ca4c46e0add4c22e0c5b6f61fd5c62fc0a351094fe68bdc022423e3140797",
+    "profile": "ARM64 SDK 36 QEMU + AOSP Cuttlefish guest graphics 17174557",
+    "background_user10_unlocked": true,
+    "foreground_switch_passed": false,
+    "observed_component": "system_server",
+    "graphics_library": "vulkan.pastel.so",
+    "zygote_restarted": true,
+    "foreground_after_restart": 0,
+    "filesystem_errors_observed": false,
+    "clean_shutdown": true
+  }
+]

@@ -114,7 +114,7 @@ RMX3701 使用 4 KiB 内存页。镜像的 Btrfs sectorsize、Btrfs nodesize、�
 
 另做了有 dm-default-key 的[独立验证](../evidence/metadata/README.md)。在纯内存文件上按内核标准接口创建 AES-XTS 映射，数据单元为 4096 B。在九条版本化分支、主线对照和使用 RMX3701 同一内核镜像的分层客体，以及 Android 17 6.18 与 android-mainline 7.3 的实验直挂客体中，快照后完整卸载，移除并重建外层映射，再确认活动版本和克隆都能读回。三把密钥都是一次性测试材料。没有把真实设备密钥或任何已存用户数据带入虚拟机。
 
-与手机相比，仍缺少硬件密钥封装和解封、真实 UFS 密钥槽、基于锁屏凭据的密钥释放、升级后的密钥兼容性，以及完整 Android 服务的冷启动。这几项必须分别验证。
+这些内存盘测试没有验证真实 UFS 硬件封装密钥、锁屏凭据释放或升级时的密钥兼容性。下文单独记录 Android 用户空间的冷启动。
 
 ### 在 Android 16 用户空间验证跨启动恢复
 
@@ -125,6 +125,17 @@ RMX3701 使用 4 KiB 内存页。镜像的 Btrfs sectorsize、Btrfs nodesize、�
 [失败对照](../evidence/android/avd36-rejected.json)保留 SDK 的 ext4 fstab，只预建 Btrfs @userdata。文件系统探测失败，新的元数据盘也没有可加载的旧密钥，系统因 init_user0_failed 请求进入恢复环境。该次测试盘未改变，不能推断其他厂商配置也会保留数据。
 
 [Android 16 的文件系统标签配置](https://android.googlesource.com/platform/system/sepolicy/+/d4a7f392598cee96d9479a8ac0f84259c19b043a/private/fs_use#8)已将 Btrfs 列为使用扩展属性的文件系统。[vold 在首次加密时的实现](https://android.googlesource.com/platform/system/vold/+/11760521a2e86389c56620ec50e780e8b17e40ca/EncryptInplace.cpp#249)对识别不了的文件系统可以走全设备处理路径。这两点都需要与建卷、密钥、初始化和恢复流程分别验证。参见[虚拟测试产品的边界与复现](../experimental/android/README.md)。
+
+### 整个 Btrfs 子卷直接作为 /data
+
+[桌面实验](../evidence/android/desktop-app-v3.json)把 Android 16 的 SDK 用户空间与定制 ACK 6.18.39 组合。测试产品的 init、vold 和软件 KeyMint 负责原有启动流程。把 Btrfs 根子卷作为 /data 的默认子卷，独立顶层仅供实验管理。实验盘使用标准 v2 策略，不能代替要求硬件封装密钥的 RMX3701。
+
+五次完整冷启动全程使用同一份虚拟 userdata。第一轮安装并打开 0.3.0 APK，写入 4 MiB 样本。停止应用并同步后创建原生只读快照。第二轮将应用内的透明压缩策略从 Zstd 切换到 LZO，第三轮复核并准备可写克隆。第四轮由克隆启动，原有的 Zstd 恢复，随后改为 Zlib。第五轮切回原活动子卷，LZO 仍在。打开应用之前读取的 512 MiB 私有卷摘要分别等于对应的历史版本。这是在全局子卷快照中保留应用数据的证据。该应用没有自行切换运行中的系统根。
+
+- 每次都检查 Launcher3、用户 0 解锁、CE、两层加密属性、挂载参数、合成文件标签与退出时正常卸载。测试用户无锁屏密码。对照组使用[相同内核和内层 F2FS](../evidence/android/desktop-f2fs-v2.json)。
+- [原生分支](../evidence/android/users-btrfs.json)和[F2FS 对照](../evidence/android/users-f2fs.json)另经五轮后台用户 10 启停、解锁和用户目录策略复核。两个虚拟产品的[前台切换](../evidence/android/foreground.json)均发生图形服务相关故障，未通过。
+- 文件区段和附属元数据的并发更新曾使早期构建中止事务。绑定更新后重测了[九种写入模式](../evidence/android/extent-edits-v2.json)及[32 轮四核并发写回](../evidence/android/repeated-writes.json)。直接 I/O 请求在加密文件上使用缓冲回退。测试使用软件图形组件，虚拟无线电和蓝牙服务也有重启，当前没有做生产级可靠性或性能评估。
+- 真机[卷状态与对比测试](../evidence/device/rmx3701-app-v3.json)仅限两个独立卷。另在 [13 个基线构建](../evidence/volume-health.json)上均识别出一个快照外的直接嵌套子卷。6.6 的两种页配置有启动阶段 debugfs 警告，没有通过严格无警告检查。
 
 ### 实验移植与厂商模块接口
 

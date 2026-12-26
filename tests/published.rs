@@ -633,3 +633,30 @@ fn apk_and_phone_records_match_the_virtual_branch_exercise() {
         );
     }
 }
+
+#[test]
+fn background_user_lifecycle_and_foreground_failure_are_distinct() {
+    let controls = json("android/foreground.json");
+    assert_eq!(controls.as_array().unwrap().len(), 2);
+    for record in controls.as_array().unwrap() {
+        assert_eq!(record["background_user10_unlocked"], true);
+        assert_eq!(record["foreground_switch_passed"], false);
+        assert_eq!(record["zygote_restarted"], true);
+        let fs = record["fs"].as_str().unwrap();
+        let boots = json(&format!("android/users-{fs}.json"));
+        assert_eq!(boots["kernel_sha256"], record["kernel_sha256"]);
+        assert_eq!(boots["runs"].as_array().unwrap().len(), 5);
+        for (i, boot) in boots["runs"].as_array().unwrap().iter().enumerate() {
+            assert_eq!(boot["fs"], fs);
+            assert_eq!(boot["framework"]["user0"], "RUNNING_UNLOCKED");
+            assert_eq!(boot["clean_shutdown"], true);
+            let user = &boot["background_user"];
+            assert_eq!(user["created"], i == 0);
+            assert_eq!(user["user10"], "RUNNING_UNLOCKED");
+            assert_eq!(user["verified_de_and_ce"], true);
+            assert_eq!(user["stopped_and_restarted"], true);
+            assert_eq!(user["system_server_unchanged"], true);
+            assert_eq!(user["policy"], boot["user0_de_policy"]);
+        }
+    }
+}

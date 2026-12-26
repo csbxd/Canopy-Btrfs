@@ -57,4 +57,19 @@ app/all.sh build
 
 ## 发布校验
 
-发布流程应设置通用的 LKL 构建标识，使用 Rust 路径重映射与 C 文件前缀映射，并使用 `app/check-package.py` 检查 APK 中解包后的文件。此检查会拒绝已知的本机路径、意外签名输入和额外原生程序。发布文件应以 [GitHub 上的校验清单](https://github.com/csbxd/Canopy-Btrfs/releases/download/v0.2.0/SHA256SUMS) 为准，签名证书摘要见[发布说明](https://github.com/csbxd/Canopy-Btrfs/releases/tag/v0.2.0)。
+发布流程应设置通用的 LKL 构建标识，使用 Rust 路径重映射与 C 文件前缀映射，并使用 `app/check-package.py` 检查 APK 中解包后的文件。此检查会拒绝已知的本机路径、意外签名输入和额外原生程序。发布文件应以 [GitHub 上的校验清单](https://github.com/csbxd/Canopy-Btrfs/releases/download/v0.3.0/SHA256SUMS) 为准，签名证书摘要见[发布说明](https://github.com/csbxd/Canopy-Btrfs/releases/tag/v0.3.0)。
+
+## 0.3.0 · 快照对比与卷校验
+
+- **对比**。在“快照”页点快照旁的“对比”。箭头从过去指向现在。新增、删除和内容改动分开统计。同名且相同长度的文件按字节比对，不根据时间戳猜测。内容相同但压缩算法、编码字节、区段数或引用大小变化的文件归为“仅存储变化”。点按条目可以看前后状态，也能恢复快照中的单个文件。只比较应用管理的私有卷和内核实验卷。
+- **设备计数**。“设备”页显示 Btrfs 扇区与节点大小、直接嵌套子卷数和单设备的读、写、刷盘、损坏与代数错误。计数累计在 Btrfs 文件系统上。驱动没有返回的值按未知处理。多设备不只读其中一个磁盘来代表整体。
+- **校验卷**。点“校验卷 · Scrub”，确认后在独立镜像里执行 `BTRFS_IOC_SCRUB`，设置 `BTRFS_SCRUB_READONLY`。程序不请求自动修复。镜像仍以读写方式挂载，正常元数据写入仍可能发生。检查包含共享数据区段及元数据，不等于整机健康检查。无校验和、读取失败或内存分配错误均不能显示为全部正常。详见 [Btrfs Scrub 文档](https://btrfs.readthedocs.io/en/latest/Scrub.html)。
+- **系统卷**。在支持的系统里查看快照前请留意嵌套子卷数。文件对比、系统文件浏览和整卷扫描不会对 `/data` 开放。挂载的其他文件系统也不在本子卷快照中。
+
+快照对比与 Scrub 最长等待 8 分钟。大卷可能需要更长时间。超时后先刷新核对状态。校验通过也请另行备份重要文件。
+
+## 开发者复测
+
+在 Linux ARM64 主机按 [LKL 指南](../lab/README.md)配置宿主库后构建 `cargo build --release --locked --features embedded,lkl`，再执行 `tests/compare.sh target/release/canopy`。此测试使用新的临时卷，覆盖空文件、长度相同但内容不同、仅存储变化、错配 UUID、只读校验与恢复后的离线检查。
+
+用 `tools/source-bundle.sh /path/to/new-output v0.3.0` 可从已提交的版本生成对应源码包。设置 `LKL_ARCHIVE` 为本地源码归档的绝对路径即可复用缓存。脚本核对 LKL 摘要并离线检查 Cargo 依赖。

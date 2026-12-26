@@ -1,16 +1,18 @@
 # Canopy · Android 上的 Btrfs 实验室
 
-Canopy 是一款 ARM64 Android 应用，也是一个可复现的存储实验项目。默认在应用私有镜像里运行 Linux 6.18 的 Btrfs 实现，无需 Root。可以导入、导出、创建只读快照、单文件恢复、整卷恢复、透明压缩、重写压缩、reflink 快速复制，也可将私有卷从 512 MiB 扩容至 4 GiB。
+Canopy 是一款 ARM64 Android 应用，也是一个可复现的存储实验项目。默认在应用私有镜像里运行 Linux 6.18 的 Btrfs 实现，无需 Root。可以导入、导出、创建只读快照、单文件恢复、整卷恢复、透明压缩、重写压缩、reflink 快速复制，也可将私有卷从 512 MiB 扩容至 4 GiB。0.3.0 增加了逐字节快照对比、单设备错误计数和独立卷 Scrub。
 
-[整卷接管研究](docs/userdata.md) · [下载 APK](https://github.com/csbxd/Canopy-Btrfs/releases/download/v0.2.0/Canopy-0.2.0-arm64-v8a.apk) · [完整源码与校验](https://github.com/csbxd/Canopy-Btrfs/releases/tag/v0.2.0) · [使用与构建](app/README.md) · [Android 设备测试](evidence/device/app.md) · [内核实验](kernel/README.md) · [应用 UID 回归测试](tests/android/README.md)
+[整卷接管研究](docs/userdata.md) · [下载 APK](https://github.com/csbxd/Canopy-Btrfs/releases/download/v0.3.0/Canopy-0.3.0-arm64-v8a.apk) · [完整源码与校验](https://github.com/csbxd/Canopy-Btrfs/releases/tag/v0.3.0) · [使用与构建](app/README.md) · [Android 设备测试](evidence/device/app.md) · [内核实验](kernel/README.md) · [应用 UID 回归测试](tests/android/README.md)
 
 <p align="center">
   <img src="docs/screens/overview.png" width="31%" alt="卷概览与透明压缩">
-  <img src="docs/screens/files.png" width="31%" alt="独立卷中的文件与压缩统计">
   <img src="docs/screens/snapshots.png" width="31%" alt="只读快照与时间">
+  <img src="docs/screens/compare.png" width="31%" alt="快照对比与存储变化">
 </p>
 
-**虚拟整卷进展**　[Android 16 虚拟产品](experimental/android/README.md)已在定制的 Android 17 ACK 6.18.39 上把 Btrfs 直接挂到 `/data`。[五次完整冷启动](evidence/android/desktop-branch.json)使用同一份 userdata，从原生快照的可写克隆启动后切回原卷。每次都进入桌面，用户 0 的凭据加密存储可用，关机时正常卸载。[F2FS 分层对照](evidence/android/desktop-f2fs.json)也通过五轮。测试用户无锁屏密码。未验证手机硬件封装密钥、凭据变更或 OTA。
+**虚拟整卷进展**　[Android 16 虚拟产品](experimental/android/README.md)已在定制的 Android 17 ACK 6.18.39 上把 Btrfs 直接挂到 `/data`。[五次完整冷启动](evidence/android/desktop-app-v3.json)使用同一份 userdata，从原生快照的可写克隆启动后切回原卷。每次都进入桌面，用户 0 的凭据加密存储可用，关机时正常卸载。[F2FS 分层对照](evidence/android/desktop-f2fs-v2.json)也通过五轮。测试用户无锁屏密码。未验证手机硬件封装密钥、凭据变更或 OTA。
+
+[真机 0.3.0 回归](evidence/device/rmx3701-app-v3.json)和[四核并发写入测试](evidence/android/repeated-writes.json)分开记录。并发写回曾使第一版实验内核中止事务，加入文件级同步后复测了 32 轮。请使用当前的完整实验补丁。系统卷移植仍处于研究阶段。
 
 ## 管理范围
 
@@ -28,7 +30,7 @@ Canopy 是一款 ARM64 Android 应用，也是一个可复现的存储实验项�
 - [内核核对结果](evidence/ack-audit.json) 包含 arm64 配置项、源码摘要和匹配位置。6.1 起出现的文件名辅助代码不能证明 Btrfs 已注册 fscrypt 加密操作。
 - [Android 16 用户空间索引](evidence/aosp-index.json) 指向 init、fs_mgr、vold、installd、recovery 和 SELinux 对应的源文件与行号。
 - [真机原生实测](evidence/device/README.md) 与 [QEMU 测试](evidence/qemu) 区分 Android 原生挂载、模拟的 /data、独立镜像和实际整机迁移。
-- [Android 16 真实用户空间冷启动](experimental/android/README.md) 使用独立的虚拟设备，验证外层 Btrfs 整盘快照、恢复分支与原活动盘。
+- [Android 16 真实用户空间冷启动](experimental/android/README.md) 使用独立的虚拟设备，验证 Btrfs 原生分支、已安装应用数据恢复和 F2FS 整盘对照。
 - [实验性原生 fscrypt 验证](experimental/README.md) 仅面向一次性客体，不包含在 APK 或手机测试内核中。
 - [实验配置](kernel/btrfs.config) 仅供自建测试内核使用。系统可挂载 Btrfs 并不意味着 Android 可以安全地把它用作 `/data`。
 

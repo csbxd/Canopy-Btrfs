@@ -5,6 +5,8 @@
 mod app;
 #[path = "avd/direct.rs"]
 mod direct;
+#[path = "avd/users.rs"]
+mod users;
 use serde_json::{Value, json};
 use std::{
     env, fs,
@@ -400,6 +402,11 @@ fn stage(
         } else {
             None
         };
+        let users = if Path::new("users.enabled").is_file() {
+            Some(users::exercise(&mut shell, name, expected)?)
+        } else {
+            None
+        };
         let native = if fs_type == "btrfs" {
             Some(direct::check(&mut shell, name, &kernel, fields[3])?)
         } else {
@@ -415,6 +422,9 @@ fn stage(
         if let Some(observed) = framework {
             require(boot_completed && ce, "lost boot or CE state")?;
             row["framework"] = observed;
+        }
+        if let Some(observed) = users {
+            row["background_user"] = observed;
         }
         if let Some(test) = native {
             row["native_btrfs"] = test;
@@ -502,7 +512,8 @@ fn matrix(fs_type: &str) -> Result<Value> {
 fn main() -> Result<()> {
     let mut args: Vec<_> = env::args_os().skip(1).collect();
     let app = args.first().is_some_and(|v| v == "--app");
-    let full = app || args.first().is_some_and(|v| v == "--desktop");
+    let users = args.first().is_some_and(|v| v == "--users");
+    let full = app || users || args.first().is_some_and(|v| v == "--desktop");
     if full {
         args.remove(0);
     }
@@ -547,6 +558,9 @@ fn main() -> Result<()> {
     }
     if app {
         fs::write("app.enabled", b"exercise the release APK")?;
+    }
+    if users {
+        fs::write("users.enabled", b"exercise secondary user")?;
     }
     extract(&archive)?;
     run("btrfs", &["subvolume", "create", "active"])?;
