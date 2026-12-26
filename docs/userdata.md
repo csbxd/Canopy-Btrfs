@@ -85,7 +85,7 @@ userdata 的块设备
 
 RMX3701 使用 4 KiB 内存页。镜像的 Btrfs sectorsize、Btrfs nodesize、设备逻辑块大小以及内层 F2FS 块大小是不同参数。默认实验镜像为 4 KiB 扇区、16 KiB 节点，另用相同的 16 KiB 页内核测试 16 KiB 扇区。
 
-在 [6.12.122](../evidence/geometry/android16-6.12-16k.json) 和 [6.18.39](../evidence/geometry/android17-6.18-16k.json) 的 16 KiB 页构建上，两种 Btrfs 扇区都通过了读写、离线选择及回退。6.12 对 4 KiB 扇区的读写仍发出实验性警告。4 MiB 重复文本压成 32 个区段后，使用 4 KiB 扇区时引用 128 KiB，改用 16 KiB 扇区时引用 512 KiB。该差异来自实际分配粒度，不能直接推算普通文件的收益。
+在 [6.6.165](../evidence/geometry/android15-6.6-16k.json)、[6.12.122](../evidence/geometry/android16-6.12-16k.json) 和 [6.18.39](../evidence/geometry/android17-6.18-16k.json) 的 16 KiB 页构建上，两种 Btrfs 扇区都通过了读写、离线选择及回退。6.6 和 6.12 对 4 KiB 扇区的读写仍发出实验性警告。三条分支均另以 16 KiB 的 F2FS 块大小和 4096 B 的 dm-default-key 数据单元完成分层验证。4 MiB 重复文本压成 32 个区段后，使用 4 KiB 扇区时引用 128 KiB，改用 16 KiB 扇区时引用 512 KiB。该差异来自实际分配粒度，不能直接推算普通文件的收益。
 
 [反向挂载](../evidence/geometry/negative.json)则失败。同一个 16 KiB 扇区模板在 4 KiB 页的 5.10.276 及 6.18.39 客体都返回 EINVAL。不要把兼容性错误当成空盘或损坏。规划格式时应包括回退槽、恢复环境和离线工具在内，逐一核对页大小与特性。不能仅凭两个设备都支持 Btrfs 就任意互换镜像。
 

@@ -109,6 +109,7 @@ footer{padding:24px 0 42px;font-size:13px;color:var(--muted)}
 <table id="matrix"><thead><tr><th>ACK 分支</th><th>页大小</th><th>只读快照</th><th>离线回退</th><th>fscrypt 查询</th><th>fs-verity</th><th>项目 ID</th><th>casefold</th><th>分层恢复</th><th>DM 重建</th></tr></thead><tbody></tbody></table>
 </div>
 <div id="case" aria-live="polite"></div>
+<div class="callout">16 KiB 页的 6.6 和 6.12 可以读写 4 KiB 扇区，但内核明确标为实验性。反向将 16 KiB 扇区镜像交给 4 KiB 页的 5.10 或 6.18 时，两者都拒绝挂载。遇到这种错误不要直接格式化。</div>
 <div class="legend"><span>ENOTTY 表示该文件系统没有实现此次策略查询接口。</span><span>DM 重建额外测试 dm-default-key 映射。加密测试使用合成密钥，不涉及真实 KeyMint。</span></div>
 </section>
 <section id="bytes">

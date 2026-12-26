@@ -134,3 +134,40 @@ fn two_engines_and_both_payloads_are_represented() {
         }
     }
 }
+
+#[test]
+fn page_and_disk_geometry_are_independent() {
+    for version in ["android15-6.6", "android16-6.12", "android17-6.18"] {
+        let output = json(&format!("geometry/{version}-16k.json"));
+        let cases = output.as_array().unwrap();
+        assert_eq!(cases.len(), 2);
+        for (i, case) in cases.iter().enumerate() {
+            assert_eq!(case["direct"]["page_size"], 16384);
+            assert_eq!(case["direct"]["offline_switch_and_rollback"], true);
+            assert_eq!(case["dm_layer"]["dm_default_key_tested"], true);
+            assert_eq!(case["dm_layer"]["new_and_old_versions_verified"], true);
+            let sector = case["sector_bytes"].as_u64().unwrap();
+            assert_eq!(sector, [4096, 16384][i]);
+            if i == 1 {
+                assert_eq!(case["direct"]["btrfs_sector_size"], sector);
+            }
+            assert_eq!(
+                case["subpage_experimental_warning"],
+                i == 0 && version != "android17-6.18"
+            );
+            let zstd = case["direct"]["compression"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .find(|m| m["method"] == "zstd")
+                .unwrap();
+            assert_eq!(zstd["stored"], 32 * sector);
+        }
+    }
+    for case in json("geometry/negative.json").as_array().unwrap() {
+        assert_eq!(case["page_bytes"], 4096);
+        assert_eq!(case["sector_bytes"], 16384);
+        assert_eq!(case["mounted"], false);
+        assert_eq!(case["errno"], 22);
+    }
+}
