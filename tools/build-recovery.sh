@@ -15,7 +15,14 @@ else
     flags=${CARGO_TARGET_AARCH64_UNKNOWN_LINUX_MUSL_RUSTFLAGS:-${RUSTFLAGS:-}}
     flags=${flags// /$'\x1f'}
 fi
-for entry in "$repo=/src" "${CARGO_HOME:-$HOME/.cargo}=/cargo" "$HOME=/home/build" "$out=/build";do
+# rustc applies the last matching map. Prefer package paths to the
+# enclosing home directory, and use the same path in the vendored build.
+registry=${CARGO_HOME:-$HOME/.cargo}
+maps=("$HOME=/home/build" "$registry=/cargo" "$repo=/src" "$out=/build")
+for dep in "$registry"/registry/src/* "$repo/dependencies/vendor";do
+    if [[ -d "$dep" ]];then maps+=("$dep=/deps");fi
+done
+for entry in "${maps[@]}";do
     flags="${flags:+$flags$'\x1f'}--remap-path-prefix=$entry"
 done
 export CARGO_ENCODED_RUSTFLAGS="$flags"

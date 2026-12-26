@@ -1,9 +1,9 @@
 {
   "android_framework": false,
-  "controller_sha256": "7ebee36d7e21827a79f31c1c53e8e021f98192c0faeb8dea93b791384be326f5",
+  "controller_sha256": "85a4fca4b2c063ca94670f4c39ba2161c0a94ffc6cdb86acbba3332356acfe3f",
   "fault_injection": "in-process hooks using the same controller source",
   "fresh_image_bytes": 536870912,
-  "initramfs_sha256": "1f160a85e501463935cb1c0793e5b952ebec5b834923c995d19d4043c3ca6e0c",
+  "initramfs_sha256": "783d06aad297c8f101f8bd6d872363cc7db0a6cf0a94a0c439b8dccc5c69f2ea",
   "kernel_count": 1,
   "offline_controller": true,
   "physical_device": false,
