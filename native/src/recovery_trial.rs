@@ -3,19 +3,66 @@
 use super::*;
 use crate::recovery::run_at;
 
+const STARTUP: &str = "/canopy-startup";
+fn coordinated() -> bool {
+    Path::new(STARTUP).is_file()
+}
+fn external(bin: &str, args: &[&str]) -> Result<Value> {
+    let out = std::process::Command::new(bin).args(args).output()?;
+    if !out.status.success() {
+        return Err(std::io::Error::other(
+            String::from_utf8_lossy(&out.stderr).into_owned(),
+        ));
+    }
+    Ok(serde_json::from_slice(&out.stdout)?)
+}
 fn action(args: &[&str]) -> Result<Value> {
+    if coordinated() && args == ["pre-mount"] {
+        let original = external(STARTUP, &["prepare"])?;
+        ensure(
+            original == external(STARTUP, &["prepare"])?,
+            "a second init action changed the boot selection",
+        )?;
+        ensure(
+            external(STARTUP, &["verify"]).is_err(),
+            "early verification succeeded with no data root",
+        )?;
+        return Ok(original);
+    }
     if Path::new("/canopy-recover").is_file() {
-        let out = std::process::Command::new("/canopy-recover")
-            .args(args)
-            .output()?;
-        if !out.status.success() {
-            return Err(std::io::Error::other(
-                String::from_utf8_lossy(&out.stderr).into_owned(),
-            ));
-        }
-        return Ok(serde_json::from_slice(&out.stdout)?);
+        return external("/canopy-recover", args);
     }
     run_at(TOP_DIR, "/data", args, |_| {})
+}
+
+fn mount_checked(top: &Fd) -> Result<Fd> {
+    if !coordinated() {
+        return mount_active(top);
+    }
+    let selected = action(&["pre-mount"])?;
+    // Prove a successful Btrfs mount of the wrong root is still refused.
+    mount(DISK, "/data", "btrfs", "subvolid=5,notreelog")?;
+    ensure(
+        external(STARTUP, &["verify"]).is_err(),
+        "incorrect top-level data mount accepted",
+    )?;
+    umount("/data")?;
+    let data = mount_active(top)?;
+    ensure(
+        external(STARTUP, &["verify"])? == selected
+            && selected["active_uuid"] == hex(&data.info()?.uuid),
+        "startup verification differed from the cached selection",
+    )?;
+    ensure(
+        external(STARTUP, &["prepare"]).is_err(),
+        "changed a live selection",
+    )?;
+    // Only a successful fresh-process retry and post-mount check reach this point.
+    fs::write("/lab/verified", b"1")?;
+    Ok(data)
+}
+fn observed() -> bool {
+    Path::new("/lab/verified").is_file()
 }
 fn arm() -> Result<Value> {
     let s = action(&["status"])?;
@@ -37,7 +84,7 @@ fn arm() -> Result<Value> {
     Ok(armed)
 }
 fn cut(name: &str, at_boot: &str, point: &str, phase: &str) -> ! {
-    let record = json!({"step":name,"external_controller":Path::new("/canopy-recover").is_file(),"at_boot":at_boot,"fault":point,"phase":phase,
+    let record = json!({"step":name,"external_controller":Path::new("/canopy-recover").is_file(),"startup_verified":observed(),"at_boot":at_boot,"fault":point,"phase":phase,
         "kernel":fs::read_to_string("/proc/sys/kernel/osrelease").unwrap().trim(),
         "interrupt_requested":true});
     // Do not call sync here. One failure point is between a rename and syncfs.
@@ -48,7 +95,7 @@ fn cut(name: &str, at_boot: &str, point: &str, phase: &str) -> ! {
     }
 }
 fn check_root(top: &Fd, version: usize) -> Result<()> {
-    let data = mount_active(top)?;
+    let data = mount_checked(top)?;
     verify(&data, version)?;
     ensure(
         action(&["pre-mount"]).is_err(),
@@ -58,7 +105,7 @@ fn check_root(top: &Fd, version: usize) -> Result<()> {
     umount("/data")
 }
 fn run_trial(top: &Fd) -> Result<()> {
-    let data = mount_active(top)?;
+    let data = mount_checked(top)?;
     verify(&data, 1)?;
     change_version(3)?;
     verify(&data, 3)?;
@@ -200,7 +247,7 @@ pub fn run(top: Fd, name: &str) -> Result<Value> {
             action(&["pre-mount"])?["action"] == "no-trial",
             "unsolicited trial",
         )?;
-        let active = mount_active(&top)?;
+        let active = mount_checked(&top)?;
         change_version(1)?;
         manage(&["snapshot", "recovery-baseline"])?;
         change_version(2)?;
@@ -265,7 +312,12 @@ pub fn run(top: Fd, name: &str) -> Result<Value> {
                 )?;
                 rollback = true;
                 ensure(
-                    action(&["pre-mount"])?["action"] == "original",
+                    action(&["pre-mount"])?["action"]
+                        == if coordinated() {
+                            "auto-return"
+                        } else {
+                            "original"
+                        },
                     "duplicate exchange",
                 )?;
                 check_root(&top, 2)?;
@@ -391,7 +443,7 @@ pub fn run(top: Fd, name: &str) -> Result<Value> {
         .iter()
         .filter(|s| s.starts_with("@canopy-reserve-"))
         .count();
-    let mut report = json!({"step":name,"external_controller":Path::new("/canopy-recover").is_file(),"at_boot":at_boot,"phase":state["decision"]["phase"],
+    let mut report = json!({"step":name,"external_controller":Path::new("/canopy-recover").is_file(),"startup_verified":observed(),"at_boot":at_boot,"phase":state["decision"]["phase"],
         "active_id":state["active_id"],"automatic_rollback":rollback,"root_before_recovery":restored_from,
         "verified_version":version,"verified_snapshot_version":1,"snapshot_id":info.id,
         "snapshot_kept":true,"snapshot_readonly":true,"interrupt_requested":false,

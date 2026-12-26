@@ -8,6 +8,11 @@ dest=$(realpath -m "${3:?new output file}")
 test ! -e "$dest" && test ! -L "$dest" || exit 1
 controller=""
 if [[ -n "${4:-}" ]];then controller=$(realpath "$4");fi
+startup=""
+if [[ -n "${5:-}" ]];then
+    test -n "$controller"
+    startup=$(realpath "$5")
+fi
 tmp=$(mktemp -d)
 trap 'rm -r -- "$tmp"' EXIT
 cd "$tmp"
@@ -27,6 +32,10 @@ LIST
 if [[ -n "$controller" ]];then
     cp -- "$controller" canopy-recover
     echo 'file /canopy-recover canopy-recover 0755 0 0' >>list
+fi
+if [[ -n "$startup" ]];then
+    cp -- "$startup" canopy-startup
+    echo 'file /canopy-startup canopy-startup 0755 0 0' >>list
 fi
 "$gen" list | gzip -1n >initrd.gz
 set -o noclobber
