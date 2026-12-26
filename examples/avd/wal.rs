@@ -1,0 +1,198 @@
+// SPDX-License-Identifier: GPL-2.0-only
+//! One new Android SQLite database on a disposable product. A live connection
+//! holds a second write transaction open while the native snapshot is taken.
+use super::*;
+
+const DIR: &str = "/data/local/tmp/canopy-wal";
+const START: &str = r#"mkdir -m 700 /data/local/tmp/canopy-wal && cd /data/local/tmp/canopy-wal && (
+  (
+    {
+      echo "PRAGMA journal_mode=WAL; PRAGMA synchronous=FULL; PRAGMA wal_autocheckpoint=0; PRAGMA cache_size=12; PRAGMA cache_spill=ON;";
+      echo "BEGIN IMMEDIATE; CREATE TABLE sample(i INTEGER PRIMARY KEY, gen INTEGER NOT NULL, body TEXT NOT NULL); WITH RECURSIVE n(i) AS (VALUES(1) UNION ALL SELECT i+1 FROM n WHERE i<256) INSERT INTO sample SELECT i,1,printf('%04096d',i+10000) FROM n; COMMIT;";
+      echo ".output committed";
+      echo "PRAGMA journal_mode; PRAGMA synchronous; PRAGMA wal_autocheckpoint; SELECT count(*) FROM sample WHERE gen=1;";
+      echo ".output stdout";
+      i=0;
+      while [ ! -f advance ] && [ "$i" -lt 300 ]; do i=$((i+1)); sleep 0.2; done;
+      echo "BEGIN IMMEDIATE; UPDATE sample SET gen=99,body=printf('%04096d',i+990000);";
+      echo ".output uncommitted";
+      echo "SELECT count(*) FROM sample WHERE gen=99;";
+      echo ".output stdout";
+      i=0;
+      while [ ! -f finish ] && [ "$i" -lt 300 ]; do i=$((i+1)); sleep 0.2; done;
+      echo "ROLLBACK; PRAGMA wal_checkpoint(TRUNCATE);";
+    } | sqlite3 -batch -bail sample.db;
+    echo "$?" > exited;
+  ) </dev/null >writer.log 2>&1 &
+  echo STARTED;
+)"#;
+
+pub fn enabled() -> bool {
+    Path::new("wal.enabled").exists()
+}
+
+fn wait(s: &mut UnixStream, file: &str, expected: &str) -> Result<()> {
+    let mut observed = String::new();
+    for _ in 0..60 {
+        observed = guest(
+            s,
+            &format!(
+                "cd {DIR} && if [ -s {file} ];then cat {file};elif [ -e exited ];then echo EXIT;tail -3 writer.log;fi"
+            ),
+        )?;
+        if observed == expected {
+            return Ok(());
+        }
+        if observed.starts_with("EXIT") {
+            break;
+        }
+        sleep(Duration::from_millis(200));
+    }
+    Err(io::Error::other(format!(
+        "unexpected writer result for {file}: {observed}"
+    )))
+}
+
+fn db_size(s: &mut UnixStream, suffix: &str) -> Result<u64> {
+    let out = guest(s, &format!("stat -c %s {DIR}/sample.db{suffix}"))?;
+    out.parse()
+        .map_err(|_| io::Error::other(format!("expected DB file length, got {out}")))
+}
+
+fn digest(out: &str) -> Result<String> {
+    let d = out.split_whitespace().next().unwrap_or("");
+    require(
+        d.len() == 64 && d.bytes().all(|b| b.is_ascii_hexdigit()),
+        "expected WAL file digest",
+    )?;
+    Ok(d.to_string())
+}
+
+fn check_rows(s: &mut UnixStream, generation: u32) -> Result<()> {
+    let sql = format!(
+        "PRAGMA integrity_check; SELECT count(*),count(DISTINCT i),min(i),max(i) FROM sample; SELECT count(*) FROM sample WHERE gen={generation} AND body=printf('%04096d',i+{generation}*10000) AND length(body)=4096;"
+    );
+    let reply = exchange(
+        s,
+        &format!("cd {DIR} && sqlite3 -batch -bail sample.db \"{sql}\" </dev/null 2>&1|cat"),
+    )?;
+    require(
+        reply == "ok\n256|256|1|256\n256",
+        &format!("failed SQLite generation {generation}, got {reply}"),
+    )
+}
+
+fn signal(s: &mut UnixStream, file: &str) -> Result<()> {
+    require(
+        exchange(s, &format!("touch {DIR}/{file} && echo OK"))? == "OK",
+        "failed to signal SQLite writer",
+    )
+}
+
+fn keep_open(s: &mut UnixStream) -> Result<Value> {
+    // Submit one line so the console cannot split the command at a prompt.
+    let script = START.lines().map(str::trim).collect::<Vec<_>>().join(" ");
+    let reply = exchange(s, &script)?;
+    require(reply == "STARTED", &format!("SQLite test: {reply}"))?;
+    wait(s, "committed", "wal\n2\n0\n256")?;
+    let db = db_size(s, "")?;
+    let stable = db_size(s, "-wal")?;
+    require(
+        db < 256 * 4096 && stable > 256 * 4096,
+        "data must still reside in the WAL",
+    )?;
+    signal(s, "advance")?;
+    wait(s, "uncommitted", "256")?;
+    let pending = db_size(s, "-wal")?;
+    require(
+        pending > stable + 256 * 1024,
+        "expected an uncommitted cache spill",
+    )?;
+    check_rows(s, 1)?;
+    let wal = digest(&guest(s, &format!("sha256sum {DIR}/sample.db-wal"))?)?;
+    let version = guest(s, "sqlite3 --version </dev/null 2>&1 |cut -d' ' -f1")?;
+    require(version.starts_with("3."), "missing SQLite 3")?;
+    Ok(
+        json!({"sqlite":version,"journal_mode":"wal","synchronous":"FULL",
+    "db_bytes":db,"committed_wal_bytes":stable,"open_transaction_wal_bytes":pending,
+    "wal_sha256":wal,"writer_generation":99,"reader_generation":1,"generation_after":1}),
+    )
+}
+
+pub fn before(s: &mut UnixStream, stage: &str) -> Result<Value> {
+    let (current, change) = match stage {
+        "first" => return keep_open(s),
+        "update" => (1, Some(2)),
+        "prepare" | "verify" => (2, None),
+        "trial" => (1, Some(3)),
+        _ => return Err(io::Error::other("unexpected SQLite test stage")),
+    };
+    let mut record =
+        json!({"reader_generation":current,"generation_after":change.unwrap_or(current)});
+    if stage == "trial" {
+        record["wal_sha256"] = json!(digest(&guest(
+            s,
+            &format!("sha256sum {DIR}/sample.db-wal")
+        )?)?);
+        require(
+            guest(
+                s,
+                &format!("cd {DIR} && test ! -e finish && test ! -e exited && cat uncommitted"),
+            )? == "256",
+            "expected the open transaction image",
+        )?;
+    }
+    check_rows(s, current)?;
+    if let Some(next) = change {
+        let sql = format!(
+            "PRAGMA synchronous=FULL; BEGIN IMMEDIATE; UPDATE sample SET gen={next},body=printf('%04096d',i+{next}*10000); COMMIT;"
+        );
+        let out = exchange(
+            s,
+            &format!(
+                "cd {DIR} && sqlite3 -batch -bail sample.db \"{sql}\" </dev/null 2>&1 && echo OK"
+            ),
+        )?;
+        require(out == "OK", &format!("SQLite commit failed: {out}"))?;
+        check_rows(s, next)?;
+    }
+    Ok(record)
+}
+
+pub fn after(s: &mut UnixStream, stage: &str, root: &str) -> Result<String> {
+    // Read only the synthetic WAL copied by the Btrfs ioctl. Never open
+    // SQLite on the read-only snapshot and never replace or delete its log.
+    let snapshot = digest(&direct::admin(
+        s,
+        &format!("sha256sum {root}/canopy-wal/sample.db-wal"),
+    )?)?;
+    if stage == "first" {
+        require(
+            guest(
+                s,
+                &format!("cd {DIR} && test ! -e exited && sha256sum sample.db-wal"),
+            )?
+            .starts_with(&snapshot),
+            "writer closed or snapshot differs",
+        )?;
+        signal(s, "finish")?;
+        wait(s, "exited", "0")?;
+        check_rows(s, 1)?;
+    }
+    Ok(snapshot)
+}
+
+pub fn verify(rows: [&Value; 5]) -> Result<()> {
+    let initial = &rows[0]["wal"]["wal_sha256"];
+    require(
+        initial.is_string() && &rows[3]["wal"]["wal_sha256"] == initial,
+        "clone WAL digest mismatch",
+    )?;
+    for i in [0, 1, 2, 4] {
+        require(
+            &rows[i]["native_btrfs"]["snapshot_wal_sha256"] == initial,
+            "snapshot WAL changed",
+        )?;
+    }
+    Ok(())
+}

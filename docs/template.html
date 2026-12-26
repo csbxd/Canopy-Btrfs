@@ -92,7 +92,7 @@ footer{padding:24px 0 42px;font-size:13px;color:var(--muted)}
 #variant[hidden]{display:none}
 #avd-variant{font:inherit;min-width:0;max-width:100%;border:1px solid #c3d8cc;background-color:#f8fbf7;border-radius:9px;color:#174637;padding:8px 10px}
 #variant span{flex:none}
-@media(max-width:600px){#variant{align-items:stretch;flex-direction:column;gap:5px}#avd-variant{font-size:13px;width:100%}.cycle button span{max-width:35%}}
+@media(max-width:600px){#avd-controls{display:grid;grid-template-columns:repeat(3,1fr);width:100%}#avd-controls button{padding:7px 1px}#variant{align-items:stretch;flex-direction:column;gap:5px}#avd-variant{font-size:13px;width:100%}.cycle button span{max-width:35%}}
 #boot-case{font-size:15px;overflow-wrap:anywhere}#boot-case p{margin:6px 0}#boot-case summary{cursor:pointer}
 @media(max-width:780px){.cycle{grid-template-columns:1fr;gap:6px}.cycle button{display:flex;align-items:center;justify-content:space-between;gap:4px;padding:11px}.cycle button strong{font-size:14px}.cycle button code{font-size:11px}}
 .facts{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:1px;border-radius:13px;background:var(--line);overflow:hidden;margin:11px 0 16px}
@@ -237,6 +237,7 @@ $("#write-count").textContent="并发写回 · "+data.writes.reduce((n,e)=>n+e.b
 const profiles={
   btrfs:["原生子卷",null,"Android 16 直接挂载 Btrfs。五次启动沿用同一份 userdata。选择步骤，查看子卷、Canopy 0.3.0 设置与打开前的镜像摘要。"],
   f2fs:["分层 F2FS",null,"Android 16 使用加密 F2FS。关机后，主机在外层 Btrfs 上为整份虚拟 userdata 创建只读快照。只有标注应用恢复的组安装了 APK。"],
+  wal:["SQLite",null,"在原生 Btrfs /data 上打开数据库。先提交版本一，再把 256 行改成版本 99，保持未提交。此时创建整个子卷的只读快照。"],
   users:["后台用户",null,"第二用户在后台运行。每一次桌面启动都在用户 0 保持前台的情况下，启动用户 10，停止并重新解锁，再读取 vold 的四项目录策略。"],
   ext4:["SDK 原盘","avd36-ext4","原始 AOSP SDK 的内核和 ext4 配置。使用主机 Btrfs 保存关机后的整盘恢复点。只测试设备加密存储初始化。"],
   rejected:["失败对照","avd36-rejected","保留 SDK 原有的 ext4 配置，把一份新建的 Btrfs 子卷作为 userdata 提供给它，并使用全新元数据盘。"]
@@ -275,7 +276,7 @@ function android(mode,key){
   const from=app?.private_policy_before,to=app?.private_policy_after;
   const sequence=from===to?to:from+" → "+to;
   const kernel=test.kernel_round_trip?" · "+row.kernel.split("-")[0]:"";
-  btn.append(node("span","0"+(i+1)+"   "+stages[i]+kernel),node("strong",app?sequence:version(row.after_sha256)),node("code",mount?"子卷 #"+mount:row.after_sha256.slice(0,10)+"…"));
+  btn.append(node("span","0"+(i+1)+"   "+stages[i]+kernel),node("strong",app?sequence:row.wal?"数据版本 "+row.wal.generation_after:version(row.after_sha256)),node("code",mount?"子卷 #"+mount:row.after_sha256.slice(0,10)+"…"));
   btn.onclick=()=>{
    path.querySelectorAll("button").forEach(t=>t.setAttribute("aria-pressed",String(t===btn)));
    const grid=node("div",undefined,"facts");
@@ -295,6 +296,21 @@ function android(mode,key){
     panel.append(line);
    }
    if(s)panel.append(node("p","原卷 #"+s.source_id+"  ·  只读快照 #"+s.snapshot_id+"  ·  可写克隆 #"+s.clone_id+"。"+(s.next_id?"下次启动选择 #"+s.next_id+"。":"原卷和克隆分别保留各自的改动。")));
+   if(mode==="wal"){
+    const first=test.runs[0].wal, w=row.wal;
+    const description=[
+     "主文件只有 "+bytes(first.db_bytes)+"。写入未提交修改后，日志从 "+bytes(first.committed_wal_bytes)+" 增至 "+bytes(first.open_transaction_wal_bytes)+"。此时独立读连接仍读到版本一。",
+     "原卷从版本一更新到版本二，逐行检查 256 行内容。只读快照的日志摘要保持不变。",
+     "原卷仍为版本二。从包含打开事务的快照创建可写克隆。",
+     "克隆中日志摘要与拍摄快照时一致。打开后，256 行均为已提交的版本一，未出现版本 99。随后在克隆中写入版本三。",
+     "切回原卷后全部 256 行仍为版本二。克隆里的写入未改变原卷。"
+    ];
+    panel.append(node("p",description[i],"callout"));
+    const line=node("div",undefined,"checksum");
+    line.append(node("span","快照日志 SHA-256"),node("code",w.wal_sha256||n.snapshot_wal_sha256));
+    panel.append(line);
+    panel.append(node("p","本组使用虚拟机自带的 SQLite "+first.sqlite+" 和合成数据，执行完整性检查与逐行比对。五次均正常关机。"));
+   }
    if(mode==="users"){
     const u=row.background_user;
     panel.append(node("p","用户 10 后台状态为 "+u.user10+"，DE / CE 策略为 "+u.policy+"，停止再启动后仍可解锁。"));

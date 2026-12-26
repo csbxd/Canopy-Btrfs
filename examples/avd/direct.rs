@@ -362,6 +362,9 @@ pub fn check(s: &mut UnixStream, stage: &str, kernel: &str, options: &str) -> Re
         let mut result = json!({"manager_sha256":sha(Path::new("seed/manager"))?,"snapshot_sample_sha256":FIRST,
             "snapshot_corpus_sha256":ZEROES,"read_only":true,"dropped":stage=="final",
             "policy":"zstd","sample":usage});
+        if wal::enabled() {
+            result["snapshot_wal_sha256"] = json!(wal::after(s, stage, &path)?);
+        }
         if let Some(record) = selection {
             result["selection"] = record;
         }

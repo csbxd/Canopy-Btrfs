@@ -1024,3 +1024,61 @@ fn a_full_f2fs_checkpoint_includes_the_unchanged_release_apk_and_its_volume() {
         );
     }
 }
+
+fn check_sqlite_snapshot(name: &str, comparison: &str) -> Value {
+    let result = json(&format!("android/{name}.json"));
+    let app = json(&format!("android/{comparison}.json"));
+    assert_eq!(result["host_snapshot"], false);
+    assert_eq!(result["disk_files"], 1);
+    assert_eq!(result["kernel_sha256"], app["kernel_sha256"]);
+    let boots = result["runs"].as_array().unwrap();
+    assert_eq!(boots.len(), 5);
+    let a = &boots[0]["wal"];
+    assert_eq!(a["journal_mode"], "wal");
+    assert_eq!(a["synchronous"], "FULL");
+    assert_eq!(a["writer_generation"], 99);
+    assert_eq!(a["db_bytes"], 4096);
+    assert!(a["committed_wal_bytes"].as_u64().unwrap() > 1 << 20);
+    assert!(
+        a["open_transaction_wal_bytes"].as_u64().unwrap()
+            > a["committed_wal_bytes"].as_u64().unwrap() + 256 * 1024
+    );
+    assert_eq!(a["wal_sha256"].as_str().unwrap().len(), 64);
+    for (i, (from, to)) in [(1, 1), (1, 2), (2, 2), (1, 3), (2, 2)]
+        .into_iter()
+        .enumerate()
+    {
+        let row = &boots[i];
+        for key in [
+            "framework",
+            "kernel",
+            "fs",
+            "user0_de_policy",
+            "selinux_enforcing",
+            "metadata_encryption",
+            "fbe",
+            "clean_shutdown",
+            "name",
+        ] {
+            assert_eq!(row[key], app["runs"][i][key], "{key}");
+        }
+        assert_eq!(row["wal"]["reader_generation"], from);
+        assert_eq!(row["wal"]["generation_after"], to);
+        assert_eq!(
+            row["native_btrfs"]["selection"],
+            app["runs"][i]["native_btrfs"]["selection"]
+        );
+        let log = if i == 3 {
+            &row["wal"]["wal_sha256"]
+        } else {
+            &row["native_btrfs"]["snapshot_wal_sha256"]
+        };
+        assert_eq!(*log, a["wal_sha256"]);
+    }
+    result
+}
+
+#[test]
+fn a_live_sqlite_snapshot_recovers_only_committed_rows() {
+    check_sqlite_snapshot("sqlite-wal", "desktop-app-v3");
+}

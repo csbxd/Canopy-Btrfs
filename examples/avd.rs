@@ -9,6 +9,8 @@ mod direct;
 mod kernel_cycle;
 #[path = "avd/users.rs"]
 mod users;
+#[path = "avd/wal.rs"]
+mod wal;
 use serde_json::{Value, json};
 use std::{
     env, fs,
@@ -413,6 +415,11 @@ fn stage(
         } else {
             None
         };
+        let wal_record = if wal::enabled() {
+            Some(wal::before(&mut shell, name)?)
+        } else {
+            None
+        };
         let native = if fs_type == "btrfs" {
             Some(direct::check(&mut shell, name, &kernel, fields[3])?)
         } else {
@@ -439,6 +446,9 @@ fn stage(
         }
         if let Some(observed) = users {
             row["background_user"] = observed;
+        }
+        if let Some(test) = wal_record {
+            row["wal"] = test;
         }
         if let Some(test) = native {
             row["native_btrfs"] = test;
@@ -467,6 +477,9 @@ fn native_matrix() -> Result<Value> {
             [&initial, &updated, &prepared, &trial, &original]
                 .map(|row| &row["native_btrfs"]["app"]),
         )?;
+    }
+    if wal::enabled() {
+        wal::verify([&initial, &updated, &prepared, &trial, &original])?;
     }
     let a = &prepared["native_btrfs"]["selection"];
     let b = &trial["native_btrfs"]["selection"];
@@ -522,7 +535,8 @@ fn main() -> Result<()> {
     let roundtrip = args.first().is_some_and(|v| v == "--roundtrip");
     let app = roundtrip || args.first().is_some_and(|v| v == "--app");
     let users = args.first().is_some_and(|v| v == "--users");
-    let full = app || users || args.first().is_some_and(|v| v == "--desktop");
+    let wal = args.first().is_some_and(|v| v == "--wal");
+    let full = app || users || wal || args.first().is_some_and(|v| v == "--desktop");
     if full {
         args.remove(0);
     }
@@ -567,6 +581,9 @@ fn main() -> Result<()> {
             "--app requires branch or f2fs with a pinned APK",
         )?;
     }
+    if wal {
+        require(args[0] == "branch", "--wal requires branch")?;
+    }
     if full {
         require(product.is_some(), "--desktop requires the virtual product")?;
     }
@@ -583,6 +600,12 @@ fn main() -> Result<()> {
     }
     if app {
         fs::write("app.enabled", b"exercise the release APK")?;
+    }
+    if wal {
+        fs::write(
+            "wal.enabled",
+            b"hold SQLite open during the native snapshot",
+        )?;
     }
     if users {
         fs::write("users.enabled", b"exercise secondary user")?;

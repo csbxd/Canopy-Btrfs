@@ -63,6 +63,7 @@ def main():
             ("ack16-f2fs", "6.12.122 · Android 16 ACK"),
             ("desktop-f2fs-v2", "6.18.39 · Android 17 ACK"),
         ],
+        "wal": [("sqlite-wal", "6.18.39 · SQLite 3.44.3")],
         "users": [
             ("users-btrfs", "6.18.39 · 原生 Btrfs"),
             ("ack16-users", "6.12.122 · 原生 Btrfs"),
@@ -82,6 +83,9 @@ def main():
                        r["boot_completed_observed"] and r["ce_available_observed"] and
                        r["selinux_enforcing"] and r["fbe"] and r["metadata_encryption"] and
                        r["fs"] == ("btrfs" if native else "f2fs") for r in boots)
+            if mode == "wal":
+                assert boots[0]["wal"]["wal_sha256"] == boots[3]["wal"]["wal_sha256"]
+                assert [r["wal"]["generation_after"] for r in boots] == [1,2,2,3,2]
             if mode == "users":
                 assert all(r["background_user"]["verified_de_and_ce"] and
                            r["background_user"]["stopped_and_restarted"] for r in boots)
