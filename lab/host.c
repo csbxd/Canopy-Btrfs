@@ -7,7 +7,7 @@
 static int disk_id;
 static struct lkl_disk disk;
 
-int canopy_mount(int fd, char *path, size_t len) {
+static int mount_image(int fd, char *path, size_t len, const char *options) {
     lkl_host_ops.print = NULL;
     disk.fd = fd;
     int rc = lkl_init(&lkl_host_ops);
@@ -30,12 +30,21 @@ int canopy_mount(int fd, char *path, size_t len) {
     }
     rc = lkl_mount_dev(disk_id, 0, "btrfs",
                        LKL_MS_NOATIME | LKL_MS_NOSUID | LKL_MS_NODEV | LKL_MS_NOEXEC,
-                       "subvolid=5", path, len);
+                       options, path, len);
     if (rc < 0) {
         lkl_sys_halt();
         lkl_cleanup();
     }
     return rc;
+}
+
+int canopy_mount(int fd, char *path, size_t len) {
+    return mount_image(fd, path, len, "subvolid=5");
+}
+
+// The isolated interruption lab requires full Btrfs commits for fsync.
+int canopy_mount_recovery(int fd, char *path, size_t len) {
+    return mount_image(fd, path, len, "subvolid=5,notreelog");
 }
 
 int canopy_unmount(void) {

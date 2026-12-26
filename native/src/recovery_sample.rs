@@ -72,9 +72,9 @@ pub(crate) fn check_snapshot(v: &Volume) -> Result<(String, Info)> {
 }
 
 #[cfg(any(
-    feature = "guest",
-    all(target_os = "linux", feature = "preboot-lab"),
-    all(target_os = "android", feature = "ufs-lab")
+    all(feature = "guest", not(feature = "lkl")),
+    all(target_os = "linux", feature = "preboot-lab", not(feature = "lkl")),
+    all(target_os = "android", feature = "ufs-lab", not(feature = "lkl"))
 ))]
 mod writer {
     use super::*;
@@ -100,10 +100,10 @@ mod writer {
     }
 }
 #[cfg(any(
-    feature = "guest",
-    all(target_os = "linux", feature = "preboot-lab"),
-    all(target_os = "android", feature = "ufs-lab")
+    all(feature = "guest", not(feature = "lkl")),
+    all(target_os = "linux", feature = "preboot-lab", not(feature = "lkl")),
+    all(target_os = "android", feature = "ufs-lab", not(feature = "lkl"))
 ))]
 pub(crate) use writer::change_version;
-#[cfg(feature = "guest")]
+#[cfg(all(feature = "guest", not(feature = "lkl")))]
 pub(crate) use writer::store;

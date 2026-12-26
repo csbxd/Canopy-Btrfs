@@ -13,6 +13,7 @@ path = "native/src/main.rs"
 [features]
 default = []
 lkl = []
+local-recovery = ["lkl"]
 guest = []
 recovery = []
 recovery-lab = ["recovery"]

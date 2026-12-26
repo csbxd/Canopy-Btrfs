@@ -13,6 +13,8 @@ mod layer;
 mod live;
 #[cfg(feature = "lkl")]
 mod lkl;
+#[cfg(feature = "local-recovery")]
+mod local_recovery;
 #[cfg(all(feature = "guest", not(feature = "lkl")))]
 mod metadata;
 #[cfg(all(
@@ -21,7 +23,10 @@ mod metadata;
     not(any(feature = "guest", feature = "embedded", feature = "lkl"))
 ))]
 mod preboot;
-#[cfg(all(feature = "recovery", not(feature = "lkl"), not(feature = "embedded")))]
+#[cfg(any(
+    all(feature = "recovery", not(feature = "lkl"), not(feature = "embedded")),
+    feature = "local-recovery"
+))]
 mod recovery;
 #[cfg(all(
     feature = "recovery-lab",
@@ -30,17 +35,20 @@ mod recovery;
     not(feature = "embedded")
 ))]
 mod recovery_device;
-#[cfg(all(
-    any(
-        feature = "guest",
-        all(target_os = "linux", feature = "preboot-lab"),
-        all(
-            target_os = "android",
-            any(feature = "recovery-lab", feature = "ufs-lab")
-        )
-    ),
-    not(feature = "lkl"),
-    not(feature = "embedded")
+#[cfg(any(
+    feature = "local-recovery",
+    all(
+        any(
+            feature = "guest",
+            all(target_os = "linux", feature = "preboot-lab"),
+            all(
+                target_os = "android",
+                any(feature = "recovery-lab", feature = "ufs-lab")
+            )
+        ),
+        not(feature = "lkl"),
+        not(feature = "embedded")
+    )
 ))]
 mod recovery_sample;
 #[cfg(feature = "embedded")]
@@ -263,6 +271,11 @@ fn main() {
 
 fn dispatch() -> Result<Option<Value>> {
     let mut args: Vec<String> = std::env::args().skip(1).collect();
+    #[cfg(feature = "local-recovery")]
+    if cfg!(feature = "local-recovery") {
+        return local_recovery::command(&args.iter().map(String::as_str).collect::<Vec<_>>())
+            .map(Some);
+    }
     #[cfg(all(
         feature = "ufs-lab",
         target_os = "android",

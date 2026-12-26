@@ -117,7 +117,7 @@ impl Fd {
     pub fn number(&self) -> i32 {
         self.0
     }
-    fn openat(dir: i32, s: &CString, flags: i32) -> Result<Self> {
+    fn openat(dir: i32, s: &std::ffi::CStr, flags: i32) -> Result<Self> {
         let flags = flags | libc::O_CLOEXEC | libc::O_NOFOLLOW;
         // Linux arm64 overrides O_DIRECTORY and O_NOFOLLOW. LKL uses asm-generic.
         #[cfg(feature = "lkl")]
@@ -140,6 +140,10 @@ impl Fd {
     pub fn root(path: &str) -> Result<Self> {
         let s = CString::new(path).map_err(|_| invalid("bad mount point"))?;
         Self::openat(libc::AT_FDCWD, &s, libc::O_RDONLY | libc::O_DIRECTORY)
+    }
+    #[cfg(feature = "local-recovery")]
+    pub fn reopen(&self) -> Result<Self> {
+        Self::openat(self.0, c".", libc::O_RDONLY | libc::O_DIRECTORY)
     }
     pub fn dir(&self, name: &str) -> Result<Self> {
         Self::openat(
@@ -296,11 +300,7 @@ impl Fd {
         Ok(())
     }
     pub fn names(&self, limit: usize) -> Result<Vec<String>> {
-        let stream = Self::openat(
-            self.0,
-            &CString::new(".").unwrap(),
-            libc::O_RDONLY | libc::O_DIRECTORY,
-        )?;
+        let stream = Self::openat(self.0, c".", libc::O_RDONLY | libc::O_DIRECTORY)?;
         let mut buf = [0u8; 8192];
         let mut names = Vec::new();
         loop {

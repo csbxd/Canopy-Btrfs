@@ -4,10 +4,9 @@
 //! The caller mounts the final selection by name, never by a cached ID.
 use crate::{btrfs::*, sys::*, volume::*};
 use serde_json::{Value, json};
-use std::{
-    fs,
-    io::{ErrorKind, Read, Result, Write},
-};
+#[cfg(not(feature = "lkl"))]
+use std::fs;
+use std::io::{ErrorKind, Read, Result, Write};
 
 const DIRECTORY: &str = ".canopy-recovery";
 const CURRENT: &str = "decision";
@@ -273,6 +272,7 @@ fn save(v: &Volume, plan: &mut Plan, phase: Phase) -> Result<()> {
 // Reject a visible /data, aliases of this filesystem and submounts below its
 // management directory. The caller still needs an exclusive recovery boot:
 // another namespace cannot be excluded by inspecting our own mount table.
+#[cfg(not(feature = "lkl"))]
 fn mount_check(top: &str, data: &str, root: &Fd, inspect: bool) -> Result<bool> {
     let info = fs::read_to_string("/proc/self/mountinfo")?;
     let mut found = 0;
@@ -443,11 +443,12 @@ fn begin(v: &Volume, p: &mut Plan, hook: &mut impl FnMut(&str)) -> Result<&'stat
     }
 }
 
+#[cfg(not(feature = "lkl"))]
 pub(crate) fn run_at(
     top: &str,
     data: &str,
     args: &[&str],
-    mut hook: impl FnMut(&str),
+    hook: impl FnMut(&str),
 ) -> Result<Value> {
     if unsafe { libc::geteuid() } != 0 {
         return err(libc::EPERM);
@@ -463,7 +464,28 @@ pub(crate) fn run_at(
         .try_lock()
         .map_err(|_| bad("another operation holds the management lock"))?;
     let writable = mount_check(top, data, &fd, args == ["status"])?;
-    let v = Volume::open(fd, None, true)?;
+    // Keep the management lock in this scope until the decision completes.
+    apply(Volume::open(fd, None, true)?, writable, args, hook)
+}
+
+// The private LKL process has exactly one disk and one top-level mount.
+// The caller holds the host image lock through final unmount and fdatasync.
+// Never feed a guest descriptor to host mountinfo or flock.
+#[cfg(feature = "local-recovery")]
+pub(crate) fn in_guest(root: &Fd, args: &[&str]) -> Result<Value> {
+    check(
+        root.info()?.id == TOP && root.stat()?.uid == 0 && root.stat()?.mode & 0o022 == 0,
+        "invalid guest management root",
+    )?;
+    apply(
+        Volume::open(root.reopen()?, None, true)?,
+        true,
+        args,
+        |_| {},
+    )
+}
+
+fn apply(v: Volume, writable: bool, args: &[&str], mut hook: impl FnMut(&str)) -> Result<Value> {
     let mut current = decision(&v)?;
     let action = match args {
         ["status"] => "inspect",
@@ -518,6 +540,7 @@ pub(crate) fn run_at(
     Ok(out)
 }
 
+#[cfg(not(feature = "lkl"))]
 pub(crate) fn command(args: &[&str]) -> Result<Option<Value>> {
     const HELP: &str = "Canopy Recovery 0.1.0 · experimental offline Btrfs controller\n\
 Requires exclusive recovery, /data unmounted, top level at /mnt/canopy.\n\
