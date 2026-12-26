@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light">
+<title>Canopy · RMX3701 整卷直挂成本评估</title>
+<style>
+*{box-sizing:border-box}
+:root{--fg:#15372f;--sub:#546962;--g:#075e4b;--bg:#f4f5ef;--paper:#fff;--line:#d7e1d9;--pale:#e4f1e9;--accent:#b24d19;--warm:#fff0dc;--mono:ui-monospace,Consolas,monospace}
+body{margin:0;font:16px/1.62 system-ui,"Noto Sans CJK SC","Microsoft YaHei",sans-serif;font-variant-numeric:tabular-nums;background:var(--bg);color:var(--fg)}
+main,header,footer{width:min(1120px,92vw);margin:auto}header,footer,.row,.between,.logo,.tabs,.fields{display:flex;gap:12px;align-items:center;flex-wrap:wrap}header,footer,.between{justify-content:space-between}header{padding:18px 0;border-bottom:1px solid var(--line)}footer{border-top:1px solid var(--line);padding:17px 0 35px;font-size:14px}.logo{font-size:20px;font-weight:720;letter-spacing:-.5px}.logo span,.muted,.note{color:var(--sub)}.logo span{font-size:14px;font-weight:520;letter-spacing:0}.pill{border-radius:25px;background:var(--warm);color:#8d401c;font-size:13px;font-weight:660;padding:4px 12px}
+h1,h2,h3,p{margin:0}h1,h2,h3{letter-spacing:-.5px;line-height:1.31}h1{font-size:clamp(29px,4vw,45px);margin:10px 0;letter-spacing:-1.1px}h2{font-size:clamp(21px,2.2vw,26px)}h3{font-size:18px}.intro{padding:28px 0 22px}.intro p{color:var(--sub);max-width:925px}.intro strong{color:var(--fg)}.eyebrow{font:650 13px var(--mono);letter-spacing:.5px;color:var(--g)}a{color:var(--g);text-underline-offset:4px}
+section{margin-bottom:28px}.note{font-size:14px;margin-top:12px}.muted{font-size:14px}.box{border:1px solid var(--line);border-radius:17px;background:var(--paper);padding:22px}.calc{display:grid;grid-template-columns:1.2fr 1fr;gap:0;border-radius:20px;overflow:hidden;border:1px solid var(--line);background:white}.result{background:#0e4339;color:#fff;padding:26px;min-width:0;display:flex;flex-direction:column;justify-content:center}.result .muted{color:#c3ded5}.result strong{font-size:clamp(29px,3.9vw,43px);letter-spacing:-1px;line-height:1.4;margin:8px 0 3px}.result b{color:#ade7cc;font-size:18px}.result .note{color:#cae0d8;border-top:1px solid #3c6d5e;padding-top:13px}.controls{padding:22px 24px}.controls .muted{margin-top:14px;display:block}.tabs{gap:7px;margin-top:10px}button,select,input{font:inherit;color:inherit;border-radius:10px;border:1px solid var(--line);background:white;padding:8px 13px;max-width:100%}button,select{cursor:pointer}button{font-size:14px;font-weight:570}button:hover{border-color:var(--g)}button[aria-pressed=true]{background:var(--pale);border-color:#79bba3;color:var(--g)}select{font-size:14px}.fields{margin-top:6px;gap:7px}.fields input{width:145px;font:bold 21px var(--mono);color:var(--g)}.fields small{color:var(--sub)}#reset{color:var(--g);border:0;text-decoration:underline;text-underline-offset:3px}input:focus-visible,button:focus-visible,a:focus-visible,select:focus-visible,summary:focus-visible{outline:3px solid #cc7b36;outline-offset:3px}
+.head{margin-bottom:13px}.task{display:grid;grid-template-columns:minmax(220px,1.1fr) minmax(95px,1fr) 93px 155px;gap:15px;align-items:center;padding:13px 1px;border-top:1px solid var(--line)}.task:first-child{border:0;padding-top:0}.task:last-child{padding-bottom:0}.task span{font-size:14px}.task b{font-size:15px}.task details summary{cursor:pointer;font-size:15px;font-weight:600}.task details p{font-size:13px;line-height:1.5;color:var(--sub);margin-top:6px}.amount{text-align:right}.bar{height:10px;background:#eef2ed;border-radius:8px;overflow:hidden}.bar i{height:100%;display:block;border-radius:8px;background:#92caae}.bar em{display:block;height:100%;border-radius:8px;background:#176e57}.task.hold .bar i{background:#f8d2a5}.task.hold .bar em{background:#c57432}.hold summary{color:#964018}.hold summary:after{content:'暂缓';font-size:11px;background:var(--warm);padding:2px 5px;border-radius:5px;margin-left:6px;white-space:nowrap}.sum{display:grid;grid-template-columns:repeat(3,1fr);margin:14px 0 0;gap:12px}.sum>div{border:1px solid var(--line);border-radius:14px;background:white;padding:14px 18px}.sum .focus{border-color:#539f80;background:#edf8f0}.sum b{display:block;font-size:20px;margin:4px 0 2px}.grid{display:grid;grid-template-columns:1fr 1fr;gap:15px}.grid .box{min-width:0}.grid h3{margin-bottom:9px}.meter{display:flex;gap:2px;border-radius:6px;overflow:hidden;background:var(--bg);height:16px;margin:8px 0}.meter span:nth-child(1){background:#0c6b57}.meter span:nth-child(2){background:#6dbba0}.meter span:nth-child(3){background:#ecac60}.meter span:nth-child(4){background:#c8d3ce}.spaced{margin:17px 0 14px}.minor{font-size:13px;color:var(--sub);overflow-wrap:anywhere}table{width:100%;border-collapse:collapse;font-size:14px;text-align:left}td,th{padding:10px 7px;border-bottom:1px solid var(--line)}th{color:var(--sub);font-weight:550}td:not(:first-child),th:not(:first-child){text-align:center}tr:last-child td{border-bottom:none}td.ok{color:var(--g);font-weight:650}td.no{color:#925025}.path{background:var(--pale);border-radius:9px;font:650 14px/1.65 var(--mono);padding:12px 14px;overflow-wrap:anywhere;color:#164d41;margin:8px 0}.foot{padding-top:12px;margin-top:13px;border-top:1px solid var(--line)}#about{margin:10px 0;color:var(--sub);font-size:14px}.lab{border-left:4px solid #cf8c47;padding-left:16px}
+@media(max-width:860px){.calc{grid-template-columns:1fr 1fr}.controls,.result,.box{padding:18px}.task{grid-template-columns:minmax(180px,1fr) 90px 85px 130px;gap:9px}.sum>div{padding:12px}.sum b{font-size:18px}}
+@media(max-width:710px){.calc,.grid{grid-template-columns:1fr}.controls{padding:17px}.result{padding:19px}.tabs button{font-size:13px;padding:8px 10px}.sum{grid-template-columns:1fr;gap:7px}.sum>div{display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap}.sum b{font-size:16px;margin:0;order:3}.sum .muted{font-size:12px}.task{grid-template-columns:1fr auto;gap:6px 12px}.task details{grid-column:1/3}.task .bar{grid-column:1/3;grid-row:2}.task .amount{font-size:14px}.box{padding:16px}.intro{padding:21px 0 17px}.intro p{font-size:15px}.pill{font-size:12px;padding:4px 9px}header{padding:13px 0}.logo{font-size:18px;gap:7px}.logo span{font-size:12px}.eyebrow{font-size:12px}td,th{padding:9px 3px;font-size:13px}section{margin-bottom:22px}.grid{gap:12px}.between{gap:7px}.note{font-size:13px}.result strong{margin-top:5px}.logo svg{width:32px}.minor{font-size:12px}}
+@media(max-width:380px){.logo span{display:none}.tabs{gap:6px}.tabs button{padding:7px 8px}.sum>div{padding:10px}.sum b{font-size:15px}td,th{font-size:12px}.task details summary{font-size:14px}.controls,.box{padding:13px}}
+</style>
+</head>
+<body>
+<header><div class="logo"><svg width="36" height="36" viewBox="0 0 36 36" aria-hidden="true"><rect width="36" height="36" rx="10" fill="#125044"/><path d="M18 28V14m0 7L9 15m9 10 9-7" fill="none" stroke="#ecfaf1" stroke-linecap="round" stroke-width="2.2"/><path d="M18 17q-7-6 0-12 7 6 0 12M8 12q8 0 8 7-7 0-8-7m12 9q1-8 9-7-1 7-9 7" fill="#a8e5c7"/></svg>Canopy<span> /　工程估算</span></div><span class="pill">真机直挂尚未实现</span></header>
+<main>
+<div class="intro"><div class="eyebrow">RMX3701　/　ANDROID 16　/　5.10.276</div><h1>系统 /data 直挂 Btrfs 要多少投入？</h1><p>仅计算真实系统分区，不含独立镜像或分层方案。当前 ROM 要求的目录策略接口仍缺失。<strong>建议先投入 5–10 人日判断能否保留现有保护，再决定是否继续。</strong></p></div>
+<section>
+<div class="calc">
+<div class="controls"><h3>选择交付目标</h3><div id="tabs" class="tabs"></div>
+<label for="price" class="muted">假设每人日的综合人工成本</label>
+<div class="fields"><input type="number" id="price" min="0" max="100000" step="1" value="2000" inputmode="numeric"><small>元 / 人日</small><button type="button" id="reset">恢复示例</button></div></div>
+<div class="result" aria-live="polite"><span id="stage" class="muted"></span><strong id="money"></strong><b id="time"></b><p class="note" id="caution"></p></div>
+</div>
+<div class="sum" id="totals"></div>
+<p class="note">各目标为累计范围，不能相加。只计新增人工，未计入认证、硬件、实验室、跨机型和后续 OTA 维护。单价用于试算，不代表市场报价。按每人月 20 个工作日计算。</p>
+</section>
+<section><div class="between head"><h2>预算花在哪里</h2><span class="muted">展开查看完成条件</span></div>
+<div class="box" id="breakdown"></div>
+<p class="note">条形长度表示人日，深色到低值，浅色延伸到高值。已有内核驱动、基础工具与试用控制器可复用，未重复计入。暂缓的兼容工作没有从完整目标里扣除。</p></section>
+<section class="grid">
+<div class="box"><h3>哪些 GKI 有这些接口？</h3><select id="branch" aria-label="Android 内核分支"></select><p id="about"></p>
+<table><thead><tr><th>文件系统</th><th>fscrypt</th><th>inlinecrypt</th><th>fs-verity</th></tr></thead><tbody id="hooks"></tbody></table>
+<p class="note">23 个公开 ACK 分支均未发现 Btrfs 的 fscrypt 注册。ext4、F2FS 全部可见。源码标记不能代替硬件验证。选择行中的文件系统名称可查看对应提交的源文件。</p></div>
+<div class="box"><h3>现有补丁能复用多少？</h3><div id="diffs"></div>
+<p class="note">两套各有 43 个提交，均只做逐文件只读检查。条形从左至右为可匹配的原文件、新文件、上下文差异、路径缺失。两套是替代方案，不能累加，也不能把代码行数换算为工时。</p></div>
+</section>
+<section class="box"><div class="between"><h2>真机验收状态</h2><span class="pill">当前为 F2FS</span></div><div id="path" class="path"></div><div id="device" class="muted"></div>
+<div class="foot"><p class="lab">即使清空分区，现有 ROM 仍需建立目录策略。只有真实分区直挂、用户与应用可用之后，才能在这一目标上验证非正常重启和无电脑自动恢复。</p></div></section>
+</main>
+<footer><span>Canopy · 单机型工程评估</span><div class="row"><a href="https://github.com/csbxd/Canopy-Btrfs/blob/main/docs/rmx3701-direct.md">评估依据</a><a href="https://source.android.com/docs/core/architecture/android-kernel-file-system-support">Android 存储要求</a><a href="https://docs.kernel.org/filesystems/fscrypt.html">Linux fscrypt</a></div></footer>
+<script type="application/json" id="evidence">@@DIRECT@@</script>
+<script>
+"use strict";
+const by=id=>document.getElementById(id), {ack,rom,port,effort}=JSON.parse(by("evidence").textContent);
+const el=(tag,text,css)=>{let i=document.createElement(tag);if(text!==undefined)i.textContent=text;if(css)i.className=css;return i;};
+const fmt=n=>n.toLocaleString("zh-CN",{maximumFractionDigits:4}),span=(x,y)=>fmt(x)+"–"+fmt(y);
+const tasks=effort.work,modes=effort.estimates;
+const ranges=mode=>["low","high"].map(k=>tasks.slice(0,mode.subtotal).reduce((a,t)=>a+t[k],0));
+let selected=2;
+const notes=["只判断兼容性与回退条件。若原有保护无法保持，应在这一阶段停止。","以硬件接口兼容为前提，目标包括进系统、用户登录、应用安装和普通重启。","包含首启工作。现有硬件与 ROM 兼容性未证实，不能承诺一定可交付。"];
+function update(){
+ const value=by("price").valueAsNumber,valid=Number.isInteger(value)&&value>=0&&value<=100000;
+ const budget=(low,high)=>!valid?"单价待填写":low*value<10000?span(low*value,high*value)+" 元":span(low*value/10000,high*value/10000)+" 万元";
+ const m=modes[selected],[l,h]=ranges(m);
+ by("stage").textContent=m.name+" · 累计人工";
+ by("money").textContent=budget(l,h);
+ by("time").textContent=span(l,h)+" 人日　/　"+span(l/20,h/20)+" 人月";
+ by("caution").textContent=valid?notes[selected]:"请输入 0 到 100,000 之间的整数单价。";
+ by("totals").replaceChildren();
+ modes.forEach((mode,i)=>{
+  by("tabs").children[i].setAttribute("aria-pressed",String(i===selected));
+  let [lo,hi]=ranges(mode), box=el("div",undefined,i===selected?"focus":"");
+  box.append(el("span",mode.name,"muted"),el("b",budget(lo,hi)),el("span",span(lo,hi)+" 人日","muted"));
+  by("totals").append(box);
+ });
+ let list=by("breakdown");
+ const prev=[...list.querySelectorAll("details")].map(b=>b.open);
+ list.replaceChildren();
+ tasks.slice(0,m.subtotal).forEach((t,i)=>{
+   const row=el("div",undefined,i===1?"task hold":"task"),d=el("details"),bar=el("div",undefined,"bar"),high=el("i"),low=el("em");
+   d.append(el("summary",t.title),el("p",t.exit));d.open=prev[i]===true;
+   high.style.width=t.high+"%";low.style.width=(100*t.low/t.high)+"%";high.append(low);bar.append(high);
+   row.append(d,bar,el("span",span(t.low,t.high)+" 人日"),el("b",budget(t.low,t.high),"amount"));list.append(row)
+ });
+}
+modes.forEach((m,i)=>{let b=el("button",["先判断可行性","首次开机","自动恢复"][i]);b.onclick=()=>{selected=i;update()};by("tabs").append(b)});
+by("price").oninput=update;by("reset").onclick=()=>{by("price").value=effort.illustrative_day_rate;update()};update();
+function compare(){
+ let item=ack[Number(by("branch").value)];by("hooks").replaceChildren();
+ by("about").textContent="Linux "+item.kernel+" · 提交 "+item.commit.slice(0,9);
+ for(const name of ["ext4","f2fs","btrfs"]){
+  const info=item[name],tr=el("tr"),first=el("td"),a=el("a",name);
+  const number=info.fscrypt_registration||info.verity_registration;
+  a.href="https://android.googlesource.com/kernel/common/+/"+item.commit+"/fs/"+name+"/super.c"+(number?"#"+number:"");
+  first.append(a);tr.append(first);
+  for(const key of ["fscrypt_registration","inlinecrypt_option","verity_registration"]){const found=info[key]!==null;tr.append(el("td",found?"可见":"未见",found?"ok":"no"))}
+  by("hooks").append(tr);
+ }
+}
+ack.forEach((b,i)=>{by("branch").append(new Option(b.branch,i));if(b.branch==="android12-5.10")by("branch").value=String(i);});
+by("branch").onchange=compare;compare();
+for(const row of port){
+ const div=el("div",undefined,"spaced"),bar=el("div",undefined,"meter");
+ for(const k of ["clean_existing","new","context_changed","path_missing"]){let s=el("span");s.style.flex=String(row[k]);bar.append(s);}
+ div.append(el("div",row.series+"　·　"+row.files+" 个文件","label"),bar,el("div","原文件匹配 "+row.clean_existing+"　新增 "+row.new+"　上下文差异 "+row.context_changed+"　缺路径 "+row.path_missing,"minor"));by("diffs").append(div);
+}
+by("path").textContent=rom.physical_node+" → "+rom.system_views.init.block+" → F2FS → /data";
+by("device").textContent="init、vold、system_server、zygote64 的观察结果一致。厂商挂载表只有 "+rom.fstab.total_data_entries+" 条 /data 记录。系统启动脚本有 "+rom.boot.required_directories+" 处目录创建指令要求强制策略。";
+</script>
+</body>
+</html>

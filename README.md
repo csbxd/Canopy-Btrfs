@@ -6,6 +6,12 @@ Canopy 是一款面向 ARM64 Android 10 及以上设备的开源应用。默认�
 
 [整卷接管研究](docs/userdata.md) · [下载 APK](https://github.com/csbxd/Canopy-Btrfs/releases/download/v0.4.0/Canopy-0.4.0-arm64-v8a.apk) · [完整源码与校验](https://github.com/csbxd/Canopy-Btrfs/releases/tag/v0.4.0) · [离线报告](https://github.com/csbxd/Canopy-Btrfs/releases/download/v0.4.0/Canopy-GKI.html) · [使用与构建](app/README.md) · [Android 设备测试](evidence/device/app.md) · [内核实验](kernel/README.md) · [应用 UID 回归测试](tests/android/README.md)
 
+### RMX3701 系统 /data 直挂评估
+
+[工作量与决策条件](docs/rmx3701-direct.md) · [实际系统挂载记录](evidence/direct/rmx3701.json) · [23 条 ACK 分支的文件系统接口](evidence/direct/ack-interfaces.json) · [逐文件适配检查](evidence/direct/port-surface.json)
+
+当前手机已具备 Btrfs 驱动。四个系统进程看到的真实 /data 均为 F2FS。保留现有 Android 保护要求时，没有在本次核对的 GKI 源码里找到能直接满足此机型的现成 Btrfs 实现。请勿将下方独立卷成绩当成系统分区已经接管。
+
 ### RMX3701 机内自动恢复
 
 [恢复实验 App 与原生模块](https://github.com/csbxd/Canopy-Btrfs/releases/tag/power-v0.1.0) · [使用与复现](power/README.md) · [四次非正常重启的记录](evidence/device/rmx3701-autonomous.json)

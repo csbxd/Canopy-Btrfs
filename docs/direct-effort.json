@@ -1,0 +1,22 @@
+{
+  "schema": 1,
+  "currency": "CNY",
+  "illustrative_day_rate": 2000,
+  "workdays_per_person_month": 20,
+  "assumptions": "单台 RMX3701，当前 Android 16 固件及厂商 5.10.276 内核，保留现行保护。只接受系统 /data 直挂。人日是工程判断，不是从改动行数换算或费用承诺。",
+  "work": [
+    {"group":"gate","title":"关键可行性判断","low":5,"high":10,"exit":"核实可交付的 ROM 构建与回退途径，判断原有硬件策略和数据布局能否兼容。证据不足时停止。"},
+    {"group":"boot","title":"文件级加密与硬件接口兼容","low":45,"high":100,"exit":"原有目录策略、硬件选项、多用户生命周期与快照语义同时成立。此项目前暂缓。"},
+    {"group":"boot","title":"5.10 内核及厂商模块兼容","low":10,"high":20,"exit":"补齐必要的文件验证接口，保留模块 ABI 和屏幕修复功能。此处不重复计算已完成的基础驱动。"},
+    {"group":"boot","title":"ROM 挂载、检查与恢复入口","low":15,"high":30,"exit":"真实 fstab、fs_mgr、vold 和 recovery 协调工作。错误时停止，不能回退到会误格式化的路径。"},
+    {"group":"boot","title":"真实分区首启和基本可用性","low":5,"high":15,"exit":"四个系统进程的 /data 指向同一真实 Btrfs，系统能启动、登录、安装应用并正常重启。"},
+    {"group":"recovery","title":"持久选择与中断恢复","low":15,"high":35,"exit":"保留最新已提交数据，试用失败自动回退，回退再次中断仍可恢复。无需电脑转交现场。"},
+    {"group":"recovery","title":"配额、文件名和存储行为","low":15,"high":35,"exit":"完善应用空间统计、项目配额、大小写行为和多用户存储。首启必须满足的条件提前到首启阶段。"},
+    {"group":"recovery","title":"真机可靠性与更新回归","low":25,"high":50,"exit":"对真实分区做非正常重启、低空间、数据校验、更新检查点和救援回退验证。"}
+  ],
+  "estimates": [
+    {"id":"gate","name":"先判断可行性","subtotal":1},
+    {"id":"boot","name":"首次完整开机","subtotal":5},
+    {"id":"recovery","name":"机内自动恢复","subtotal":8}
+  ]
+}
