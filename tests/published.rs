@@ -1549,3 +1549,70 @@ fn the_same_fault_images_are_accounted_for_in_offline_and_phone_trials() {
         assert_eq!(previous, "returned");
     }
 }
+
+#[test]
+fn every_successive_restart_checks_the_last_commit_not_just_a_constant_fixture() {
+    let cycle = json("recovery/consecutive.json");
+    let rounds = cycle["interruptions"].as_array().unwrap();
+    let reference = cycle["runs"][0]["native_btrfs"]["app"]["private_after_sha256"]
+        .as_str()
+        .unwrap();
+    let hashes = ["66", "612", "618"]
+        .map(|v| json(&format!("recovery/ack-{v}.json"))["kernel_sha256"].clone());
+    assert_eq!(rounds.len(), 12);
+    assert_eq!(cycle["notreelog"], true);
+    assert_eq!(cycle["host_snapshot"], false);
+    assert_eq!(cycle["disk_files"], 1);
+    assert_eq!(cycle["physical_power_loss_tested"], false);
+    let mut previous = 1;
+    for (i, stop) in rounds.iter().enumerate() {
+        assert_eq!(stop["kernel_sha256"], hashes[(i + 1) % 3]);
+        assert_eq!(stop["private_image_sha256"], reference);
+        assert_eq!(stop["qemu_sigkill"], true);
+        assert_eq!(stop["framework"]["user0"], "RUNNING_UNLOCKED");
+        assert_eq!(stop["wal"]["writer_generation"], 99);
+        assert_eq!(stop["wal"]["reader_generation"], i + 2);
+        let mode = &stop["userdata_cache"];
+        assert_eq!(
+            mode["model"],
+            if i % 2 == 0 {
+                "lose_unflushed"
+            } else {
+                "persist_alternate_pages"
+            }
+        );
+        assert!(mode["lost_sector_bytes"].as_u64().unwrap() > 0);
+        assert_eq!(mode["flush_acknowledged_at_cut"], false);
+        if i > 0 {
+            assert_eq!(stop["sqlite_recovery"]["committed_generation"], previous);
+            assert_eq!(stop["sqlite_recovery"]["integrity_check"], "ok");
+            assert_eq!(stop["sqlite_recovery"]["verified_rows"], 256);
+        }
+        previous += 1;
+    }
+    let boots = cycle["runs"].as_array().unwrap();
+    assert_eq!(boots.len(), 5);
+    assert_eq!(boots[1]["sqlite_recovery"]["committed_generation"], 13);
+    assert_eq!(boots[1]["sqlite_recovery"]["verified_rows"], 256);
+    for (i, (version, method)) in [
+        (1, "Zstd"),
+        (13, "LZO"),
+        (13, "LZO"),
+        (3, "Zlib"),
+        (13, "LZO"),
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        assert_eq!(boots[i]["clean_shutdown"], true);
+        assert_eq!(boots[i]["wal"]["generation_after"], version);
+        assert_eq!(
+            boots[i]["native_btrfs"]["app"]["private_policy_after"],
+            method
+        );
+        assert_eq!(
+            boots[i]["native_btrfs"]["app"]["apk_sha256"],
+            json("device/rmx3701-app-v4.json")["apk_sha256"]
+        );
+    }
+}

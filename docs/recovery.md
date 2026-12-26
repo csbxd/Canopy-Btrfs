@@ -85,3 +85,18 @@ cargo run --locked --example avd -- --trial-recovery branch SDK.zip build/one-sh
   build/desktop/obj Canopy-0.4.0-arm64-v8a.apk \
   target/aarch64-unknown-linux-musl/release/canopy
 ```
+
+## 同一份 Android userdata 连续中断 12 次
+
+[逐轮结果](../evidence/recovery/consecutive.json)把两种未刷盘故障交替注入同一份数据盘。三个内核使用相同的 Android 16 用户空间，从 6.6 开始，按 6.12 → 6.18 → 6.6 的顺序重复四遍。每个内核都经历两次丢弃全部未刷盘扇区和两次部分落盘。启动时先核对上一次的 SQLite 提交，再允许写入下一版。下一笔操作把所有行改成 99，但在提交前中断。应用本身使用正式的 0.4.0 APK。
+
+- 从版本一开始，实际提交版本二至十三。12 次重启都读到了上次最新提交的版本，每次核对主键、256 行内容和完整性检查结果。没有把 99 当作有效版本。未从主机副本恢复。
+- 中断的 12 轮都核对应用 512 MiB 私有卷仍与首次操作后相同。完成第十二次恢复后，用原卷写入 LZO 设置。切到最初的快照克隆可读到数据库版本一和 Zstd，独立改为版本三和 Zlib。切回原卷仍为版本十三和 LZO。
+- 共启动 17 次，包括 12 次受控中断和 5 次正常关机。该流程测量已知测试写入的恢复，不保证其他并发服务、任意应用或真实手机断电时都能恢复。
+
+```bash
+cargo run --locked --example avd -- --cache-cycle branch SDK.zip build/cache-cycle \
+  build/ack15-native/obj Canopy-0.4.0-arm64-v8a.apk \
+  target/aarch64-unknown-linux-musl/release/canopy \
+  build/ack16-native/obj build/desktop/obj
+```

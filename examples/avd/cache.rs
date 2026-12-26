@@ -23,7 +23,7 @@ const LIMIT: usize = 32 << 20;
 const RUNNING: u8 = 0;
 const ARMED: u8 = 1;
 const RELEASE: u8 = 2;
-const SOCKET: &str = "interrupted/userdata.sock";
+const SOCKET: &str = "userdata-cache.sock";
 const OPTION_MAGIC: u64 = 0x49484156454f5054;
 const REPLY_MAGIC: u64 = 0x0003e889045565a9;
 const FLAGS: u16 = 1 | 4 | 8; // HAS_FLAGS, SEND_FLUSH, SEND_FUA
@@ -318,7 +318,7 @@ pub struct Cache {
 }
 impl Cache {
     pub fn start(stage: &str, image: &str) -> Result<Option<Self>> {
-        if stage != "interrupted" || !Path::new("cache.enabled").is_file() {
+        if wal::round(stage).is_none() || !Path::new("cache.enabled").is_file() {
             return Ok(None);
         }
         require(
@@ -328,6 +328,13 @@ impl Cache {
             "wrong cache experiment",
         )?;
         let mode = match fs::read_to_string("cache.enabled")?.as_str() {
+            "alternate" if wal::cycling() => {
+                if wal::round(stage).unwrap().is_multiple_of(2) {
+                    Failure::Partial
+                } else {
+                    Failure::Lost
+                }
+            }
             "all" => Failure::Lost,
             "partial" => Failure::Partial,
             _ => return Err(io::Error::other("unknown cache model")),

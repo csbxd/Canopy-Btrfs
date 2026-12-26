@@ -5,7 +5,39 @@ use super::*;
 
 const DIR: &str = "/data/local/tmp/canopy-wal";
 const CREATE: &str = "CREATE TABLE sample(i INTEGER PRIMARY KEY, gen INTEGER NOT NULL, body TEXT NOT NULL); WITH RECURSIVE n(i) AS (VALUES(1) UNION ALL SELECT i+1 FROM n WHERE i<256) INSERT INTO sample SELECT i,1,printf('%04096d',i+10000) FROM n;";
-const ALTER: &str = "UPDATE sample SET gen=2,body=printf('%04096d',i+20000);";
+pub const CYCLES: u32 = 12;
+
+pub fn round(stage: &str) -> Option<u32> {
+    if stage == "interrupted" {
+        return Some(1);
+    }
+    let n: u32 = stage.strip_prefix("cut-")?.parse().ok()?;
+    ((1..=CYCLES).contains(&n) && stage == format!("cut-{n:02}")).then_some(n)
+}
+pub fn cycling() -> bool {
+    Path::new("repeated.enabled").is_file()
+}
+fn original_generation() -> u32 {
+    if cycling() { CYCLES + 1 } else { 2 }
+}
+
+pub fn previous(stage: &str) -> Option<u32> {
+    if !interrupt_test() {
+        return None;
+    }
+    if stage == "update" {
+        return Some(original_generation());
+    }
+    round(stage).filter(|n| *n > 1)
+}
+
+fn work_for(generation: u32) -> String {
+    if generation == 1 {
+        DIR.to_owned()
+    } else {
+        format!("/data/local/tmp/canopy-wal-{generation}")
+    }
+}
 const START: &str = r#"mkdir -m 700 @WORK@ && cd @WORK@ && (
   (
     {
@@ -91,12 +123,14 @@ fn signal(s: &mut UnixStream, work: &str, file: &str) -> Result<()> {
     )
 }
 
-fn keep_open(s: &mut UnixStream, updating: bool) -> Result<Value> {
-    let work = if updating { SECOND } else { DIR };
-    let generation = if updating { 2 } else { 1 };
+fn keep_open(s: &mut UnixStream, generation: u32) -> Result<Value> {
+    let work = &work_for(generation);
+    let updating = generation > 1;
     if updating {
-        check_rows(s, 1)?;
+        check_rows(s, generation - 1)?;
     }
+    let update =
+        format!("UPDATE sample SET gen={generation},body=printf('%04096d',i+{generation}*10000);");
     // Submit one line so the console cannot split the command at a prompt.
     let script = START
         .lines()
@@ -105,7 +139,7 @@ fn keep_open(s: &mut UnixStream, updating: bool) -> Result<Value> {
         .join(" ")
         .replace("@WORK@", work)
         .replace("@GEN@", &generation.to_string())
-        .replace("@COMMIT@", if updating { ALTER } else { CREATE });
+        .replace("@COMMIT@", if updating { &update } else { CREATE });
     let reply = exchange(s, &script)?;
     require(reply == "STARTED", &format!("SQLite test: {reply}"))?;
     wait(s, work, "committed", "wal\n2\n0\n256")?;
@@ -134,12 +168,16 @@ fn keep_open(s: &mut UnixStream, updating: bool) -> Result<Value> {
 }
 
 pub fn before(s: &mut UnixStream, stage: &str) -> Result<Value> {
+    if let Some(n) = round(stage)
+        && interrupt_test()
+    {
+        return keep_open(s, n + 1);
+    }
     let (current, change) = match stage {
-        "first" => return keep_open(s, false),
-        "interrupted" if interrupt_test() => return keep_open(s, true),
-        "update" if interrupt_test() => (2, None),
+        "first" => return keep_open(s, 1),
+        "update" if interrupt_test() => (original_generation(), None),
         "update" => (1, Some(2)),
-        "prepare" | "retry" | "verify" => (2, None),
+        "prepare" | "retry" | "verify" => (original_generation(), None),
         "trial" => (1, Some(3)),
         _ => return Err(io::Error::other("unexpected SQLite test stage")),
     };
@@ -213,28 +251,25 @@ pub fn verify(rows: [&Value; 5]) -> Result<()> {
     Ok(())
 }
 
-// Handshake files for the second writer are separate. Both transactions are
-// applied to the same database, outside the initial read-only snapshot.
-const SECOND: &str = "/data/local/tmp/canopy-wal-second";
-
 pub fn interrupt_test() -> bool {
     enabled() && Path::new("interrupt.enabled").is_file()
 }
 
 pub fn interrupt(mut vm: Vm, mut shell: UnixStream, mut record: Value) -> Result<Value> {
     use std::os::unix::process::ExitStatusExt;
-    let dir = "interrupted";
+    let dir = record["name"].as_str().unwrap_or("").to_owned();
+    let generation = round(&dir).ok_or_else(|| io::Error::other("wrong interruption name"))? + 1;
+    let work = work_for(generation);
     require(
         interrupt_test()
-            && record["name"] == dir
             && record["fs"] == "btrfs"
-            && record["wal"]["reader_generation"] == 2
+            && record["wal"]["reader_generation"] == generation
             && record["wal"]["writer_generation"] == 99,
         "unexpected interruption target",
     )?;
     let reply = exchange(
         &mut shell,
-        &format!("cd {SECOND} && test ! -e finish && test ! -e exited && cat uncommitted"),
+        &format!("cd {work} && test ! -e finish && test ! -e exited && cat uncommitted"),
     )?;
     require(
         reply == "256",
@@ -247,7 +282,7 @@ pub fn interrupt(mut vm: Vm, mut shell: UnixStream, mut record: Value) -> Result
     // external PID, no guest sync, filesystem unmount or shutdown request.
     vm.0.kill()?;
     let status = vm.0.wait()?;
-    let trace = log(dir)?;
+    let trace = log(&dir)?;
     require(
         status.signal() == Some(9)
             && has_init(&trace)
@@ -266,14 +301,30 @@ pub fn interrupt(mut vm: Vm, mut shell: UnixStream, mut record: Value) -> Result
     Ok(record)
 }
 
-pub fn reopen(s: &mut UnixStream) -> Result<Value> {
+pub fn reopen(s: &mut UnixStream, generation: u32) -> Result<Value> {
     // SQLite might checkpoint on closing the last connection. Measure first,
     // then check committed rows before the test harness writes its new marker.
     let bytes = db_size(s, "-wal")?;
     let wal = digest(&guest(s, &format!("sha256sum {DIR}/sample.db-wal"))?)?;
-    check_rows(s, 2)?;
+    check_rows(s, generation)?;
     Ok(
         json!({"wal_bytes_before_open":bytes,"wal_sha256_before_open":wal,
-    "committed_generation":2,"verified_rows":256,"integrity_check":"ok","saw_pending_generation":false}),
+    "committed_generation":generation,"verified_rows":256,"integrity_check":"ok","saw_pending_generation":false}),
     )
+}
+
+#[test]
+fn cycle_names_are_fixed_and_bounded() {
+    assert_eq!(round("cut-12"), Some(12));
+    assert_eq!(round("interrupted"), Some(1));
+    for bad in [
+        "cut-13",
+        "cut-00",
+        "cut-1",
+        "cut-+1",
+        "cut-1/",
+        "../../cut-01",
+    ] {
+        assert_eq!(round(bad), None);
+    }
 }

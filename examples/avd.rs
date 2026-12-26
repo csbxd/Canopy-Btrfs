@@ -434,8 +434,8 @@ fn stage(
                 return oneshot::early(&mut shell, fields[3]);
             }
         }
-        let recovery = if wal::interrupt_test() && name == "update" {
-            Some(wal::reopen(&mut shell)?)
+        let recovery = if let Some(version) = wal::previous(name) {
+            Some(wal::reopen(&mut shell, version)?)
         } else {
             None
         };
@@ -493,7 +493,7 @@ fn stage(
         } else {
             None
         };
-        let native = if fs_type == "btrfs" && name != "interrupted" {
+        let native = if fs_type == "btrfs" && wal::round(name).is_none() {
             Some(direct::check(&mut shell, name, &kernel, fields[3])?)
         } else {
             None
@@ -522,6 +522,14 @@ fn stage(
         }
         if let Some(test) = recovery {
             row["sqlite_recovery"] = test;
+            require(
+                !log(name)?.contains("start tree-log replay")
+                    || Path::new("treelog-control.enabled").is_file(),
+                "unexpected Btrfs tree log replay in full commit mode",
+            )?;
+        }
+        if wal::cycling() && wal::round(name).is_some() {
+            row["private_image_sha256"] = json!(app::private_hash(&mut shell)?);
         }
         if let Some(test) = wal_record {
             row["wal"] = test;
@@ -534,7 +542,7 @@ fn stage(
     if oneshot::enabled() && matches!(name, "early" | "trial") && result.is_ok() {
         return oneshot::cut(vm, name, result?);
     }
-    if wal::interrupt_test() && name == "interrupted" && result.is_ok() {
+    if wal::interrupt_test() && wal::round(name).is_some() && result.is_ok() {
         return wal::interrupt(vm, shell, result?);
     }
     let clean = shutdown(name, &mut vm, &mut shell);
@@ -550,7 +558,30 @@ fn stage(
 fn native_matrix() -> Result<Value> {
     let disk = "active/userdata.raw";
     let initial = stage("first", disk, "btrfs", None, Some("one"))?;
-    let extra = if wal::interrupt_test() {
+    let mut cycles = Vec::new();
+    let extra = if wal::cycling() {
+        for number in 1..=wal::CYCLES {
+            let row = stage(
+                &format!("cut-{number:02}"),
+                disk,
+                "btrfs",
+                Some(FIRST),
+                None,
+            )?;
+            require(
+                row["qemu_sigkill"] == true
+                    && row["userdata_cache"]["lost_sector_bytes"]
+                        .as_u64()
+                        .unwrap_or(0)
+                        > 0
+                    && row["private_image_sha256"]
+                        == initial["native_btrfs"]["app"]["private_after_sha256"],
+                "unexpected result during consecutive restarts",
+            )?;
+            cycles.push(row);
+        }
+        None
+    } else if wal::interrupt_test() {
         Some(stage("interrupted", disk, "btrfs", Some(FIRST), None)?)
     } else {
         None
@@ -583,6 +614,11 @@ fn native_matrix() -> Result<Value> {
     let mut report = json!({"host_snapshot":false,"metadata_in_snapshot":false,"disk_files":1,
         "sdk_archive_sha256":SDK,"hardware_wrapped_key_tested":false,
         "full_android_boot_required":false,"virtual_device":true,"runs":[initial,updated,prepared,trial,original]});
+    if !cycles.is_empty() {
+        report["interruptions"] = json!(cycles);
+        report["physical_power_loss_tested"] = json!(false);
+        report["notreelog"] = json!(true);
+    }
     if let Some(interrupted) = extra {
         let full = !Path::new("treelog-control.enabled").is_file();
         let replay = log("update")?.contains("start tree-log replay");
@@ -637,14 +673,16 @@ fn matrix(fs_type: &str) -> Result<Value> {
 }
 fn main() -> Result<()> {
     let mut args: Vec<_> = env::args_os().skip(1).collect();
-    let roundtrip = args.first().is_some_and(|v| v == "--roundtrip");
+    let repeated = args.first().is_some_and(|v| v == "--cache-cycle");
+    let roundtrip = repeated || args.first().is_some_and(|v| v == "--roundtrip");
     let trial_test = args.first().is_some_and(|v| v == "--trial-recovery");
     let app = roundtrip || trial_test || args.first().is_some_and(|v| v == "--app");
     let users = args.first().is_some_and(|v| v == "--users");
     let legacy = args.first().is_some_and(|v| v == "--wal-treelog-control");
     let loss = args.first().is_some_and(|v| v == "--cache-loss");
     let partial = args.first().is_some_and(|v| v == "--cache-partial");
-    let cut = loss
+    let cut = repeated
+        || loss
         || partial
         || legacy
         || args
@@ -727,6 +765,10 @@ fn main() -> Result<()> {
     }
     if users {
         fs::write("users.enabled", b"exercise secondary user")?;
+    }
+    if repeated {
+        fs::write("repeated.enabled", b"twelve consecutive hard stops")?;
+        fs::write("cache.enabled", b"alternate")?;
     }
     if loss || partial {
         fs::write("cache.enabled", if loss { "all" } else { "partial" })?;

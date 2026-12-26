@@ -133,7 +133,7 @@ fn focus_alone_cannot_confirm_a_dialog() {
         assert!(!drawn(COMPONENT, &two.replacen(state, "unknown", 1), true));
     }
 }
-fn private_hash(s: &mut UnixStream) -> Result<String> {
+pub(super) fn private_hash(s: &mut UnixStream) -> Result<String> {
     // No user-specified path, no other application and no ADB device.
     let record = direct::admin(
         s,

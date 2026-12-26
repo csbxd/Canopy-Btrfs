@@ -53,6 +53,9 @@ pub fn prepare(extra: &[PathBuf]) -> Result<()> {
 }
 
 fn slot(stage: &str) -> Result<usize> {
+    if let Some(index) = wal::round(stage) {
+        return Ok(index as usize % RELEASES.len());
+    }
     match stage {
         "first" | "trial" => Ok(0),
         "update" => Ok(1),
@@ -85,6 +88,25 @@ pub fn report(result: &mut Value) -> Result<()> {
         row["kernel_sha256"] = json!(kernel);
     }
     require(digests.len() == 3, "expected three distinct kernels")?;
+    if wal::cycling() {
+        let cuts = result["interruptions"]
+            .as_array_mut()
+            .ok_or_else(|| io::Error::other("missing repeated interruptions"))?;
+        require(
+            cuts.len() == wal::CYCLES as usize,
+            "incomplete interruption series",
+        )?;
+        for row in cuts {
+            let name = row["name"]
+                .as_str()
+                .ok_or_else(|| io::Error::other("cycle name"))?;
+            let expected = slot(name)?;
+            require(row["kernel"] == RELEASES[expected], "wrong recovery kernel")?;
+            let known = sha(&PathBuf::from(image(name)?).join("kernel"))?;
+            require(digests.contains(&known), "unrecognized interrupted kernel")?;
+            row["kernel_sha256"] = json!(known);
+        }
+    }
     result["same_system_and_vendor"] = json!(true);
     result["hardware_ota_tested"] = json!(false);
     result["kernel_round_trip"] = json!(true);
