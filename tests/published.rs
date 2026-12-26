@@ -1170,3 +1170,63 @@ fn distinguish_old_tree_log_failure_and_full_commit_control() {
     assert_eq!(before["separate_copy"]["open_errno"], 2);
     check_wal_restart(&full, false);
 }
+
+#[test]
+fn continuity_reopens_one_image_across_all_versioned_acks() {
+    let controls = json("ack-audit.json");
+    let branches = controls.as_array().unwrap();
+    let mut hashes = BTreeSet::new();
+    for (profile, n) in [("nine-ack", 9), ("5.4", 1), ("5.10", 1)] {
+        let t = json(&format!("continuity/{profile}.json"));
+        assert_eq!(t["kernel_count"], n);
+        assert_eq!(t["fresh_image_bytes"], 512 << 20);
+        for field in [
+            "android_framework",
+            "physical_device",
+            "power_loss_simulated",
+        ] {
+            assert_eq!(t[field], false);
+        }
+        assert_eq!(t["synthetic"], true);
+        assert_eq!(t["same_userdata_image"], true);
+        let rows = t["runs"].as_array().unwrap();
+        assert_eq!(rows.len(), 12);
+        let sequence = [0, 1, 2, 3, 4, 5, 6, 7, 8, 8, 0, 8];
+        let ids = [256, 256, 256, 258, 256, 258, 258, 256, 258, 258, 258, 258];
+        for (i, row) in rows.iter().enumerate() {
+            let branch = if n == 9 {
+                sequence[i]
+            } else {
+                usize::from(profile == "5.10")
+            };
+            let reference = &branches[branch];
+            assert!(
+                row["kernel"]
+                    .as_str()
+                    .unwrap()
+                    .starts_with(reference["version"].as_str().unwrap())
+            );
+            if n == 9 {
+                assert_eq!(row["branch"], reference["branch"]);
+                hashes.insert(row["image_sha256"].as_str().unwrap().to_owned());
+            }
+            assert_eq!(row["active_id"], ids[i]);
+            assert_eq!(row["snapshot_id"], 257);
+            assert_eq!(row["verified_snapshot_version"], 1);
+            assert_eq!(row["snapshot_kept"], true);
+            assert_eq!(row["snapshot_readonly"], true);
+            assert_eq!(row["qemu_interrupted"], matches!(i, 2 | 3 | 6 | 9));
+            assert_eq!(row["automatic_rollback"], matches!(i, 4 | 7));
+            assert_eq!(row["offline_check"], true);
+            assert_eq!(
+                row["verified_version"].as_u64().unwrap_or_default(),
+                [1, 2, 0, 0, 2, 0, 3, 2, 0, 3, 3, 3][i]
+            );
+            if i > 0 {
+                assert_eq!(row["at_boot"], rows[i - 1]["phase"]);
+            }
+        }
+        assert_eq!(rows[11]["phase"], "accepted");
+    }
+    assert_eq!(hashes.len(), 9);
+}

@@ -45,6 +45,10 @@ if [[ ! -e "$out/.config" ]]; then
     else
         "${conf[@]}" -d ARM64_16K_PAGES -e ARM64_4K_PAGES
     fi
+    if [[ ${CANOPY_DATA_DISK:-0} == 1 ]];then
+        # One ordinary Btrfs image carried across multiple cold boots.
+        "${conf[@]}" -e VIRTIO_MMIO -e VIRTIO_BLK
+    fi
     if [[ -n "${CANOPY_EXPERIMENT:-}" ]];then
         case "$CANOPY_EXPERIMENT" in
             dw-base|dw-android-control|gk-android-control) test ! -e "$src/fs/btrfs/fscrypt.c";;
@@ -98,6 +102,10 @@ fi
 if [[ "${CANOPY_EXPERIMENT:-}" == *-android* && ${CANOPY_FULL_ANDROID:-0} == 1 ]];then
     if [[ "$CANOPY_EXPERIMENT" == dw-* ]];then grep -qx CONFIG_RUST=y "$out/.config";fi
     grep -qx CONFIG_ASHMEM=y "$out/.config"
+fi
+if [[ ${CANOPY_DATA_DISK:-0} == 1 ]];then
+    grep -qx CONFIG_VIRTIO_MMIO=y "$out/.config"
+    grep -qx CONFIG_VIRTIO_BLK=y "$out/.config"
 fi
 make "${opts[@]}" Image
 if [[ "${CANOPY_EXPERIMENT:-}" = dw-* || "${CANOPY_EXPERIMENT:-}" = gk-* ]];then

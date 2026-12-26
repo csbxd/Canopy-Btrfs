@@ -491,6 +491,10 @@ pub fn init() -> ! {
         if !Path::new("/canopy-guest").is_file() {
             return err(libc::EPERM);
         }
+        #[cfg(not(feature = "embedded"))]
+        if Path::new("/lab/continuity").is_file() {
+            return crate::continuity::run();
+        }
         if Path::new("/lab/experimental-v7").exists() {
             return crate::layer::native_experiment();
         }

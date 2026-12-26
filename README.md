@@ -12,6 +12,8 @@ Canopy 是一款 ARM64 Android 应用，也是一个可复现的存储实验项�
 
 **虚拟整卷进展**　[Android 16 虚拟产品](experimental/android/README.md)已在 [Android 15 ACK 6.6.165](experimental/android/ack15/README.md)、[Android 16 ACK 6.12.122](experimental/android/ack16/README.md) 和 Android 17 ACK 6.18.39 三个定制内核上把 Btrfs 直接挂到 `/data`。[五次完整冷启动](evidence/android/desktop-app-v3.json)使用同一份 userdata，从原生快照的可写克隆启动后切回原卷。每次都进入桌面，用户 0 的凭据加密存储可用，关机时正常卸载。[F2FS 分层对照](evidence/android/desktop-f2fs-v2.json)也通过五轮。测试用户无锁屏密码。后台第二用户完成了解锁和启停，[前台切换](evidence/android/foreground.json)在两种配置上均触发图形服务故障。未验证手机硬件封装密钥、凭据变更或 OTA。
 
+**离线切换和中断回退**　[一份测试盘跨九条 ACK 分支](docs/continuity.md)，覆盖 5.4 到 6.18。12 轮启动含四次受控中断，未提交时切回旧卷，提交后 5.4 和 6.18 均读到新版。另有两组单内核对照。该项使用独立 Linux 测试环境，不含 Android 框架。
+
 **跨内核恢复**　[同一份加密 userdata 的五次启动](evidence/android/roundtrip.json)依次使用 6.6、6.12、6.18、6.6、6.18。在 6.18 从快照建立克隆后，6.6 用它读回了旧的 Zstd 设置。克隆改为 Zlib 后，切回原卷仍是 LZO。每次启动应用前都核对了对应的 512 MiB 镜像摘要。详见[步骤和范围](experimental/android/README.md#同一份-userdata-在三个内核间往返)。
 
 **5.10 至 6.18 的分层方案**　[六代内核的八条 ACK 分支](experimental/android/README.md#旧版-ack-上的-android-16-分层对照)都完成了五轮 Android 16 桌面启动。Android 在虚拟机中挂载加密 F2FS，主机在关机后用 Btrfs 创建整份磁盘文件的快照。与 RMX3701 版本号相同的 [5.10.276 还通过了正式 APK 和应用数据恢复测试](evidence/android/android12-5.10-f2fs-app.json)。真机有额外的硬件封装要求。

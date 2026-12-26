@@ -2,6 +2,8 @@
 #[cfg(all(feature = "guest", not(feature = "lkl"), not(feature = "embedded")))]
 mod avd_branch;
 mod btrfs;
+#[cfg(all(feature = "guest", not(feature = "lkl"), not(feature = "embedded")))]
+mod continuity;
 mod health;
 #[cfg(not(feature = "lkl"))]
 mod lab;
