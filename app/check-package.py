@@ -6,6 +6,10 @@ import sys
 import zipfile
 
 libs = {"lib/arm64-v8a/libcanopy_" + kind + ".so" for kind in ("kernel", "vault")}
+if sys.argv[2:] == ["power"]:
+    libs = {"lib/arm64-v8a/libcanopy_power.so"}
+elif sys.argv[2:]:
+    raise SystemExit("unknown APK variant")
 patterns = [
     b"/home/", b"/Users/", b"/root/.cargo/", b"/Documents/Codex/",
     b"BEGIN PRIVATE KEY", b"BEGIN RSA PRIVATE KEY", b"BEGIN EC PRIVATE KEY",
@@ -23,6 +27,6 @@ with zipfile.ZipFile(sys.argv[1]) as archive:
         data = archive.read(name)
         if any(p in data for p in patterns):
             raise SystemExit(f"Unmapped local build metadata or sensitive input in {name}")
-        if name.endswith("_vault.so") and b"(canopy@android)" not in data:
+        if name.endswith(("_vault.so", "_power.so")) and b"(canopy@android)" not in data:
             raise SystemExit("Unexpected LKL build identity")
 print("APK file list and local metadata checks passed")

@@ -1,0 +1,7 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    package="io.github.csbxd.canopy.power.qa" android:versionCode="1" android:versionName="0.1.0">
+    <uses-sdk android:minSdkVersion="29" android:targetSdkVersion="36"/>
+    <application android:label="Canopy 本地恢复测试驱动" android:allowBackup="false"/>
+    <instrumentation android:name="io.github.csbxd.canopy.power.Probe"
+        android:targetPackage="io.github.csbxd.canopy.power" />
+</manifest>

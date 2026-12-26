@@ -263,14 +263,61 @@ pub(super) fn command(args: &[&str]) -> Result<Value> {
         owned(&src)?;
         let mut data = Vec::new();
         src.take(sparse::ROOM as u64 + 1).read_to_end(&mut data)?;
-        let raw = new_file("new.raw")?;
-        sparse::unpack(&data, &raw)?;
+        let (raw, resume) = match new_file("new.raw") {
+            Ok(f) => {
+                sparse::unpack(&data, &f).ctx("seed expansion")?;
+                (f, false)
+            }
+            Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => {
+                // A prior interruption may have left a complete but unpublished
+                // disk. Resume only the matching seed. Never overwrite it.
+                let f = File::options()
+                    .read(true)
+                    .write(true)
+                    .custom_flags(libc::O_NOFOLLOW | libc::O_NONBLOCK)
+                    .open("new.raw")?;
+                owned(&f)?;
+                let temp = new_file(".identity.raw")?;
+                fs::remove_file(".identity.raw")?;
+                sparse::unpack(&data, &temp)?;
+                let fsid = |file: &File| -> Result<[u8; 16]> {
+                    let mut b = [0; 16];
+                    file.read_exact_at(&mut b, 65536 + 32)?;
+                    Ok(b)
+                };
+                ensure(fsid(&f)? == fsid(&temp)?, "unrecognized staging disk")?;
+                (f, true)
+            }
+            Err(e) => return Err(e),
+        };
         disk(&raw)?;
-        let info = lkl::isolated(&raw, setup)?;
+        let info = lkl::isolated(&raw, |root| {
+            if resume && !root.names(64)?.is_empty() {
+                state(&root)
+            } else {
+                setup(root)
+            }
+        })
+        .ctx("initialize guest")?;
         raw.sync_all()?;
-        fs::hard_link("new.raw", DISK)?;
-        fs::remove_file("new.raw")?;
-        directory.sync_all()?;
+        use std::os::fd::AsRawFd;
+        let d = directory.as_raw_fd();
+        // Publish only after clean unmount. RENAME_NOREPLACE cannot clobber
+        // a new destination, and does not require hard links on Android.
+        if unsafe {
+            libc::syscall(
+                libc::SYS_renameat2,
+                d,
+                c"new.raw".as_ptr(),
+                d,
+                c"volume.raw".as_ptr(),
+                1,
+            )
+        } != 0
+        {
+            return Err(Error::last_os_error()).ctx("publish new volume");
+        }
+        directory.sync_all().ctx("sync publication")?;
         info
     } else {
         ensure(
