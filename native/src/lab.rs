@@ -101,6 +101,20 @@ fn loop_device(img: &File) -> Result<(File, String)> {
             .custom_flags(libc::O_NOFOLLOW)
             .open(&path)?;
         let fd = device.as_raw_fd();
+        // Android's libdm configures 4 KiB sectors and direct I/O. LOOP_CONFIGURE
+        // sets both before any reads, including the kernel's partition scan.
+        #[cfg(target_os = "android")]
+        {
+            let mut cfg = [0u64; 38]; // linux/loop.h: struct loop_config
+            cfg[0] = img.as_raw_fd() as u64 | (4096u64 << 32);
+            cfg[7] = (4u64 | 16) << 32; // LO_FLAGS_AUTOCLEAR | LO_FLAGS_DIRECT_IO
+            match code(unsafe { libc::ioctl(fd, 0x4c0a as _, cfg.as_ptr()) }) {
+                Ok(_) => return Ok((device, path)),
+                Err(e) if e.raw_os_error() == Some(libc::EBUSY) => continue,
+                Err(e) if e.raw_os_error() == Some(libc::ENOTTY) => {}
+                Err(e) => return Err(e),
+            }
+        }
         if let Err(e) = code(unsafe { libc::ioctl(fd, LOOP_SET_FD as _, img.as_raw_fd()) }) {
             if e.raw_os_error() == Some(libc::EBUSY) {
                 continue;
@@ -237,10 +251,27 @@ fn exercise(v: &Volume) -> Result<Value> {
         "nested_excluded":true,"capabilities":capabilities,"compression":stats,"key":key,"uuid":hex(&snap.uuid)}),
     )
 }
+struct ScratchDir<'a>(&'a str);
+impl<'a> ScratchDir<'a> {
+    fn new(path: &'a str) -> Result<Self> {
+        use std::os::unix::fs::DirBuilderExt;
+        fs::DirBuilder::new().mode(0o700).create(path)?;
+        Ok(Self(path))
+    }
+}
+impl Drop for ScratchDir<'_> {
+    fn drop(&mut self) {
+        // Mounts exist exclusively in this process's private namespace.
+        if fs::remove_dir(self.0).is_err() {
+            let _ = umount(self.0);
+            let _ = fs::remove_dir(self.0);
+        }
+    }
+}
 fn trial(base: &str, data: &str) -> Result<Value> {
     let parent = format!("{base}/top");
-    fs::create_dir(&parent).ctx("new top-level mount point")?;
-    fs::create_dir(data).ctx("new data mount point")?;
+    let _parent_guard = ScratchDir::new(&parent).ctx("new top-level mount point")?;
+    let _data_guard = ScratchDir::new(data).ctx("new data mount point")?;
     let image = format!("{base}/volume.img");
     let disk = OpenOptions::new()
         .read(true)
@@ -290,8 +321,7 @@ fn trial(base: &str, data: &str) -> Result<Value> {
     umount(&parent)?;
     drop(dev);
     disk.sync_all()?;
-    fs::remove_dir(&parent)?;
-    fs::remove_dir(data)?;
+
     result.as_object_mut().unwrap().remove("key");
     result.as_object_mut().unwrap().remove("uuid");
     result["remount_and_delete"] = json!(true);
