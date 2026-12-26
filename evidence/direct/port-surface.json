@@ -1,0 +1,823 @@
+{
+  "basis": "per-file aggregate diff, git apply --check; no code applied, compiled or tested",
+  "limitations": "File paths and context only. Counts cannot establish semantic compatibility or predict days.",
+  "read_only": true,
+  "schema": 1,
+  "series": [
+    {
+      "additions": 2665,
+      "base": "5d6919055dec134de3c40167a490f33c74c12581",
+      "clean_existing": 3,
+      "commits": 43,
+      "context_changed": 41,
+      "deletions": 240,
+      "details": [
+        {
+          "added": 41,
+          "change": "M",
+          "deleted": 0,
+          "path": "Documentation/filesystems/fscrypt.rst",
+          "status": "different_context"
+        },
+        {
+          "added": 41,
+          "change": "M",
+          "deleted": 0,
+          "path": "block/blk-crypto-fallback.c",
+          "status": "different_context"
+        },
+        {
+          "added": 8,
+          "change": "M",
+          "deleted": 0,
+          "path": "block/blk-crypto-internal.h",
+          "status": "matches_context"
+        },
+        {
+          "added": 2,
+          "change": "M",
+          "deleted": 0,
+          "path": "block/blk-crypto-profile.c",
+          "status": "missing_path"
+        },
+        {
+          "added": 5,
+          "change": "M",
+          "deleted": 1,
+          "path": "block/blk-crypto.c",
+          "status": "different_context"
+        },
+        {
+          "added": 4,
+          "change": "M",
+          "deleted": 0,
+          "path": "fs/btrfs/Kconfig",
+          "status": "different_context"
+        },
+        {
+          "added": 1,
+          "change": "M",
+          "deleted": 0,
+          "path": "fs/btrfs/Makefile",
+          "status": "different_context"
+        },
+        {
+          "added": 2,
+          "change": "M",
+          "deleted": 0,
+          "path": "fs/btrfs/accessors.h",
+          "status": "missing_path"
+        },
+        {
+          "added": 39,
+          "change": "M",
+          "deleted": 4,
+          "path": "fs/btrfs/backref.c",
+          "status": "different_context"
+        },
+        {
+          "added": 142,
+          "change": "M",
+          "deleted": 13,
+          "path": "fs/btrfs/bio.c",
+          "status": "missing_path"
+        },
+        {
+          "added": 13,
+          "change": "M",
+          "deleted": 1,
+          "path": "fs/btrfs/bio.h",
+          "status": "missing_path"
+        },
+        {
+          "added": 6,
+          "change": "M",
+          "deleted": 1,
+          "path": "fs/btrfs/btrfs_inode.h",
+          "status": "different_context"
+        },
+        {
+          "added": 6,
+          "change": "M",
+          "deleted": 0,
+          "path": "fs/btrfs/compression.c",
+          "status": "different_context"
+        },
+        {
+          "added": 3,
+          "change": "M",
+          "deleted": 0,
+          "path": "fs/btrfs/ctree.h",
+          "status": "matches_context"
+        },
+        {
+          "added": 14,
+          "change": "M",
+          "deleted": 0,
+          "path": "fs/btrfs/defrag.c",
+          "status": "missing_path"
+        },
+        {
+          "added": 23,
+          "change": "M",
+          "deleted": 2,
+          "path": "fs/btrfs/delayed-inode.c",
+          "status": "different_context"
+        },
+        {
+          "added": 4,
+          "change": "M",
+          "deleted": 1,
+          "path": "fs/btrfs/delayed-inode.h",
+          "status": "different_context"
+        },
+        {
+          "added": 102,
+          "change": "M",
+          "deleted": 8,
+          "path": "fs/btrfs/dir-item.c",
+          "status": "different_context"
+        },
+        {
+          "added": 9,
+          "change": "M",
+          "deleted": 1,
+          "path": "fs/btrfs/dir-item.h",
+          "status": "missing_path"
+        },
+        {
+          "added": 27,
+          "change": "M",
+          "deleted": 1,
+          "path": "fs/btrfs/direct-io.c",
+          "status": "missing_path"
+        },
+        {
+          "added": 2,
+          "change": "M",
+          "deleted": 1,
+          "path": "fs/btrfs/disk-io.c",
+          "status": "different_context"
+        },
+        {
+          "added": 114,
+          "change": "M",
+          "deleted": 1,
+          "path": "fs/btrfs/extent_io.c",
+          "status": "different_context"
+        },
+        {
+          "added": 3,
+          "change": "M",
+          "deleted": 0,
+          "path": "fs/btrfs/extent_io.h",
+          "status": "matches_context"
+        },
+        {
+          "added": 99,
+          "change": "M",
+          "deleted": 3,
+          "path": "fs/btrfs/extent_map.c",
+          "status": "different_context"
+        },
+        {
+          "added": 26,
+          "change": "M",
+          "deleted": 0,
+          "path": "fs/btrfs/extent_map.h",
+          "status": "different_context"
+        },
+        {
+          "added": 19,
+          "change": "M",
+          "deleted": 9,
+          "path": "fs/btrfs/file-item.c",
+          "status": "different_context"
+        },
+        {
+          "added": 1,
+          "change": "M",
+          "deleted": 1,
+          "path": "fs/btrfs/file-item.h",
+          "status": "missing_path"
+        },
+        {
+          "added": 79,
+          "change": "M",
+          "deleted": 0,
+          "path": "fs/btrfs/file.c",
+          "status": "different_context"
+        },
+        {
+          "added": 5,
+          "change": "M",
+          "deleted": 1,
+          "path": "fs/btrfs/fs.h",
+          "status": "missing_path"
+        },
+        {
+          "added": 413,
+          "change": "A",
+          "deleted": 0,
+          "path": "fs/btrfs/fscrypt.c",
+          "status": "new_path"
+        },
+        {
+          "added": 86,
+          "change": "A",
+          "deleted": 0,
+          "path": "fs/btrfs/fscrypt.h",
+          "status": "new_path"
+        },
+        {
+          "added": 318,
+          "change": "M",
+          "deleted": 86,
+          "path": "fs/btrfs/inode.c",
+          "status": "different_context"
+        },
+        {
+          "added": 39,
+          "change": "M",
+          "deleted": 2,
+          "path": "fs/btrfs/ioctl.c",
+          "status": "different_context"
+        },
+        {
+          "added": 29,
+          "change": "M",
+          "deleted": 6,
+          "path": "fs/btrfs/ordered-data.c",
+          "status": "different_context"
+        },
+        {
+          "added": 14,
+          "change": "M",
+          "deleted": 0,
+          "path": "fs/btrfs/ordered-data.h",
+          "status": "different_context"
+        },
+        {
+          "added": 42,
+          "change": "M",
+          "deleted": 1,
+          "path": "fs/btrfs/reflink.c",
+          "status": "different_context"
+        },
+        {
+          "added": 5,
+          "change": "M",
+          "deleted": 4,
+          "path": "fs/btrfs/root-tree.c",
+          "status": "different_context"
+        },
+        {
+          "added": 1,
+          "change": "M",
+          "deleted": 1,
+          "path": "fs/btrfs/root-tree.h",
+          "status": "missing_path"
+        },
+        {
+          "added": 121,
+          "change": "M",
+          "deleted": 13,
+          "path": "fs/btrfs/send.c",
+          "status": "different_context"
+        },
+        {
+          "added": 86,
+          "change": "M",
+          "deleted": 13,
+          "path": "fs/btrfs/super.c",
+          "status": "different_context"
+        },
+        {
+          "added": 2,
+          "change": "M",
+          "deleted": 1,
+          "path": "fs/btrfs/super.h",
+          "status": "missing_path"
+        },
+        {
+          "added": 6,
+          "change": "M",
+          "deleted": 0,
+          "path": "fs/btrfs/sysfs.c",
+          "status": "different_context"
+        },
+        {
+          "added": 57,
+          "change": "M",
+          "deleted": 7,
+          "path": "fs/btrfs/tree-checker.c",
+          "status": "different_context"
+        },
+        {
+          "added": 30,
+          "change": "M",
+          "deleted": 4,
+          "path": "fs/btrfs/tree-log.c",
+          "status": "different_context"
+        },
+        {
+          "added": 5,
+          "change": "M",
+          "deleted": 0,
+          "path": "fs/btrfs/volumes.c",
+          "status": "different_context"
+        },
+        {
+          "added": 9,
+          "change": "M",
+          "deleted": 1,
+          "path": "fs/crypto/crypto.c",
+          "status": "different_context"
+        },
+        {
+          "added": 0,
+          "change": "M",
+          "deleted": 36,
+          "path": "fs/crypto/fname.c",
+          "status": "different_context"
+        },
+        {
+          "added": 48,
+          "change": "M",
+          "deleted": 3,
+          "path": "fs/crypto/fscrypt_private.h",
+          "status": "different_context"
+        },
+        {
+          "added": 32,
+          "change": "M",
+          "deleted": 6,
+          "path": "fs/crypto/hooks.c",
+          "status": "different_context"
+        },
+        {
+          "added": 88,
+          "change": "M",
+          "deleted": 3,
+          "path": "fs/crypto/inline_crypt.c",
+          "status": "different_context"
+        },
+        {
+          "added": 17,
+          "change": "M",
+          "deleted": 1,
+          "path": "fs/crypto/keyring.c",
+          "status": "different_context"
+        },
+        {
+          "added": 164,
+          "change": "M",
+          "deleted": 0,
+          "path": "fs/crypto/keysetup.c",
+          "status": "different_context"
+        },
+        {
+          "added": 47,
+          "change": "M",
+          "deleted": 0,
+          "path": "fs/crypto/policy.c",
+          "status": "different_context"
+        },
+        {
+          "added": 13,
+          "change": "M",
+          "deleted": 2,
+          "path": "include/linux/blk-crypto.h",
+          "status": "different_context"
+        },
+        {
+          "added": 127,
+          "change": "M",
+          "deleted": 0,
+          "path": "include/linux/fscrypt.h",
+          "status": "different_context"
+        },
+        {
+          "added": 1,
+          "change": "M",
+          "deleted": 0,
+          "path": "include/uapi/linux/btrfs.h",
+          "status": "different_context"
+        },
+        {
+          "added": 25,
+          "change": "M",
+          "deleted": 1,
+          "path": "include/uapi/linux/btrfs_tree.h",
+          "status": "different_context"
+        }
+      ],
+      "files": 57,
+      "head": "e85358ef9fba88592cc92fd64e63e372decf6afc",
+      "new": 2,
+      "path_missing": 11,
+      "series": "v7"
+    },
+    {
+      "additions": 2634,
+      "base": "aebb7274476403040d582c61478df8f4a7bf9cd3",
+      "clean_existing": 3,
+      "commits": 43,
+      "context_changed": 40,
+      "deletions": 238,
+      "details": [
+        {
+          "added": 41,
+          "change": "M",
+          "deleted": 0,
+          "path": "Documentation/filesystems/fscrypt.rst",
+          "status": "different_context"
+        },
+        {
+          "added": 41,
+          "change": "M",
+          "deleted": 0,
+          "path": "block/blk-crypto-fallback.c",
+          "status": "different_context"
+        },
+        {
+          "added": 8,
+          "change": "M",
+          "deleted": 0,
+          "path": "block/blk-crypto-internal.h",
+          "status": "matches_context"
+        },
+        {
+          "added": 7,
+          "change": "M",
+          "deleted": 1,
+          "path": "block/blk-crypto.c",
+          "status": "different_context"
+        },
+        {
+          "added": 4,
+          "change": "M",
+          "deleted": 0,
+          "path": "fs/btrfs/Kconfig",
+          "status": "different_context"
+        },
+        {
+          "added": 1,
+          "change": "M",
+          "deleted": 0,
+          "path": "fs/btrfs/Makefile",
+          "status": "different_context"
+        },
+        {
+          "added": 2,
+          "change": "M",
+          "deleted": 0,
+          "path": "fs/btrfs/accessors.h",
+          "status": "missing_path"
+        },
+        {
+          "added": 39,
+          "change": "M",
+          "deleted": 4,
+          "path": "fs/btrfs/backref.c",
+          "status": "different_context"
+        },
+        {
+          "added": 124,
+          "change": "M",
+          "deleted": 9,
+          "path": "fs/btrfs/bio.c",
+          "status": "missing_path"
+        },
+        {
+          "added": 12,
+          "change": "M",
+          "deleted": 1,
+          "path": "fs/btrfs/bio.h",
+          "status": "missing_path"
+        },
+        {
+          "added": 6,
+          "change": "M",
+          "deleted": 1,
+          "path": "fs/btrfs/btrfs_inode.h",
+          "status": "different_context"
+        },
+        {
+          "added": 6,
+          "change": "M",
+          "deleted": 0,
+          "path": "fs/btrfs/compression.c",
+          "status": "different_context"
+        },
+        {
+          "added": 3,
+          "change": "M",
+          "deleted": 0,
+          "path": "fs/btrfs/ctree.h",
+          "status": "matches_context"
+        },
+        {
+          "added": 14,
+          "change": "M",
+          "deleted": 0,
+          "path": "fs/btrfs/defrag.c",
+          "status": "missing_path"
+        },
+        {
+          "added": 23,
+          "change": "M",
+          "deleted": 2,
+          "path": "fs/btrfs/delayed-inode.c",
+          "status": "different_context"
+        },
+        {
+          "added": 4,
+          "change": "M",
+          "deleted": 1,
+          "path": "fs/btrfs/delayed-inode.h",
+          "status": "different_context"
+        },
+        {
+          "added": 102,
+          "change": "M",
+          "deleted": 8,
+          "path": "fs/btrfs/dir-item.c",
+          "status": "different_context"
+        },
+        {
+          "added": 9,
+          "change": "M",
+          "deleted": 1,
+          "path": "fs/btrfs/dir-item.h",
+          "status": "missing_path"
+        },
+        {
+          "added": 34,
+          "change": "M",
+          "deleted": 1,
+          "path": "fs/btrfs/direct-io.c",
+          "status": "missing_path"
+        },
+        {
+          "added": 2,
+          "change": "M",
+          "deleted": 1,
+          "path": "fs/btrfs/disk-io.c",
+          "status": "different_context"
+        },
+        {
+          "added": 108,
+          "change": "M",
+          "deleted": 1,
+          "path": "fs/btrfs/extent_io.c",
+          "status": "different_context"
+        },
+        {
+          "added": 3,
+          "change": "M",
+          "deleted": 0,
+          "path": "fs/btrfs/extent_io.h",
+          "status": "matches_context"
+        },
+        {
+          "added": 71,
+          "change": "M",
+          "deleted": 8,
+          "path": "fs/btrfs/extent_map.c",
+          "status": "different_context"
+        },
+        {
+          "added": 19,
+          "change": "M",
+          "deleted": 1,
+          "path": "fs/btrfs/extent_map.h",
+          "status": "different_context"
+        },
+        {
+          "added": 17,
+          "change": "M",
+          "deleted": 5,
+          "path": "fs/btrfs/file-item.c",
+          "status": "different_context"
+        },
+        {
+          "added": 79,
+          "change": "M",
+          "deleted": 0,
+          "path": "fs/btrfs/file.c",
+          "status": "different_context"
+        },
+        {
+          "added": 5,
+          "change": "M",
+          "deleted": 1,
+          "path": "fs/btrfs/fs.h",
+          "status": "missing_path"
+        },
+        {
+          "added": 408,
+          "change": "A",
+          "deleted": 0,
+          "path": "fs/btrfs/fscrypt.c",
+          "status": "new_path"
+        },
+        {
+          "added": 86,
+          "change": "A",
+          "deleted": 0,
+          "path": "fs/btrfs/fscrypt.h",
+          "status": "new_path"
+        },
+        {
+          "added": 330,
+          "change": "M",
+          "deleted": 93,
+          "path": "fs/btrfs/inode.c",
+          "status": "different_context"
+        },
+        {
+          "added": 39,
+          "change": "M",
+          "deleted": 2,
+          "path": "fs/btrfs/ioctl.c",
+          "status": "different_context"
+        },
+        {
+          "added": 29,
+          "change": "M",
+          "deleted": 6,
+          "path": "fs/btrfs/ordered-data.c",
+          "status": "different_context"
+        },
+        {
+          "added": 14,
+          "change": "M",
+          "deleted": 0,
+          "path": "fs/btrfs/ordered-data.h",
+          "status": "different_context"
+        },
+        {
+          "added": 42,
+          "change": "M",
+          "deleted": 1,
+          "path": "fs/btrfs/reflink.c",
+          "status": "different_context"
+        },
+        {
+          "added": 5,
+          "change": "M",
+          "deleted": 4,
+          "path": "fs/btrfs/root-tree.c",
+          "status": "different_context"
+        },
+        {
+          "added": 1,
+          "change": "M",
+          "deleted": 1,
+          "path": "fs/btrfs/root-tree.h",
+          "status": "missing_path"
+        },
+        {
+          "added": 147,
+          "change": "M",
+          "deleted": 23,
+          "path": "fs/btrfs/send.c",
+          "status": "different_context"
+        },
+        {
+          "added": 86,
+          "change": "M",
+          "deleted": 8,
+          "path": "fs/btrfs/super.c",
+          "status": "different_context"
+        },
+        {
+          "added": 2,
+          "change": "M",
+          "deleted": 1,
+          "path": "fs/btrfs/super.h",
+          "status": "missing_path"
+        },
+        {
+          "added": 7,
+          "change": "M",
+          "deleted": 0,
+          "path": "fs/btrfs/sysfs.c",
+          "status": "different_context"
+        },
+        {
+          "added": 51,
+          "change": "M",
+          "deleted": 3,
+          "path": "fs/btrfs/tree-checker.c",
+          "status": "different_context"
+        },
+        {
+          "added": 31,
+          "change": "M",
+          "deleted": 4,
+          "path": "fs/btrfs/tree-log.c",
+          "status": "different_context"
+        },
+        {
+          "added": 5,
+          "change": "M",
+          "deleted": 0,
+          "path": "fs/btrfs/volumes.c",
+          "status": "different_context"
+        },
+        {
+          "added": 85,
+          "change": "M",
+          "deleted": 2,
+          "path": "fs/crypto/block.c",
+          "status": "missing_path"
+        },
+        {
+          "added": 4,
+          "change": "M",
+          "deleted": 0,
+          "path": "fs/crypto/crypto.c",
+          "status": "different_context"
+        },
+        {
+          "added": 0,
+          "change": "M",
+          "deleted": 36,
+          "path": "fs/crypto/fname.c",
+          "status": "different_context"
+        },
+        {
+          "added": 49,
+          "change": "M",
+          "deleted": 4,
+          "path": "fs/crypto/fscrypt_private.h",
+          "status": "different_context"
+        },
+        {
+          "added": 31,
+          "change": "M",
+          "deleted": 0,
+          "path": "fs/crypto/hooks.c",
+          "status": "different_context"
+        },
+        {
+          "added": 21,
+          "change": "M",
+          "deleted": 1,
+          "path": "fs/crypto/keyring.c",
+          "status": "different_context"
+        },
+        {
+          "added": 164,
+          "change": "M",
+          "deleted": 0,
+          "path": "fs/crypto/keysetup.c",
+          "status": "different_context"
+        },
+        {
+          "added": 47,
+          "change": "M",
+          "deleted": 0,
+          "path": "fs/crypto/policy.c",
+          "status": "different_context"
+        },
+        {
+          "added": 13,
+          "change": "M",
+          "deleted": 2,
+          "path": "include/linux/blk-crypto.h",
+          "status": "different_context"
+        },
+        {
+          "added": 127,
+          "change": "M",
+          "deleted": 0,
+          "path": "include/linux/fscrypt.h",
+          "status": "different_context"
+        },
+        {
+          "added": 1,
+          "change": "M",
+          "deleted": 0,
+          "path": "include/uapi/linux/btrfs.h",
+          "status": "different_context"
+        },
+        {
+          "added": 25,
+          "change": "M",
+          "deleted": 1,
+          "path": "include/uapi/linux/btrfs_tree.h",
+          "status": "different_context"
+        }
+      ],
+      "files": 55,
+      "head": "aa4702c499b90b6efd7ba6095a9fc54be54634ec",
+      "new": 2,
+      "path_missing": 10,
+      "series": "v8-wip"
+    }
+  ],
+  "target": "RMX3701 5.10.276"
+}

@@ -1,0 +1,83 @@
+{
+  "boot": {
+    "casefold_property": "1",
+    "conditional_directories": 4,
+    "init_user0_line": 1653,
+    "policy_init_line": 1252,
+    "required_directories": 30,
+    "vendor_late_line": 136
+  },
+  "boot_complete": true,
+  "btrfs_registered": true,
+  "btrfs_single_device_match": false,
+  "bytes": 1004885045248,
+  "direct_data_observed": false,
+  "fstab": {
+    "btrfs": 0,
+    "f2fs": 1,
+    "flags": [
+      "latemount",
+      "check",
+      "resize",
+      "formattable",
+      "fscompress",
+      "quota",
+      "checkpoint_fs",
+      "inlinecrypt",
+      "fileencryption",
+      "metadata_encryption"
+    ],
+    "path": "/vendor/etc/fstab.qcom",
+    "total_data_entries": 1
+  },
+  "issues": [
+    "system /data is not a writable direct Btrfs root",
+    "full userdata not established as the sole Btrfs device",
+    "no exclusive Btrfs userdata entry in active vendor fstab",
+    "failure path may format the disk"
+  ],
+  "kernel": "5.10.276-android12-9-o-ds",
+  "logical_sector": 4096,
+  "model": "RMX3701",
+  "physical_node": "sda14",
+  "rom": "RMX3701_16.0.5.1310(EX01)",
+  "schema": 1,
+  "scope": "observations only; never authorizes erase or replacement",
+  "source_covers_partition": true,
+  "source_type": "userdata_mapper",
+  "system_views": {
+    "init": {
+      "block": "dm-73",
+      "dev": "254:73",
+      "filesystem": "f2fs",
+      "mode": "rw",
+      "root": "/",
+      "statfs_magic": "f2f52010"
+    },
+    "system_server": {
+      "block": "dm-73",
+      "dev": "254:73",
+      "filesystem": "f2fs",
+      "mode": "rw",
+      "root": "/",
+      "statfs_magic": "f2f52010"
+    },
+    "vold": {
+      "block": "dm-73",
+      "dev": "254:73",
+      "filesystem": "f2fs",
+      "mode": "rw",
+      "root": "/",
+      "statfs_magic": "f2f52010"
+    },
+    "zygote64": {
+      "block": "dm-73",
+      "dev": "254:73",
+      "filesystem": "f2fs",
+      "mode": "rw",
+      "root": "/",
+      "statfs_magic": "f2f52010"
+    }
+  },
+  "views_agree": true
+}
