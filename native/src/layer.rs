@@ -335,6 +335,24 @@ fn update_sample(phase: &str) -> Result<Vec<u8>> {
         file.write_all(&bytes)?;
         persist(&mut file, &bytes)?;
     }
+    if phase == "stripes" {
+        // Disjoint dirty ranges can still split the same old 128 KiB extent.
+        // Flush the whole group once so ordered completions can overlap.
+        bytes.resize(4 << 20, 0x55);
+        for round in 0..4u8 {
+            println!("CANOPY_EDIT scattered update {round}");
+            bytes.fill(0x55 + round);
+            file.rewind()?;
+            file.write_all(&bytes)?;
+            persist(&mut file, &bytes)?;
+            for pos in (0..bytes.len()).step_by(4 * 4096) {
+                file.seek(SeekFrom::Start(pos as u64))?;
+                bytes[pos..pos + 4096].fill(round + (pos >> 16) as u8);
+                file.write_all(&bytes[pos..pos + 4096])?;
+            }
+            persist(&mut file, &bytes)?;
+        }
+    }
     if phase == "bulk" {
         // Enough Zstd extents to span multiple leaves of both key types.
         bytes.resize(40 << 20, 0x67);
@@ -451,7 +469,7 @@ pub fn native_experiment() -> Result<Value> {
         return Err(bad("expected encrypted Zstd file extents"));
     }
     let mutation = [
-        "all", "truncate", "middle", "start", "append", "full", "bulk", "direct",
+        "all", "truncate", "middle", "start", "append", "full", "bulk", "direct", "stripes",
     ]
     .into_iter()
     .find(|name| Path::new(&format!("/lab/edits-{name}")).exists());

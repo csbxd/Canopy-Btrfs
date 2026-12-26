@@ -135,3 +135,20 @@ cargo run --locked --example avd -- --desktop f2fs SDK.zip build/desktop-f2fs bu
 如使用 `cvd fetch`，可指定 `--default_build=17174557/aosp_cf_arm64_only_phone-userdebug --keep_downloaded_archives`。输入脚本校验 ZIP、vendor 分区、两个图形 APEX 和 mapper 的摘要。只把需要的客体组件用于本地测试。仓库和 APK 不含 SDK 或 Cuttlefish 文件。工具会为适配新图形组件而增加测试 vendor 的容量，检查每个逻辑分区的内容，重新验证虚拟机的 AVB 描述符与签名。SDK 系统分区保持原样。
 
 虚拟机用 [SwiftShader 软件渲染](https://source.android.com/docs/devices/cuttlefish/gpu)和 minigbm 分配显示缓冲区。QEMU virt 缺少金鱼模拟器的传感器通道，测试产品配置为无传感器。未连接网络，缺少蜂窝和蓝牙设备，相关 HAL 有重启记录。没有为此放宽 SELinux。达到桌面不代表所有外设服务健康，也未执行 CTS、VTS 或 GKI 认证。
+
+## 并发写入回归
+
+早期通过桌面测试的构建随后在一份新建虚拟盘的初始设置中发生过事务中止，错误为 EUCLEAN。该轮未计入成功结果。分散写入同一个文件时，不同写回任务即使锁住各自互不重叠的范围，仍可能拆分同一条旧区段。一次操作从旧区段中保留下来的右半段，可能立即成为另一次写入的目标。文件区段和附属记录分布在两处，原有叶节点锁无法覆盖两次查找。
+
+[后续补丁](paired-items.patch)为同一加密文件的元数据改写加入读写锁，覆盖有序写回、截断和未命中缓存的映射查询。更新完成后再让其他任务查找这项记录。它仅修改实验树内 Btrfs 私有结构和文件操作，未改变密码算法、密钥或校验策略。原有自旋锁和文件范围锁仍然保留。额外的同步可能降低并行写入性能，目前未量化这部分代价。
+
+- 同一份四核 ARM64 KVM 测试初始盘在旧构建 5 轮均未完成，加入同步后连续 10 轮完成。每轮把 4 MiB 文件分成 256 处相隔 16 KiB 的 4 KiB 写入，分四批进行。写后、卸载重挂后、只读快照和可写克隆都需比对字节。
+- 在[重建的九组初始化盘](../../evidence/android/extent-edits-v2.json)上复核全部用例，再以同一份新测试程序[重复 32 轮](../../evidence/android/repeated-writes.json)。每次全新虚拟机、独立内存盘，校验完整关机与内核警告。这个回归不能证明所有写入序列都正确。
+- 第一轮的桌面报告保留原内核摘要，用来区分不同构建。请使用当前脚本的完整补丁序列，不能用早期观察结果为真实数据迁移背书。
+
+在 ARM64 Linux/KVM 主机上，以下命令接在 desktop 内核构建之后。默认的单次 edits.sh 使用软件模拟，设置环境变量以覆盖并发调度。
+
+```bash
+CANOPY_KVM_FOUR=1 experimental/android/edits.sh build/desktop/obj build/edits-v2
+experimental/android/repeat-writes.sh build/desktop/obj build/edits-v2 build/repeat 32
+```

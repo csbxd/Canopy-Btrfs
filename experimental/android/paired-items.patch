@@ -1,0 +1,151 @@
+--- a/fs/btrfs/file.c
++++ b/fs/btrfs/file.c
+@@ -239,9 +239,9 @@
+  * caller can update the inode's number of bytes in an atomic way when
+  * replacing extents in a range to avoid races with stat(2).
+  */
+-int btrfs_drop_extents(struct btrfs_trans_handle *trans,
+-		       struct btrfs_root *root, struct btrfs_inode *inode,
+-		       struct btrfs_drop_extents_args *args)
++int btrfs_drop_extents_locked(struct btrfs_trans_handle *trans,
++			      struct btrfs_root *root, struct btrfs_inode *inode,
++			      struct btrfs_drop_extents_args *args)
+ {
+ 	struct btrfs_fs_info *fs_info = root->fs_info;
+ 	struct extent_buffer *leaf;
+@@ -624,6 +624,22 @@
+ 	return ret;
+ }
+ 
++int btrfs_drop_extents(struct btrfs_trans_handle *trans,
++		       struct btrfs_root *root, struct btrfs_inode *inode,
++		       struct btrfs_drop_extents_args *args)
++{
++	/* Log tree edits are serialized separately by log_mutex. */
++	const bool paired = root == inode->root && IS_ENCRYPTED(&inode->vfs_inode);
++	int ret;
++
++	if (paired)
++		down_write(&inode->extent_pair_lock);
++	ret = btrfs_drop_extents_locked(trans, root, inode, args);
++	if (paired)
++		up_write(&inode->extent_pair_lock);
++	return ret;
++}
++
+ static bool extent_mergeable(struct extent_buffer *leaf, int slot, u64 objectid,
+ 			     u64 bytenr, u64 orig_offset, u64 *start, u64 *end)
+ {
+--- a/fs/btrfs/file.h
++++ b/fs/btrfs/file.h
+@@ -25,6 +25,9 @@
+ int btrfs_sync_file(struct file *file, loff_t start, loff_t end, int datasync);
+ int btrfs_del_file_items(struct btrfs_trans_handle *trans, struct btrfs_root *root,
+ 			 struct btrfs_path *path, int slot, int nr);
++int btrfs_drop_extents_locked(struct btrfs_trans_handle *trans,
++			      struct btrfs_root *root, struct btrfs_inode *inode,
++			      struct btrfs_drop_extents_args *args);
+ int btrfs_drop_extents(struct btrfs_trans_handle *trans,
+ 		       struct btrfs_root *root, struct btrfs_inode *inode,
+ 		       struct btrfs_drop_extents_args *args);
+--- a/fs/btrfs/btrfs_inode.h
++++ b/fs/btrfs/btrfs_inode.h
+@@ -175,6 +175,15 @@
+ 	struct mutex log_mutex;
+ 
+ 	/*
++	 * Disjoint ordered writes may change the same old extent. Its data
++	 * item and companion have different keys, so the leaf lock alone
++	 * cannot serialize a split across the two searches. Take this only
++	 * after range locking, before a metadata lookup, never while waiting
++	 * for another ordered extent or starting a transaction.
++	 */
++	struct rw_semaphore extent_pair_lock;
++
++	/*
+ 	 * Counters to keep track of the number of extent item's we may use due
+ 	 * to delalloc and such.  outstanding_extents is the number of extent
+ 	 * items we think we'll end up using, and reserved_extents is the number
+--- a/fs/btrfs/inode.c
++++ b/fs/btrfs/inode.c
+@@ -3060,11 +3060,13 @@
+ 	 * with the others.
+ 	 */
+ 	drop_args.path = path;
++	if (IS_ENCRYPTED(&inode->vfs_inode))
++		down_write(&inode->extent_pair_lock);
+ 	drop_args.start = file_pos;
+ 	drop_args.end = file_pos + num_bytes;
+ 	drop_args.replace_extent = true;
+ 	drop_args.extent_item_size = sizeof(*stack_fi);
+-	ret = btrfs_drop_extents(trans, root, inode, &drop_args);
++	ret = btrfs_drop_extents_locked(trans, root, inode, &drop_args);
+ 	if (ret)
+ 		goto out;
+ 
+@@ -3092,7 +3094,7 @@
+ 		ins.offset = file_pos;
+ 		ret = btrfs_insert_empty_item(trans, root, path, &ins, fscrypt_context_size);
+ 		if (ret)
+-			return ret;
++			goto out;
+ 		btrfs_fscrypt_save_extent_info(path, fscrypt_ctx, fscrypt_context_size);
+ 	}
+ 
+@@ -3127,6 +3129,9 @@
+ 					       file_pos - offset,
+ 					       qgroup_reserved, &ins);
+ out:
++	btrfs_release_path(path);
++	if (IS_ENCRYPTED(&inode->vfs_inode))
++		up_write(&inode->extent_pair_lock);
+ 	return ret;
+ }
+ 
+@@ -7241,6 +7246,7 @@
+ 	struct btrfs_file_extent_item *item;
+ 	struct extent_buffer *leaf;
+ 	struct btrfs_key found_key;
++	bool paired_lookup = false;
+ 	struct extent_map *em = NULL;
+ 	struct extent_map_tree *em_tree = &inode->extent_tree;
+ 
+@@ -7284,6 +7290,9 @@
+ 		path->skip_locking = 1;
+ 	}
+ 
++	paired_lookup = IS_ENCRYPTED(&inode->vfs_inode);
++	if (paired_lookup)
++		down_read(&inode->extent_pair_lock);
+ 	ret = btrfs_lookup_file_extent(NULL, root, path, objectid, start, 0);
+ 	if (ret < 0) {
+ 		goto out;
+@@ -7412,6 +7421,8 @@
+ 	write_unlock(&em_tree->lock);
+ out:
+ 	btrfs_free_path(path);
++	if (paired_lookup)
++		up_read(&inode->extent_pair_lock);
+ 
+ 	trace_btrfs_get_extent(root, inode, em);
+ 
+@@ -7970,7 +7981,11 @@
+ 					    ALIGN(new_size, fs_info->sectorsize),
+ 					    (u64)-1, false);
+ 
++		if (IS_ENCRYPTED(&inode->vfs_inode))
++			down_write(&inode->extent_pair_lock);
+ 		ret = btrfs_truncate_inode_items(trans, root, &control);
++		if (IS_ENCRYPTED(&inode->vfs_inode))
++			up_write(&inode->extent_pair_lock);
+ 
+ 		inode_sub_bytes(&inode->vfs_inode, control.sub_bytes);
+ 		btrfs_inode_safe_disk_i_size_write(inode, control.last_size);
+@@ -8142,6 +8157,7 @@
+ 	ei->file_extent_tree = NULL;
+ 
+ 	mutex_init(&ei->log_mutex);
++	init_rwsem(&ei->extent_pair_lock);
+ 	spin_lock_init(&ei->ordered_tree_lock);
+ 	ei->ordered_tree = RB_ROOT;
+ 	ei->ordered_tree_last = NULL;

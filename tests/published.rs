@@ -444,3 +444,28 @@ fn native_and_layered_android_desktops_used_the_same_test_kernel() {
         }
     }
 }
+
+#[test]
+fn paired_extent_updates_are_checked_after_remount() {
+    let cases = json("android/extent-edits-v2.json");
+    let stress = json("android/repeated-writes.json");
+    assert_eq!(stress["kernel_image_sha256"], cases["kernel_image_sha256"]);
+    assert_eq!(stress["boots"], 32);
+    assert_eq!(stress["vcpus"], 4);
+    assert_eq!(stress["scenario"]["edit_case"], "stripes");
+    let mut expected = BTreeSet::from([
+        "truncate", "start", "middle", "full", "append", "all", "bulk", "direct", "stripes",
+    ]);
+    for r in cases["cases"].as_array().unwrap() {
+        assert!(expected.remove(r["edit_case"].as_str().unwrap()));
+        assert_eq!(r["standard_v2_roundtrip"], true);
+        assert_eq!(r["read_only_errno"], 30);
+        assert_eq!(r["dm_default_key_tested"], true);
+        assert_eq!(r["snapshot_after_remount"], true);
+        assert_eq!(r["wrapped_key_tested"], false);
+        if r["edit_case"] == "stripes" {
+            assert_eq!(r, &stress["scenario"]);
+        }
+    }
+    assert!(expected.is_empty());
+}

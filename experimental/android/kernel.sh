@@ -10,7 +10,7 @@ case "$mode" in build|prepare-only|desktop|desktop-source) ;; *) exit 2;; esac
 "$here/../ack.sh" ack17 "$out" prepare-only
 (
   cd "$out/common"
-  for series in "$here/../ack17-api" "$here/extent-items"; do
+  for series in "$here/../ack17-api" "$here/extent-items" "$here/paired-items"; do
     patch --batch -F0 -p1 <"$series.patch"
     sha256sum --quiet -c "$series.sha256"
   done

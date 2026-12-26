@@ -14,7 +14,7 @@ grep -q -- '-canopy-lab-dwarf-android' "$kernel/include/config/kernel.release"
 cargo build --manifest-path "$repo/Cargo.toml" --locked --target-dir "$dest/target" \
   --release --features guest --target aarch64-unknown-linux-musl
 guest="$dest/target/aarch64-unknown-linux-musl/release/canopy"
-cases=(direct bulk truncate middle start append full all)
+cases=(direct bulk truncate middle start append full all stripes)
 for scenario in "${cases[@]}"; do
   base="$dest/$scenario"
   CANOPY_EDITS="$scenario" "$repo/tests/initrd.sh" "$gen" "$guest" "$base.gz" dm-native-v7
