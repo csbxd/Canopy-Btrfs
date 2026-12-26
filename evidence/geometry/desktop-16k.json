@@ -1,0 +1,152 @@
+{
+  "profile": "Android SDK 36, ARM64 QEMU, Canopy 0.3.0",
+  "kernel_sha256": "d6cff487bda37ec72022aeb1929c07d2455fb2e03755a37e4b1f90a0ec7aee84",
+  "page_size": 16384,
+  "sector_size": 4096,
+  "node_size": 16384,
+  "single_data_disk": true,
+  "physical_device": false,
+  "runs": [
+    {
+      "name": "first",
+      "kernel": "6.18.39-16k-canopy-lab-dwarf-android",
+      "fs": "btrfs",
+      "mount_options": "rw,seclabel,nosuid,nodev,noatime,compress=zstd:3,discard=async,space_cache=v2,subvolid=256,subvol=/@userdata",
+      "framework": {
+        "launcher": "com.android.launcher3",
+        "lock_credential": false,
+        "surfaceflinger": "running",
+        "user0": "RUNNING_UNLOCKED",
+        "zygote": "running"
+      },
+      "clean_shutdown": true,
+      "app": {
+        "apk_sha256": "c8da01122aec558c3b0af0abaeea03231e6fee9e6b8af67c8c7362370ea798b2",
+        "package": "io.github.csbxd.canopy",
+        "private_after_sha256": "b58b42d2551aec9c4c4ea737bb644a97c8fab742b84e022f302bf8a43ce2fa9c",
+        "private_before_sha256": null,
+        "private_policy_after": "Zstd",
+        "private_policy_before": "Zstd",
+        "sample_bytes": 4194304,
+        "started": true,
+        "used_root_in_app": false
+      },
+      "sample_extents": 32,
+      "sample_referenced": 131072
+    },
+    {
+      "name": "update",
+      "kernel": "6.18.39-16k-canopy-lab-dwarf-android",
+      "fs": "btrfs",
+      "mount_options": "rw,seclabel,nosuid,nodev,noatime,compress=zstd:3,discard=async,space_cache=v2,subvolid=256,subvol=/@userdata",
+      "framework": {
+        "launcher": "com.android.launcher3",
+        "lock_credential": false,
+        "surfaceflinger": "running",
+        "user0": "RUNNING_UNLOCKED",
+        "zygote": "running"
+      },
+      "clean_shutdown": true,
+      "app": {
+        "apk_sha256": "c8da01122aec558c3b0af0abaeea03231e6fee9e6b8af67c8c7362370ea798b2",
+        "package": "io.github.csbxd.canopy",
+        "private_after_sha256": "0fff7e5563754469ebc709a57479377e07e03f593ffd9f20725ea1f5e9e037d1",
+        "private_before_sha256": "b58b42d2551aec9c4c4ea737bb644a97c8fab742b84e022f302bf8a43ce2fa9c",
+        "private_policy_after": "LZO",
+        "private_policy_before": "Zstd",
+        "sample_bytes": 4194304,
+        "started": true,
+        "used_root_in_app": false
+      },
+      "sample_extents": 32,
+      "sample_referenced": 131072
+    },
+    {
+      "name": "prepare",
+      "kernel": "6.18.39-16k-canopy-lab-dwarf-android",
+      "fs": "btrfs",
+      "mount_options": "rw,seclabel,nosuid,nodev,noatime,compress=zstd:3,discard=async,space_cache=v2,subvolid=256,subvol=/@userdata",
+      "framework": {
+        "launcher": "com.android.launcher3",
+        "lock_credential": false,
+        "surfaceflinger": "running",
+        "user0": "RUNNING_UNLOCKED",
+        "zygote": "running"
+      },
+      "clean_shutdown": true,
+      "app": {
+        "apk_sha256": "c8da01122aec558c3b0af0abaeea03231e6fee9e6b8af67c8c7362370ea798b2",
+        "package": "io.github.csbxd.canopy",
+        "private_after_sha256": "0fff7e5563754469ebc709a57479377e07e03f593ffd9f20725ea1f5e9e037d1",
+        "private_before_sha256": "0fff7e5563754469ebc709a57479377e07e03f593ffd9f20725ea1f5e9e037d1",
+        "private_policy_after": "LZO",
+        "private_policy_before": "LZO",
+        "sample_bytes": 4194304,
+        "started": true,
+        "used_root_in_app": false
+      },
+      "sample_extents": 32,
+      "sample_referenced": 131072
+    },
+    {
+      "name": "trial",
+      "kernel": "6.18.39-16k-canopy-lab-dwarf-android",
+      "fs": "btrfs",
+      "mount_options": "rw,seclabel,nosuid,nodev,noatime,compress=zstd:3,discard=async,space_cache=v2,subvolid=258,subvol=/@canopy-trial",
+      "framework": {
+        "launcher": "com.android.launcher3",
+        "lock_credential": false,
+        "surfaceflinger": "running",
+        "user0": "RUNNING_UNLOCKED",
+        "zygote": "running"
+      },
+      "clean_shutdown": true,
+      "app": {
+        "apk_sha256": "c8da01122aec558c3b0af0abaeea03231e6fee9e6b8af67c8c7362370ea798b2",
+        "package": "io.github.csbxd.canopy",
+        "private_after_sha256": "2e586c1dc8fc4c5f46dcec8b0e5ca3a16c5b980116d1c662628aa3dbb4109589",
+        "private_before_sha256": "b58b42d2551aec9c4c4ea737bb644a97c8fab742b84e022f302bf8a43ce2fa9c",
+        "private_policy_after": "Zlib",
+        "private_policy_before": "Zstd",
+        "sample_bytes": 4194304,
+        "started": true,
+        "used_root_in_app": false
+      },
+      "sample_extents": 32,
+      "sample_referenced": 131072
+    },
+    {
+      "name": "verify",
+      "kernel": "6.18.39-16k-canopy-lab-dwarf-android",
+      "fs": "btrfs",
+      "mount_options": "rw,seclabel,nosuid,nodev,noatime,compress=zstd:3,discard=async,space_cache=v2,subvolid=256,subvol=/@userdata",
+      "framework": {
+        "launcher": "com.android.launcher3",
+        "lock_credential": false,
+        "surfaceflinger": "running",
+        "user0": "RUNNING_UNLOCKED",
+        "zygote": "running"
+      },
+      "clean_shutdown": true,
+      "app": {
+        "apk_sha256": "c8da01122aec558c3b0af0abaeea03231e6fee9e6b8af67c8c7362370ea798b2",
+        "package": "io.github.csbxd.canopy",
+        "private_after_sha256": "0fff7e5563754469ebc709a57479377e07e03f593ffd9f20725ea1f5e9e037d1",
+        "private_before_sha256": "0fff7e5563754469ebc709a57479377e07e03f593ffd9f20725ea1f5e9e037d1",
+        "private_policy_after": "LZO",
+        "private_policy_before": "LZO",
+        "sample_bytes": 4194304,
+        "started": true,
+        "used_root_in_app": false
+      },
+      "sample_extents": 32,
+      "sample_referenced": 131072
+    }
+  ],
+  "other_geometry": {
+    "page_size": 16384,
+    "sector_size": 16384,
+    "desktop_trial_passed": false,
+    "observation": "invalid or truncated guest reply"
+  }
+}

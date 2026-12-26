@@ -24,6 +24,17 @@ Android 10 及以上，arm64-v8a。界面只依赖 Android SDK。卷管理、文
 
 应用只在命令执行期间启动本地辅助进程。私有卷使用应用的 UID。需要管理员权限的命令通过固定路径调用 su，用户文件名和标签通过有限长度的 JSON 请求传递。不要导入来源不明的裸文件系统镜像。内置空镜像是构建时生成的模版，来自同一构建的副本具有相同的文件系统标识，禁止把多个同标识副本交给同一个内核挂载。两个入口分别构建，使用不同的模版。
 
+## 0.4.0 新增能力
+
+- **比较任意两份快照**。点“快照 → 对比两份”，默认列出最近两份。点任一版本可切换，点中间箭头可交换方向。点变化项可从左侧或右侧单独恢复文件到当前卷。对比不修改两份快照。系统卷不开放文件对比。
+- **标记保留**。点选快照后选“标记保留”。应用用快照的 UUID 识别保留项，已保留项不能通过本版 Canopy 删除，取消保留后才可删除。保留标记放在管理目录，不改写快照。它只能防止在本应用中误删，不能代替异地备份。
+- **批量优化压缩**。在“概览”选择压缩算法。已有文件使用其他策略时，点“批量优化压缩”查看候选数和逻辑大小。当前卷中没有候选时不显示入口。仅应用私有卷和独立内核实验卷可用。
+- **发送快照**。点选快照后选“导出 Btrfs 流”。用系统选择器指定目标文件。支持 v1、v2 及基于先前快照的增量流。接收与恢复中文文件名的步骤见[Linux 接收说明](../docs/send.md)。
+
+批量优化会核对预览对应的子卷、代数及目录策略。在同一独立镜像里先创建只读备份，再用其可写克隆试写候选。只有内容逐字节相同、采用指定算法且引用区段严格变小的文件才替换。保留源文件修改时间。通过检查后，所有改动一次切换。有实际改动时保留一份“批量压缩前”快照，否则移除本次新建的临时版本。
+
+操作需要临时空间和一个空余快照名额。原有快照或 reflink 副本仍可能保留原区段，手机实际空间可能暂时减少。发生错误或中断时重新打开卷，核对文件和自动快照。测试覆盖了五个进程中断时点。这个机制不在运行中的系统 /data 使用。
+
 ## 源码构建
 
 在 Linux 上安装 JDK 17、Rust 1.89 或更新版本、Android SDK 36、Build Tools 36.0.0、NDK r28c，以及 [LKL 构建依赖](../lab/README.md)、zip、binutils 和 LLVM。使用 x86_64 Linux 时还需要 AArch64 GNU 交叉工具链。已在 Linux ARM64 上验证。
@@ -57,7 +68,7 @@ app/all.sh build
 
 ## 发布校验
 
-发布流程应设置通用的 LKL 构建标识，使用 Rust 路径重映射与 C 文件前缀映射，并使用 `app/check-package.py` 检查 APK 中解包后的文件。此检查会拒绝已知的本机路径、意外签名输入和额外原生程序。发布文件应以 [GitHub 上的校验清单](https://github.com/csbxd/Canopy-Btrfs/releases/download/v0.3.0/SHA256SUMS) 为准，签名证书摘要见[发布说明](https://github.com/csbxd/Canopy-Btrfs/releases/tag/v0.3.0)。
+发布流程应设置通用的 LKL 构建标识，使用 Rust 路径重映射与 C 文件前缀映射，并使用 `app/check-package.py` 检查 APK 中解包后的文件。此检查会拒绝已知的本机路径、意外签名输入和额外原生程序。发布文件应以 [GitHub 上的校验清单](https://github.com/csbxd/Canopy-Btrfs/releases/download/v0.4.0/SHA256SUMS) 为准，签名证书摘要见[发布说明](https://github.com/csbxd/Canopy-Btrfs/releases/tag/v0.4.0)。
 
 ## 0.3.0 · 快照对比与卷校验
 
@@ -72,4 +83,4 @@ app/all.sh build
 
 在 Linux ARM64 主机按 [LKL 指南](../lab/README.md)配置宿主库后构建 `cargo build --release --locked --features embedded,lkl`，再执行 `tests/compare.sh target/release/canopy`。此测试使用新的临时卷，覆盖空文件、长度相同但内容不同、仅存储变化、错配 UUID、只读校验与恢复后的离线检查。
 
-用 `tools/source-bundle.sh /path/to/new-output v0.3.0` 可从已提交的版本生成对应源码包。设置 `LKL_ARCHIVE` 为本地源码归档的绝对路径即可复用缓存。脚本核对 LKL 摘要并离线检查 Cargo 依赖。
+用 `tools/source-bundle.sh /path/to/new-output v0.4.0` 可从已提交的版本生成对应源码包。设置 `LKL_ARCHIVE` 为本地源码归档的绝对路径即可复用缓存。脚本核对 LKL 摘要并离线检查 Cargo 依赖。

@@ -1314,3 +1314,38 @@ fn both_phone_stream_formats_are_received_on_the_same_nine_kernels() {
     }
     assert_eq!(branches.len(), 9);
 }
+
+#[test]
+fn distinguish_memory_page_size_from_android_disk_geometry() {
+    let d = json("geometry/desktop-16k.json");
+    assert_eq!(d["page_size"], 16384);
+    assert_eq!(d["node_size"], 16384);
+    assert_eq!(d["sector_size"], 4096);
+    assert_eq!(d["physical_device"], false);
+    assert_eq!(d["other_geometry"]["sector_size"], 16384);
+    assert_eq!(d["other_geometry"]["desktop_trial_passed"], false);
+    let baseline = json("android/desktop-app-v3.json");
+    let runs = d["runs"].as_array().unwrap();
+    assert_eq!(runs.len(), 5);
+    for (i, row) in runs.iter().enumerate() {
+        assert!(row["kernel"].as_str().unwrap().contains("-16k-"));
+        assert_eq!(row["clean_shutdown"], true);
+        assert_eq!(row["framework"]["user0"], "RUNNING_UNLOCKED");
+        for key in [
+            "apk_sha256",
+            "private_policy_before",
+            "private_policy_after",
+        ] {
+            assert_eq!(
+                row["app"][key],
+                baseline["runs"][i]["native_btrfs"]["app"][key]
+            );
+        }
+    }
+    for (a, b) in [(0, 1), (1, 2), (0, 3), (2, 4)] {
+        assert_eq!(
+            runs[a]["app"]["private_after_sha256"],
+            runs[b]["app"]["private_before_sha256"]
+        );
+    }
+}

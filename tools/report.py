@@ -102,15 +102,34 @@ def main():
     writes = [read("android/"+file+".json") for file in ("ack15-repeated","ack16-repeated","repeated-writes")]
     assert len({r["kernel_image_sha256"] for r in writes})==3
     assert all(r["boots"] == 32 and r["vcpus"] == 4 for r in writes)
+    v4 = read("device/rmx3701-app-v4.json")
+    geometry = read("geometry/desktop-16k.json")
+    assert all(boot["app"]["apk_sha256"] == app["apk_sha256"] for boot in geometry["runs"])
+    continuity = {k: read("continuity/"+k+".json") for k in ("nine-ack","5.4","5.10")}
+    receivers = read("continuity/receive.json")["results"]
+    assert len(receivers) == 9
+    for suite in continuity.values():
+        assert len(suite["runs"]) == 12 and not suite["android_framework"]
+        assert all(r["offline_check"] and r["snapshot_kept"] and r["snapshot_readonly"] for r in suite["runs"])
+        assert sum(r["qemu_interrupted"] for r in suite["runs"]) == 4
+    for target in receivers:
+        matched = [r for r in continuity["nine-ack"]["runs"] if r["branch"] == target["branch"]]
+        assert matched and all(r["image_sha256"] == target["kernel_sha256"] for r in matched)
+        for row in target["runs"]:
+            assert row["contents_verified"] and row["original_names_restored"] and row["offline_check"]
+            files = v4["private_fixture"]["streams"]
+            assert row["full_stream_bytes"] == files[f"v{row['version']}-full"]["bytes"]
+            assert row["incremental_stream_bytes"] == files[f"v{row['version']}-delta"]["bytes"]
     health=read("volume-health.json")
     assert len(health)==len(items)
     assert {h["branch"] for h in health}=={i["ref"] for i in items}
-    obj={"android":android,"choices":choices,"writes":writes,"health":health,"app":app,"cases":items,"experiment":experiments,"phone":read("device/rmx3701.json"),
+    obj={"release":v4,"pageTrial":geometry,"receivers":receivers,"continuity":continuity,
+         "android":android,"choices":choices,"writes":writes,"health":health,"app":app,"cases":items,"experiment":experiments,"phone":read("device/rmx3701.json"),
          "corpus":read("device/compression.json"),"refs":json.loads((root/"tools/refs.json").read_text())}
     payload = json.dumps(obj,ensure_ascii=False,separators=(",",":")).replace("<","\\u003c")
     result = (root/"docs/template.html").read_text(encoding="utf-8").replace("@@ARTICLE@@",article())
     result = result.replace("@@EVIDENCE@@",payload)
-    for name in ("overview","compare","snapshots"):
+    for name in ("overview","pair","snapshots"):
         encoded = base64.b64encode((root/"docs/screens"/(name+".png")).read_bytes()).decode()
         result = result.replace("@@"+name.upper()+"@@","data:image/png;base64,"+encoded)
     assert "@@" not in result

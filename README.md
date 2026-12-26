@@ -1,14 +1,20 @@
 # Canopy · Android 上的 Btrfs 实验室
 
-Canopy 是一款 ARM64 Android 应用，也是一个可复现的存储实验项目。默认在应用私有镜像里运行 Linux 6.18 的 Btrfs 实现，无需 Root。可以导入、导出、创建只读快照、单文件恢复、整卷恢复、透明压缩、重写压缩、reflink 快速复制，也可将私有卷从 512 MiB 扩容至 4 GiB。0.3.0 增加了逐字节快照对比、单设备错误计数和独立卷 Scrub。
+Canopy 是一款面向 ARM64 Android 10 及以上设备的开源应用。默认在应用私有镜像里运行 Linux 6.18 Btrfs，无需 Root。支持快照、逐字节对比、单文件与整卷恢复、Zstd / LZO / Zlib 透明压缩、reflink 快速复制、Scrub 和 512 MiB 至 4 GiB 扩容。
 
-[整卷接管研究](docs/userdata.md) · [下载 APK](https://github.com/csbxd/Canopy-Btrfs/releases/download/v0.3.0/Canopy-0.3.0-arm64-v8a.apk) · [完整源码与校验](https://github.com/csbxd/Canopy-Btrfs/releases/tag/v0.3.0) · [离线报告](https://github.com/csbxd/Canopy-Btrfs/releases/download/v0.3.0/Canopy-report.html) · [使用与构建](app/README.md) · [Android 设备测试](evidence/device/app.md) · [内核实验](kernel/README.md) · [应用 UID 回归测试](tests/android/README.md)
+**0.4.0** 新增两份历史快照对比、保留标记、批量压缩优化，以及 [Btrfs Send 完整与增量导出](docs/send.md)。在 [RMX3701](evidence/device/rmx3701-app-v4.json) 上从 0.3.0 覆盖升级并冷启动，屏幕修复模块的 13 个文件逐一核对保持原样。手机系统 /data 仍使用 F2FS，未清空数据或写入引导分区。
+
+[整卷接管研究](docs/userdata.md) · [下载 APK](https://github.com/csbxd/Canopy-Btrfs/releases/download/v0.4.0/Canopy-0.4.0-arm64-v8a.apk) · [完整源码与校验](https://github.com/csbxd/Canopy-Btrfs/releases/tag/v0.4.0) · [离线报告](https://github.com/csbxd/Canopy-Btrfs/releases/download/v0.4.0/Canopy-GKI.html) · [使用与构建](app/README.md) · [Android 设备测试](evidence/device/app.md) · [内核实验](kernel/README.md) · [应用 UID 回归测试](tests/android/README.md)
 
 <p align="center">
   <img src="docs/screens/overview.png" width="31%" alt="卷概览与透明压缩">
   <img src="docs/screens/snapshots.png" width="31%" alt="只读快照与时间">
-  <img src="docs/screens/compare.png" width="31%" alt="快照对比与存储变化">
+  <img src="docs/screens/pair.png" width="31%" alt="历史快照对比和交换">
 </p>
+
+**手机快照跨内核接收**　在 RMX3701 的独立测试包上导出 v1 和 v2 完整流及增量流，用 [九个内核](evidence/continuity/receive.json) 分别在两份新盘中接收。18 个目标文件系统均通过只读检查。另有 [Rust 文件还原工具](examples/unpack.rs)，可从接收子卷复制出带原有文件名的普通文件。
+
+## 整卷研究的进度与边界
 
 **虚拟整卷进展**　[Android 16 虚拟产品](experimental/android/README.md)已在 [Android 15 ACK 6.6.165](experimental/android/ack15/README.md)、[Android 16 ACK 6.12.122](experimental/android/ack16/README.md) 和 Android 17 ACK 6.18.39 三个定制内核上把 Btrfs 直接挂到 `/data`。[五次完整冷启动](evidence/android/desktop-app-v3.json)使用同一份 userdata，从原生快照的可写克隆启动后切回原卷。每次都进入桌面，用户 0 的凭据加密存储可用，关机时正常卸载。[F2FS 分层对照](evidence/android/desktop-f2fs-v2.json)也通过五轮。测试用户无锁屏密码。后台第二用户完成了解锁和启停，[前台切换](evidence/android/foreground.json)在两种配置上均触发图形服务故障。未验证手机硬件封装密钥、凭据变更或 OTA。
 
@@ -30,7 +36,7 @@ Canopy 是一款 ARM64 Android 应用，也是一个可复现的存储实验项�
 |---|---|---|
 | 应用私有卷 | Android 10+、ARM64，无需 Root | 只管理主动导入的文件。卸载前请导出重要内容 |
 | 内核实验卷 | 内核支持 Btrfs 且经用户授权 Root | 用 Android 内核挂载独立镜像，与私有卷分开 |
-| 系统 /data | 系统已完成 Btrfs 移植并按要求提供管理挂载点 | 管理活动子卷快照和新建文件的目录压缩策略，不开放在线整卷回滚 |
+| 系统 /data | 系统已完成 Btrfs 移植并按要求提供管理挂载点 | 为活动子卷创建和保留只读快照，管理新建文件的目录压缩策略，不开放在线整卷回滚 |
 
 **目前没有可用于生产设备的整卷迁移工具。** 真实 RMX3701 临时启动过内建 Btrfs 的定制 5.10.276，设备原来的加密 F2FS 没有改变。普通 APK 无法补齐 fscrypt、硬件封装密钥、升级检查点及项目配额支持。请勿用本项目格式化手机分区。
 
@@ -48,7 +54,7 @@ Canopy 是一款 ARM64 Android 应用，也是一个可复现的存储实验项�
 
 九条版本化分支和独立的 [android-mainline 7.3.0 对照](evidence/qemu/android-mainline.json)均已完成 4 KiB 页的 ARM64 QEMU 挂载、只读快照、离线选卷回退、F2FS 分层以及合成 dm-default-key 验证。Android 15、16、17 另有 [16 KiB 页和磁盘扇区大小对照](evidence/geometry)。[元数据加密对照](evidence/metadata)只使用一次性测试密钥。设备实际要求的硬件封装和 IV 策略未被实验移植支持。请勿将任何开发内核当作量产 ROM 的替换镜像。
 
-使用 Python 3 和 markdown-it-py 运行 `python3 tools/report.py`，可在 build/Canopy-report.html 生成新版离线报告。选择原生子卷、分层 F2FS 或后台用户之后，可以切换内核版本，逐次核对挂载类型、应用镜像摘要和分支状态。v0.3.0 的下载报告保留发版时的数据。
+使用 Python 3 和 markdown-it-py 运行 `python3 tools/report.py build/Canopy-GKI.html` 生成离线报告。可切换内核，核对每次启动、快照接收、压缩统计和应用镜像摘要。报告将 Linux 存储测试、0.3.0 的 Android 虚拟桌面和 0.4.0 真机测试分别展示。
 
 ## 复跑源码核对
 

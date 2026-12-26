@@ -55,6 +55,12 @@ userdata 的块设备
 
 挂载选项中与文件系统全局行为有关的部分由同一 Btrfs 的各个挂载共享。卷级压缩应在首次挂载时决定，不能靠第二次挂载子卷来创造另一个独立的全局策略。Canopy 在目录上设置 `btrfs.compression`，设置后会读回属性。清除显式属性后继承原有默认设置，不保证强制关闭全局压缩。已有的下级目录也未必继承后来才改变的根属性。详见 [Btrfs 压缩说明](https://btrfs.readthedocs.io/en/latest/Compression.html)和[挂载选项](https://btrfs.readthedocs.io/en/latest/ch-mount-options.html)。
 
+## 不依赖 Android 框架的整卷恢复验证
+
+[九条 ACK 分支](../docs/continuity.md)按顺序使用同一份 512 MiB Btrfs 测试盘。独立的 Rust initramfs 在挂载 /data 之前核对原卷和候选卷。只读快照始终是版本一，原卷更新到版本二，克隆独立写入版本三。四个中断点覆盖交换前后、尚未确认的试用、已经提交的试用。12 轮离线检查均通过，两次自动回退恢复了版本二。明确提交后，5.4 和 6.18 都读到版本三。这是一个可复现的离线状态机，不包含 Android 服务和物理介质断电。
+
+另外，[0.4.0 的原生发送功能](../docs/send.md)可以把独立卷的快照转移到 Linux。使用同样的九个接收内核和 btrfs-progs 7.3，v1、v2 两组完整和增量流的内容与原中文文件名均验证通过。实验只读回主动放入测试卷的合成数据。
+
 ## 内核范围与可复现证据
 
 [固定提交核对表](../evidence/ACK.md)包含九条版本化分支与一个独立的 android-mainline 对照。构建与运行应对照[实验说明](../kernel/README.md)和[每次客体输出](../evidence/qemu)。本项目从 gki_defconfig 生成带内建 Btrfs 的测试内核。为了 QEMU 引导和控制构建资源，测试配置与认证 GKI 有差异。RMX3701 的定制构建保留设备工具链、CFI、Full LTO 和符号约束，单列结果。
@@ -90,6 +96,8 @@ RMX3701 使用 4 KiB 内存页。镜像的 Btrfs sectorsize、Btrfs nodesize、�
 在 [6.6.165](../evidence/geometry/android15-6.6-16k.json)、[6.12.122](../evidence/geometry/android16-6.12-16k.json) 和 [6.18.39](../evidence/geometry/android17-6.18-16k.json) 的 16 KiB 页构建上，两种 Btrfs 扇区都通过了读写、离线选择及回退。6.6 和 6.12 对 4 KiB 扇区的读写仍发出实验性警告。三条分支均另以 16 KiB 的 F2FS 块大小和 4096 B 的 dm-default-key 数据单元完成分层验证。4 MiB 重复文本压成 32 个区段后，使用 4 KiB 扇区时引用 128 KiB，改用 16 KiB 扇区时引用 512 KiB。该差异来自实际分配粒度，不能直接推算普通文件的收益。
 
 [反向挂载](../evidence/geometry/negative.json)则失败。同一个 16 KiB 扇区模板在 4 KiB 页的 5.10.276 及 6.18.39 客体都返回 EINVAL。不要把兼容性错误当成空盘或损坏。规划格式时应包括回退槽、恢复环境和离线工具在内，逐一核对页大小与特性。不能仅凭两个设备都支持 Btrfs 就任意互换镜像。
+
+另外，已完成的 [16 KiB 页 Android 桌面记录](../evidence/geometry/desktop-16k.json)中，定制 6.18.39 使用 4 KiB 文件系统扇区和 16 KiB 节点，0.3.0 通过五轮启动和分支恢复。这次使用单独的 47 位虚拟地址测试构建。改用 16 KiB 扇区的完整桌面试验没有取得完整客体响应，未计作通过。基础 Linux 读写和完整 Android 引导的验收范围不同，不能据此判断未完成的具体原因。
 
 ## 加密兼容性
 

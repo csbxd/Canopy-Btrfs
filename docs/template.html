@@ -103,23 +103,39 @@ footer{padding:24px 0 42px;font-size:13px;color:var(--muted)}
 #boot-case .callout{margin-top:15px}#boot-case>a{font-size:14px;font-weight:650}
 #boot-case details{margin:10px 0}#boot-case pre{max-height:350px}
 @media(max-width:720px){.facts{grid-template-columns:1fr 1fr}.facts>div{padding:10px}.facts strong{font-size:14px}.checksum{gap:6px}.controls button{padding:7px 10px}}
+.track{display:grid;gap:8px;grid-template-columns:repeat(6,minmax(0,1fr));margin-top:20px}
+.track button{display:grid;text-align:left;gap:3px;border:1px solid var(--line);padding:10px 12px;background:#f7faf7;position:relative;color:#284a3f}
+.track button span,.track button code{color:inherit;font-size:12px;opacity:.85}
+.track button[aria-pressed=true]{color:#fff;background:#184f40;border-color:#184f40}
+.track button.interrupted:after{content:"";position:absolute;top:14px;right:12px;background:#e4974d;height:9px;width:9px;border-radius:50%}
+#disk-result{font-size:14px}
+#disk-result .callout{margin-top:12px}
+#flow-cards{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin:20px 0}
+.transfer{background:#f1f6f0;padding:20px;border-radius:16px;color:#234a40}
+.transfer b{font-size:23px;letter-spacing:-.5px;line-height:1.3}
+.transfer h3{font-size:16px}.transfer p,#receiver-label{color:#526a62;font-size:14px;margin-top:6px}
+.transfer-bar{height:9px;background:#deebe2;border-radius:7px;overflow:hidden;margin:10px 0 12px}
+.transfer-bar i{display:block;height:100%;background:#438a72}
+#receiver{font:inherit;font-weight:650;color:var(--green);padding:6px 9px;border-radius:9px;border:1px solid #c3d8cc;background:#f7fbf8;max-width:100%}
+#receive-proof a,#disk-result a{font-size:14px}
+@media(max-width:740px){.track{grid-template-columns:repeat(3,minmax(0,1fr));gap:5px}.track button{padding:7px 8px}.track button.interrupted:after{right:7px;top:12px}#flow-cards{grid-template-columns:1fr;gap:9px}.transfer{padding:14px}.transfer b{font-size:19px}.transfer p{font-size:13px}}
 @media print{body{background:#fff}header nav,.actions,.controls,details{display:none}section{margin:12px 0;padding:0}main,header,footer{width:100%}.hero{background:#fff;color:#172e29;padding:17px 0}.eyebrow,.hero p{color:#24604c}.hero:after{display:none}article h2{break-after:avoid}.overflow{overflow:visible}table,#matrix{font-size:10px;min-width:0}#matrix button{font-size:10px}tr{break-inside:avoid}.grid{break-inside:avoid}.screens{max-width:620px}pre{white-space:pre-wrap;background:#eef4ee;color:#203b32}}
 </style>
 </head>
 <body>
 <header>
 <div class="brand"><svg viewBox="0 0 64 64" width="40" height="40" aria-hidden="true"><path d="M30 30C15 30 11 24 11 12Q30 12 30 30" fill="#c7f499"/><path d="M33 39Q32 14 54 14Q54 36 33 39" fill="#f8ffed"/><path d="M32 53V31M32 46L15 36M32 51L48 43" fill="none" stroke="#fff" stroke-linecap="round" stroke-width="4"/><circle cx="15" cy="36" r="4" fill="#c7f499"/><circle cx="48" cy="43" r="4" fill="#c7f499"/></svg>Canopy</div>
-<nav><a href="#android">快照启动</a><a href="#matrix-section">版本矩阵</a><a href="#app">App</a><a href="#bytes">透明压缩</a><a href="#crypt">加密测试</a><a href="#rom">移植报告</a></nav>
+<nav><a href="#android">快照启动</a><a href="#disk">中断恢复</a><a href="#matrix-section">版本矩阵</a><a href="#app">App</a><a href="#bytes">透明压缩</a><a href="#send">快照导出</a><a href="#rom">移植报告</a></nav>
 </header>
 <main>
 <div class="hero">
 <div class="eyebrow">ANDROID  /  GKI  /  BTRFS</div>
 <h1>从 Btrfs 快照启动 Android<br>应用数据会回到哪一步？</h1>
 <p>在 Android 16 虚拟机上，6.6、6.12、6.18 三个定制内核先后读写同一份 Btrfs /data。快照分支读回 Zstd，原卷保留 LZO。RMX3701 真机只测试了独立 Btrfs 卷，系统继续使用加密 F2FS。</p>
-<div class="actions"><a href="https://github.com/csbxd/Canopy-Btrfs/releases/tag/v0.3.0">下载 Canopy 0.3.0</a><a href="https://github.com/csbxd/Canopy-Btrfs">查看完整源码</a></div>
+<div class="actions"><a href="https://github.com/csbxd/Canopy-Btrfs/releases/tag/v0.4.0">下载 Canopy 0.4.0</a><a href="https://github.com/csbxd/Canopy-Btrfs">查看完整源码</a></div>
 </div>
 <div class="grid">
-<div class="cell"><b>RMX3701 · 5.10.276</b><span>临时内核能挂载 Btrfs。App 保留数据升级，屏幕修复模块文件未改变，SELinux 保持 Enforcing。</span></div>
+<div class="cell"><b>RMX3701 · 5.10.276</b><span>0.4.0 已从 0.3.0 保留数据升级。屏幕修复模块 13 个文件未变，系统 /data 继续使用 F2FS。</span></div>
 <div class="cell"><b id="case-count">ARM64 客体</b><span>独立测试子卷直挂与 F2FS 镜像。测量文件系统能力，客体运行 Linux 测试程序，不包含完整 Android 框架。</span></div>
 <div class="cell"><b id="write-count">并发写回</b><span>三个定制内核各跑 32 轮。每轮在四核虚拟机中改写同一文件，重挂载后逐字节核对原卷、快照和克隆。</span></div>
 </div>
@@ -129,7 +145,16 @@ footer{padding:24px 0 42px;font-size:13px;color:var(--muted)}
 <p id="boot-intro" aria-live="polite"></p>
 <div class="cycle" id="boot-path"></div>
 <div id="boot-case" aria-live="polite"></div>
+<p id="large-pages"></p>
 <div class="legend"><span>元数据盘始终独立。虚拟用户未设锁屏密码。未验证手机的硬件封装密钥与 OTA。</span><a href="https://github.com/csbxd/Canopy-Btrfs/tree/main/experimental/android">复现实验</a></div>
+</section>
+<section id="disk">
+<div class="row"><h2>切换子卷时中断，会从哪一卷启动？</h2>
+<div class="controls" id="disk-controls"><button data-disk="nine-ack">九条分支</button><button data-disk="5.4">仅 5.4</button><button data-disk="5.10">仅 5.10</button></div></div>
+<p>每组只用一份 512 MiB 虚拟盘，运行 Linux 和 Rust 测试程序。数字代表启动顺序，橙色圆点表示在指定的同步点结束 QEMU。选择任一轮查看结果。</p>
+<div class="track" id="disk-steps"></div>
+<div id="disk-result" aria-live="polite"></div>
+<div class="legend"><span>没有 Android 框架。进程中断不等同于物理设备掉电。</span><a href="https://github.com/csbxd/Canopy-Btrfs/blob/main/docs/continuity.md">试验步骤与构建</a></div>
 </section>
 <section id="matrix-section">
 <div class="row"><h2>各分支能做到什么</h2><div class="controls" id="page-controls"><button data-page="0" aria-pressed="true">全部</button><button data-page="4096" aria-pressed="false">4 KiB 页</button><button data-page="16384" aria-pressed="false">16 KiB 页</button></div></div>
@@ -140,6 +165,14 @@ footer{padding:24px 0 42px;font-size:13px;color:var(--muted)}
 <div id="case" aria-live="polite"></div>
 <div class="callout">16 KiB 页的 6.6 和 6.12 可以读写 4 KiB 扇区，但内核明确标为实验性。反向将 16 KiB 扇区镜像交给 4 KiB 页的 5.10 或 6.18 时，两者都拒绝挂载。遇到这种错误不要直接格式化。</div>
 <div class="legend"><span>ENOTTY 表示该文件系统没有实现此次策略查询接口。</span><span>DM 重建额外测试 dm-default-key 映射。加密测试使用合成密钥，不涉及真实 KeyMint。</span></div>
+</section>
+<section id="send">
+<div class="row"><h2>手机快照能否在另一块盘上接收？</h2>
+<label id="receiver-label">接收端内核 <select id="receiver"></select></label></div>
+<p>RMX3701 测试卷写入 4 MiB 重复文本，拍第一份快照，再用 reflink 创建副本并拍第二份快照。每个内核分配两块新盘，每块先接收一份完整流，再接收一份增量流。</p>
+<div id="flow-cards" aria-live="polite"></div>
+<div class="callout" id="receive-proof"></div>
+<div class="legend"><span>接收工具统一为 btrfs-progs 7.3。这里验证接收和导出文件内容。旧内核未必能产生 v2 流。</span><a href="https://github.com/csbxd/Canopy-Btrfs/blob/main/docs/send.md">如何接收与还原文件名</a></div>
 </section>
 <section id="bytes">
 <div class="row"><h2>压缩效果取决于内容</h2><div class="controls" id="data-controls"><button data-file="corpus.txt" aria-pressed="true">变化日志</button><button data-file="corpus.gz" aria-pressed="false">已压缩的 gzip 包</button></div></div>
@@ -153,9 +186,10 @@ footer{padding:24px 0 42px;font-size:13px;color:var(--muted)}
 <p class="callout"><strong>不可直接迁移手机。</strong> 设备所需的优化标志返回 EINVAL。尚未验证真实硬件封装密钥、UFS 密钥槽或锁屏密码变化，不能据此更改手机加密参数。</p>
 </section>
 <section id="app">
-<h2>Canopy 0.3.0 · 三种存储范围</h2>
+<h2>Canopy 0.4.0 · 手机实测</h2>
+<p>在快照页选“对比两份”即可比较历史版本。标记保留可以防止应用内误删。批量优化压缩只替换逐字节相同且引用区段变小的文件。</p>
 <p>默认私有卷只操作导入的副本。授权 Root 后可使用设备内核上的独立实验卷。系统卷入口在 F2FS 上拒绝操作，已配置的 Btrfs 系统卷也不开放在线整卷恢复。</p>
-<p id="scan"></p><div class="screens"><img src="@@OVERVIEW@@" alt="应用私有卷概览与压缩策略"><img src="@@SNAPSHOTS@@" alt="可浏览的只读快照"><img src="@@COMPARE@@" alt="按文件名配对、按字节对比的快照差异"></div>
+<p id="batch" class="callout"></p><p id="scan"></p><div class="screens"><img src="@@OVERVIEW@@" alt="应用私有卷概览与压缩策略"><img src="@@SNAPSHOTS@@" alt="可浏览的只读快照"><img src="@@PAIR@@" alt="两份历史快照之间的文件差异"></div>
 <div class="legend"><span>界面取自 RMX3701 上独立的测试包，仅包含合成数据。</span><a href="https://github.com/csbxd/Canopy-Btrfs/blob/main/app/README.md">使用与构建</a></div>
 </section>
 <section id="rom"><article>@@ARTICLE@@</article></section>
@@ -260,7 +294,7 @@ function android(mode,key){
  $("#boot-heading").textContent=mode==="rejected"?"挂载失败对照":"五次冷启动";
  path.replaceChildren();panel.replaceChildren();path.hidden=mode==="rejected";intro.textContent=profiles[mode][2];
  const target=base+"android/"+(profiles[mode][1]||key)+".json";
- if(test.kernel_round_trip)intro.textContent="同一份 Android 16 用户数据，跨三个实验内核。第 4 次用 6.6 启动由 6.18 创建的克隆，第 5 次再由 6.18 切回原卷。没有执行 OTA。";
+ if(test.kernel_round_trip)intro.textContent="同一份 Android 16 用户数据和 Canopy 0.3.0，跨三个实验内核。第 4 次用 6.6 启动由 6.18 创建的克隆，第 5 次再由 6.18 切回原卷。没有执行 OTA。";
  if(mode==="rejected"){
   panel.append(node("p","原有 ext4 探测失败，用户 0 无法初始化。原因是 "+test.reason+"。本轮虚拟盘摘要"+(test.test_disk_unchanged?"未改变":"已改变")+"，只读检查"+(test.offline_check_passed?"通过":"未通过")+"。厂商 ROM 可能触发格式化，不能用这次结果推断真机安全。","callout"));
   panel.append(link(target,"失败对照记录"));return
@@ -329,8 +363,78 @@ for(const [key,[label]] of Object.entries(profiles)){
  const b=node("button",label);b.dataset.profile=key;$("#avd-controls").append(b)
 }
 group("#avd-controls",b=>chooseProduct(b.dataset.profile));$("#avd-controls button").click();
-const scan=data.app.kernel_image_test.scrub;
-$("#scan").textContent="真机内核实验卷的 Scrub 检查了 "+bytes(scan.dataBytes)+" 数据和 "+bytes(scan.treeBytes)+" 元数据，"+(scan.clean?"本次未报告异常。":"存在待核查项。")+"仅校验独立镜像，不代表全机存储状况。";
+const stageNames=["建立基线","更新原卷","交换前","交换后","首次回退","允许试用","试用未提交","自动回退","再次试用","提交后","复核新版","复核新版"];
+const explanations=[
+ "在原卷写入 Zstd 版本一，创建只读快照 #257，标记保留，并确认删除请求被拒绝。",
+ "原卷更新到 LZO 版本二。用只读快照创建可写克隆 #258，克隆内容仍为版本一。",
+ "已经写入待切换记录，还没有交换子卷的名称。中断后，下一轮先确认原卷仍在原处。",
+ "名称已交换，但还没有允许试用。下一轮应把 #256 放回活动位置。",
+ "检测到一次未完成的交换，自动切回原卷，读到版本二。克隆仍是版本一。",
+ "再次选中克隆，允许下次启动试用一次。此时还没有永久接受克隆。",
+ "克隆启动并读回版本一，写入 Zlib 版本三后被中断，没有完成提交。",
+ "试用没有完成，自动回到原卷的版本二。另行检查克隆里的版本三还在。",
+ "重新选中克隆。原卷的版本二与只读快照的版本一均保留。",
+ "在确认版本三之后持久化提交记录，再中断客体。下次启动应该保留 #258。",
+ "已提交的克隆保持活动状态，版本三可以读回，原卷仍为版本二。",
+ "再启动一次，同时检查已提交的版本三、原卷的版本二和快照的版本一。"
+];
+function renderDisk(kind,index){
+ const timeline=$("#disk-steps"),pane=$("#disk-result"),test=data.continuity[kind];
+ timeline.replaceChildren();
+ test.runs.forEach((row,i)=>{
+  const b=node("button");b.dataset.index=i;
+  b.append(node("span",String(i+1).padStart(2,"0")),node("strong",stageNames[i]),node("code",row.kernel.split("-")[0]));
+  if(row.qemu_interrupted)b.classList.add("interrupted");
+  b.setAttribute("aria-label","第 "+(i+1)+" 轮，"+stageNames[i]+(row.qemu_interrupted?"，模拟中断":""));
+  b.onclick=()=>{
+   timeline.querySelectorAll("button").forEach(x=>x.setAttribute("aria-pressed",String(x===b)));
+   const grid=node("div",undefined,"facts");
+   smallFact(grid,"活动子卷","#"+row.active_id);
+   smallFact(grid,"关机方式",row.qemu_interrupted?"中断 QEMU":"正常关机");
+   smallFact(grid,"挂载 /data 读回",row.verified_version?"版本 "+row.verified_version:"仅离线检查");
+   smallFact(grid,"Btrfs 只读检查",row.offline_check?"通过":"未通过");
+   const more=node("details");more.append(node("summary","本轮完整记录"),node("pre",JSON.stringify(row,null,2)));
+   const prefix=(kind==="nine-ack"?row.branch:row.kernel.split("-")[0])+"  ·  ";
+   pane.replaceChildren(grid,node("p",prefix+explanations[i],"callout"),more,link(base+"continuity/"+kind+".json","打开该组记录"));
+  };
+  timeline.append(b)
+ });
+ timeline.children[index].click()
+}
+group("#disk-controls",button=>renderDisk(button.dataset.disk,Number($("#disk-steps button[aria-pressed=true]")?.dataset.index??7)));
+$("#disk-controls button").click();
+const receivers=$("#receiver");
+for(const row of data.receivers){
+ const option=node("option",row.branch);option.value=row.branch;receivers.append(option)
+}
+function showReceiver(){
+ const row=data.receivers.find(r=>r.branch===receivers.value),cards=$("#flow-cards");
+ cards.replaceChildren();
+ let checks=true;
+ for(const run of row.runs){
+  const card=node("div",undefined,"transfer");
+  const title=run.version===1?"v1  ·  兼容流":"v2  ·  压缩区段";
+  const raw=run.full_stream_bytes,inc=run.incremental_stream_bytes;
+  card.append(node("h3",title),node("p","完整流"),node("b",raw.toLocaleString("zh-CN")+" 字节"));
+  const bar=node("div",undefined,"transfer-bar"),fill=node("i");
+  fill.style.width=(raw/row.runs[0].full_stream_bytes*100)+"%";bar.append(fill);card.append(bar);
+  card.append(node("p","新增副本的增量流 "+inc.toLocaleString("zh-CN")+" 字节"));
+  cards.append(card);
+  checks=checks && run.contents_verified && run.both_read_only && run.original_names_restored && run.offline_check
+ }
+ const proof=$("#receive-proof");
+ proof.replaceChildren(node("b",row.kernel.split("-")[0]+"  ·  "+(checks?"两种格式都通过":"记录需复查")));
+ proof.append(node("p","接收前后基线保持只读。用 Rust 工具取回两个文件，原中文名与 "+bytes(row.runs[1].unpacked_bytes)+" 内容均已核对。增量复用了第一份快照的数据。"));
+ proof.append(link(base+"continuity/receive.json","接收记录"),document.createTextNode("  ·  "),link(base+"device/rmx3701-app-v4.json","手机端记录"))
+}
+receivers.onchange=showReceiver;
+receivers.value="android12-5.10";
+showReceiver();
+const current=data.release,qa=current.private_fixture,batch=qa.batch;
+$("#batch").textContent="真机独立测试包中，"+batch.changed+" 个文件通过批量优化。三个文件的区段引用量从 "+batch.before_references.toLocaleString("zh-CN")+" 字节降至 "+batch.after_references.toLocaleString("zh-CN")+" 字节。内容没有改变。压缩前快照仍持有旧区段。";
+$("#scan").textContent="此次私有卷 Scrub 检查了 "+bytes(qa.scrub.dataBytes)+" 数据和 "+bytes(qa.scrub.treeBytes)+" 元数据。"+(qa.scrub.clean?"本次未报告异常。":"存在待核查项。")+"仅校验独立镜像。";
+const pageTrial=data.pageTrial,large=pageTrial.runs.filter(r=>r.clean_shutdown&&r.framework.user0==="RUNNING_UNLOCKED");
+$("#large-pages").textContent="另做的 6.18.39 桌面试验中，16 KiB 页搭配 4 KiB 扇区完成了 "+large.length+" 次 Android 启动。换用 16 KiB 扇区后，未取得完整的客体响应，未计为通过。";
 render(0);chart("corpus.txt");
 </script>
 </body>
