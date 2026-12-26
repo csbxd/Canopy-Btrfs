@@ -101,8 +101,12 @@ public final class MainActivity extends Activity {
                 text(detail,"最近一次读回",16,INK,true,0);
                 JSONObject out=last.optJSONObject("result"),alt=out.optJSONObject("alternate");
                 text(detail,"活动版本 "+out.optInt("version")+" · "+out.optString("compression").toUpperCase(Locale.ROOT)
-                    +(alt==null?"":"\n备用卷 "+alt.optInt("id")+" · 版本 "+alt.optInt("version"))
+                    +(alt==null?"":"\n备用卷 "+alt.optInt("id")+" · "+(alt.optBoolean("needs_review")?"写入未完成，请检查":"版本 "+alt.optInt("version")))
                     +"\n文件系统标识和快照核对通过",14,MUTE,false,7);
+                JSONObject stamp=out.optJSONObject("kernel_commit");
+                if(stamp==null && alt!=null)stamp=alt.optJSONObject("kernel_commit");
+                if(stamp!=null&&stamp.optBoolean("verified")&&stamp.optInt("boot_count")==last.optInt("armed_boot"))
+                    text(detail,"已读回本轮手机内核的写入标记",14,TEAL,true,6);
                 String trigger=last.optString("trigger");
                 text(detail,trigger.substring(trigger.lastIndexOf('.')+1),12,TEAL,true,8);
             }

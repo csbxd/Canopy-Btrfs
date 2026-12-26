@@ -44,3 +44,28 @@ for round in ordinary trial ordinary trial;do
     grep -q 'no error found' check
     jq -r '[.before,.action,.active,.rows,.alternate.id]|@tsv' result
 done
+# Power can also be lost during preparation or while publishing the result.
+for point in armed selected partial receipt;do
+    rc=0
+    if [[ "$point" == receipt ]];then
+        "$tool" trial >/dev/null || rc=$?
+        test "$rc" = 77;rc=0
+        CANOPY_LOCAL_TEST_CUT=receipt "$tool" recover "$id" "$original" >/dev/null || rc=$?
+    else
+        CANOPY_LOCAL_TEST_CUT="$point" "$tool" trial >/dev/null || rc=$?
+    fi
+    test "$rc" = 78
+    "$tool" recover "$id" "$original" >result
+    jq -e --arg point "$point" '
+        .version==2 and .active==256 and .phase=="returned" and .rows==256 and
+        (if $point=="partial" then .alternate.needs_review and (.alternate.verified==false)
+        else .alternate.verified end) and
+        (if $point=="armed" then .before=="armed" and .action=="original"
+        elif $point=="receipt" then .before=="returned" and .action=="original"
+        else .before=="testing" and .action=="auto-return" end)
+    ' result >/dev/null
+    test "$inode" = "$(stat -c%i volume.raw)"
+    btrfs check --readonly --check-data-csum volume.raw >check 2>&1
+    grep -q 'no error found' check
+    echo "$point interrupted, verified original and retained alternate"
+done

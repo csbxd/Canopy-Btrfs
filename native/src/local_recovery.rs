@@ -58,12 +58,24 @@ fn disk(f: &File) -> Result<()> {
         "not the local test volume",
     )
 }
+// Host-only tests terminate a helper at these four additional boundaries.
+// The APK does not read an environment variable to choose a failure point.
+#[cfg(target_os = "linux")]
+fn stop_at(point: &str) {
+    if std::env::var("CANOPY_LOCAL_TEST_CUT").as_deref() == Ok(point) {
+        unsafe { libc::_exit(78) }
+    }
+}
 fn write_sample(v: &Volume, which: usize) -> Result<()> {
     v.policy(POLICY[which - 1])?;
     for role in ROLES {
         try_existing(v.data.mkdir(role))?;
         let d = v.data.dir(role)?;
         update(&d, "state", format!("{role}/{which}").as_bytes(), true)?;
+        #[cfg(target_os = "linux")]
+        if which == 3 && role == ROLES[0] {
+            stop_at("partial");
+        }
     }
     update(&v.data, "payload", &bytes(which), true)?;
     update(&v.data.dir(USER)?, "ledger", &ledger(RECORDS), true)?;
@@ -97,15 +109,30 @@ fn state(root: &Fd) -> Result<Value> {
     let rows = stored(&v.data)?;
     let alt = if let Some(name) = status["alternate_name"].as_str() {
         let d = root.dir(name)?;
-        let which = if version == 3 {
-            2
-        } else if verify(&d, 3).is_ok() {
-            3
-        } else {
-            1
-        };
-        verify(&d, which)?;
-        json!({"version":which,"id":d.info()?.id,"rows":stored(&d)?,"kernel_commit":witness(&d)?})
+        let id = d.info()?.id;
+        let checked = (|| -> Result<Value> {
+            let which = if version == 3 {
+                2
+            } else if verify(&d, 3).is_ok() {
+                3
+            } else {
+                1
+            };
+            verify(&d, which)?;
+            Ok(
+                json!({"verified":true,"version":which,"id":id,"rows":stored(&d)?,"kernel_commit":witness(&d)?}),
+            )
+        })();
+        match checked {
+            Ok(info) => info,
+            // The trial may have been interrupted between two files. A
+            // verified return to the original is still valid. Retain the
+            // other root, report it separately and never adopt it silently.
+            Err(_) if version == 2 && status["decision"]["phase"] == "returned" => {
+                json!({"verified":false,"id":id,"needs_review":true})
+            }
+            Err(e) => return Err(e),
+        }
     } else {
         Value::Null
     };
@@ -141,7 +168,11 @@ fn trial(root: &Fd) -> Result<()> {
         .as_str()
         .ok_or_else(|| bad("missing checkpoint"))?;
     in_guest(root, &["arm", source, snap])?;
+    #[cfg(target_os = "linux")]
+    stop_at("armed");
     let s = in_guest(root, &["pre-mount"])?;
+    #[cfg(target_os = "linux")]
+    stop_at("selected");
     ensure(s["action"] == "try-once", "unexpected branch")?;
     let v = view(root)?;
     verify(&v.data, 1)?;
@@ -189,7 +220,17 @@ fn run(root: Fd, args: &[&str]) -> Result<Value> {
             )?;
             drop(v);
             let previous = in_guest(&root, &["status"])?;
+            // A trial is started only by a foreground user action. Never
+            // consume a half-finished arm as a new boot request.
+            if previous["decision"]["phase"] == "armed" {
+                let id = previous["decision"]["trial"]
+                    .as_str()
+                    .ok_or_else(|| bad("missing trial identity"))?;
+                in_guest(&root, &["return", id])?;
+            }
             let selection = in_guest(&root, &["pre-mount"])?;
+            #[cfg(target_os = "linux")]
+            stop_at("receipt");
             let mut now = state(&root)?;
             ensure(
                 now["uuid"] == *original && now["version"] == 2,
