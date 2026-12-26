@@ -249,10 +249,10 @@ impl Controls {
             check(dir.reader("reflink.txt")?, sample)?;
         }
         let sealed = dir.reader("verified.bin")?;
-        if let Some(digest) = self.digest {
-            if verity_digest(&sealed)? != digest {
-                return Err(bad("fs-verity measurement changed"));
-            }
+        if let Some(digest) = self.digest
+            && verity_digest(&sealed)? != digest
+        {
+            return Err(bad("fs-verity measurement changed"));
         }
         check(sealed, &sample[..192 << 10])
     }

@@ -1,0 +1,56 @@
+{
+  "device": {
+    "api": "36",
+    "crypto": "encrypted",
+    "driver": "yes",
+    "enforcement": "Enforcing",
+    "filesystem": "f2fs",
+    "framework": "16",
+    "initial": "33",
+    "kernel": "5.10.276-android12-9-o-ds",
+    "metadata": "true",
+    "model": "RMX3701",
+    "page": "4096",
+    "type": "file",
+    "virtual_ab": "true"
+  },
+  "production_migration_certified": false,
+  "review": [
+    "system_data_not_provisioned_or_unknown",
+    "verify_fscrypt_per_user_and_key_lifecycle",
+    "incompatible_iv_flags_for_experimental_extent_policy",
+    "hardware_wrapped_keys_unvalidated",
+    "filesystem_checkpoint_adapter_required",
+    "verify_android_quota_apis",
+    "replace_f2fs_specific_compression_in_rom"
+  ],
+  "scope": "read-only preflight, fstab entries may include alternatives",
+  "visible_config": {
+    "CONFIG_BLK_DEV_LOOP": "y",
+    "CONFIG_BTRFS_FS": "y",
+    "CONFIG_BTRFS_FS_POSIX_ACL": "y",
+    "CONFIG_DM_BOW": "y",
+    "CONFIG_DM_DEFAULT_KEY": "y",
+    "CONFIG_FS_ENCRYPTION": "y",
+    "CONFIG_FS_ENCRYPTION_INLINE_CRYPT": "y",
+    "CONFIG_FS_VERITY": "y"
+  },
+  "visible_data_entries": [
+    [
+      "f2fs",
+      "inlinecrypt",
+      "latemount",
+      "resize",
+      "check",
+      "formattable",
+      "fbe",
+      "iv_ino_lblk_64",
+      "wrapped_files",
+      "metadata",
+      "wrapped_metadata",
+      "quota",
+      "checkpoint=fs",
+      "fscompress"
+    ]
+  ]
+}

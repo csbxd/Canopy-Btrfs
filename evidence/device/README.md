@@ -15,3 +15,9 @@
 - 对每种策略单独新建 4 MiB 重复文本。未压缩时引用 4 MiB 数据区段，Zstd、LZO、Zlib 各为 128 KiB。另一组循环 251 个字节值的输入即使指定 Zstd 也占 4 MiB。Btrfs 可能跳过压缩，不能把测试文本的结果当作整机预期收益。
 - fscrypt 策略查询和启用 fs-verity 均返回 ENOTTY。设置项目配额 ID 及 casefold 位返回 EOPNOTSUPP。证据限于这台测试机和这份镜像。
 - 卸载后将测试镜像复制回主机，两端摘要一致。btrfs-progs 7.3 的只读检查报告 `found 8994816 bytes used, no error found`。原始镜像不公开。
+
+## 重复只读检查
+
+项目根目录运行 `cargo run --locked --example device -- "$SERIAL"`。参数必须是已经授权、明确指定的唯一 ADB 目标。Rust 工具读取内核版本、/data 的文件系统类型、少量公开属性、可见配置项和经筛选的挂载标志，不调用 su，不读取裸分区，不输出序列号或密钥。它不会重启、修改设备或申请新权限。运行前确认正确的设备和授权来源。
+
+[临时内核上的真实输出](temporary-kernel.json)同时显示 Btrfs 驱动已加载和系统卷为 F2FS。未授权环境可能读不到 fstab 或 config，工具会保留缺失状态。可见的备选 fstab 行不一定都处于活动状态。报告中的待核对项不能当作自动迁移许可。

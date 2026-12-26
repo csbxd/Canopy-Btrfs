@@ -50,3 +50,7 @@ diff -u evidence/ACK.md audit-results/ACK.md
 ## 许可与数据
 
 项目原创代码按 [GPL-2.0-only](LICENSE) 发布。第三方源码遵循各自许可证。仓库不收录个人分区镜像、设备序列号、应用数据、签名私钥或手机上的第三方模块。快照与源数据共享介质，重要文件请另外备份。
+
+## 针对一台手机做只读检查
+
+连接已授权的 ADB 设备后，执行 `cargo run --locked --example device -- "$SERIAL"`，将环境变量设为目标设备序列号。工具不会自行挑选手机，不会执行 su 或读取裸分区。可对照 [RMX3701 的实际输出](evidence/device/temporary-kernel.json)检查“驱动存在”和“系统分区已经是 Btrfs”的区别。配置或挂载信息不可读时，结论只能是未知。
