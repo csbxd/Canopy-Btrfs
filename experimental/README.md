@@ -47,3 +47,7 @@ cargo run --locked --example kmi -- baseline/vmlinux.symvers experiment/vmlinux.
 ```
 
 此工具只检查符号版本、类型和命名空间以及清单的重合度。仍应按 [Android 的 ABI 监测流程](https://source.android.com/docs/core/architecture/kernel/abi-monitor)验证结构、允许的变化和目标设备模块。
+
+## 主线开发树对照
+
+7.3.0 的 android-mainline 与 fscrypt-v8-wip 适配已通过同样的 [QEMU 测试](../evidence/experimental/next.json)，包括重挂载后独立装载两个临时密钥、确认 32 个加密 Zstd 区段、只读校验和克隆。设备所需的 IV_INO_LBLK_64 仍返回 EINVAL。另对 [6.18](../evidence/experimental/ack17-regression.json) 和 [7.3](../evidence/experimental/next-regression.json) 两份开发内核执行普通子卷和 F2FS 镜像回归，均通过。带补丁内核的空目录策略查询为 ENODATA，未移植基线的同一个查询为 ENOTTY。这是测试不同内核接口的重要对照。
