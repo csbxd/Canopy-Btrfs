@@ -240,6 +240,9 @@ pub fn interrupt(mut vm: Vm, mut shell: UnixStream, mut record: Value) -> Result
         reply == "256",
         "the second write transaction must still be open",
     )?;
+    if let Some(cache) = &vm.1 {
+        record["userdata_cache"] = cache.trigger(&mut shell)?;
+    }
     // Only the child just created by boot(). No host disk or device, no
     // external PID, no guest sync, filesystem unmount or shutdown request.
     vm.0.kill()?;

@@ -3,6 +3,8 @@
 //! are freshly created files. No ADB, host network or physical block devices.
 #[path = "avd/app.rs"]
 mod app;
+#[path = "avd/cache.rs"]
+mod cache;
 #[path = "avd/direct.rs"]
 mod direct;
 #[path = "avd/kernel_cycle.rs"]
@@ -138,7 +140,7 @@ fn stock_userdata() -> Result<()> {
     Ok(())
 }
 
-struct Vm(Child);
+struct Vm(Child, Option<cache::Cache>);
 impl Drop for Vm {
     fn drop(&mut self) {
         if matches!(self.0.try_wait(), Ok(None)) {
@@ -209,22 +211,53 @@ fn boot(name: &str, disk: &str) -> Result<(Vm, UnixStream)> {
     if desktop() {
         machine.args(["-global", "virtio-mmio.force-legacy=false"]);
     }
-    let mut vm=Vm(machine.args([
+    let cache = cache::Cache::start(name, disk)?;
+    machine.args([
         "-machine","virt,gic-version=3,highmem=off","-cpu","host","-accel","kvm","-smp","2","-m","3072",
         "-no-reboot","-nodefaults","-display","none","-nic","none","-monitor","none",
         "-serial",&format!("file:{name}/console.txt"),"-kernel",&kernel,"-initrd",&initrd,
         "-append","console=ttyAMA0 earlycon=pl011,0x9000000 init=/init loglevel=7 printk.devkmsg=on panic=2 8250.nr_uarts=1 bootconfig",
         "-drive",&format!("if=none,id=d0,format=raw,readonly=on,file={system}"),"-device","virtio-blk-device,drive=d0,bus=virtio-mmio-bus.29",
         "-drive","if=none,id=d1,format=raw,file=metadata.raw","-device","virtio-blk-device,drive=d1,bus=virtio-mmio-bus.30",
-        "-drive",&format!("if=none,id=d2,format=raw,file={disk}"),"-device","virtio-blk-device,drive=d2,bus=virtio-mmio-bus.31",
-        "-device","virtio-rng-device,bus=virtio-mmio-bus.28",
-        "-device","virtio-serial-device,bus=virtio-mmio-bus.27,id=qser",
-        "-chardev",&format!("socket,id=port0,path={name}/tty,server=on,wait=off"),"-device","virtconsole,bus=qser.0,chardev=port0,nr=0",
-        "-device","virtio-gpu-device,bus=virtio-mmio-bus.26,xres=720,yres=1280",
-        "-chardev",&format!("file,id=qlog,path={name}/android.txt"),"-device","virtconsole,bus=qser.0,chardev=qlog,nr=1"
-    ]).stdin(Stdio::null()).stdout(Stdio::null()).spawn()?);
+    ]);
+    if let Some(drive) = &cache {
+        drive.configure(&mut machine);
+    } else {
+        machine.args([
+            "-drive",
+            &format!("if=none,id=d2,format=raw,file={disk}"),
+            "-device",
+            "virtio-blk-device,drive=d2,bus=virtio-mmio-bus.31",
+        ]);
+    }
+    let mut vm = Vm(
+        machine
+            .args([
+                "-device",
+                "virtio-rng-device,bus=virtio-mmio-bus.28",
+                "-device",
+                "virtio-serial-device,bus=virtio-mmio-bus.27,id=qser",
+                "-chardev",
+                &format!("socket,id=port0,path={name}/tty,server=on,wait=off"),
+                "-device",
+                "virtconsole,bus=qser.0,chardev=port0,nr=0",
+                "-device",
+                "virtio-gpu-device,bus=virtio-mmio-bus.26,xres=720,yres=1280",
+                "-chardev",
+                &format!("file,id=qlog,path={name}/android.txt"),
+                "-device",
+                "virtconsole,bus=qser.0,chardev=qlog,nr=1",
+            ])
+            .stdin(Stdio::null())
+            .stdout(Stdio::null())
+            .spawn()?,
+        cache,
+    );
     let deadline = Instant::now() + Duration::from_secs(390);
     loop {
+        if let Some(cache) = &vm.1 {
+            cache.check()?;
+        }
         require(
             vm.0.try_wait()?.is_none(),
             "VM exited before Android user 0 initialization, see console.txt",
@@ -593,7 +626,11 @@ fn main() -> Result<()> {
     let app = roundtrip || args.first().is_some_and(|v| v == "--app");
     let users = args.first().is_some_and(|v| v == "--users");
     let legacy = args.first().is_some_and(|v| v == "--wal-treelog-control");
-    let cut = legacy
+    let loss = args.first().is_some_and(|v| v == "--cache-loss");
+    let partial = args.first().is_some_and(|v| v == "--cache-partial");
+    let cut = loss
+        || partial
+        || legacy
         || args
             .first()
             .is_some_and(|v| v == "--wal-restart" || v == "--wal-full-commit");
@@ -671,6 +708,9 @@ fn main() -> Result<()> {
     }
     if users {
         fs::write("users.enabled", b"exercise secondary user")?;
+    }
+    if loss || partial {
+        fs::write("cache.enabled", if loss { "all" } else { "partial" })?;
     }
     if legacy {
         fs::write("treelog-control.enabled", b"explicit negative test only")?;

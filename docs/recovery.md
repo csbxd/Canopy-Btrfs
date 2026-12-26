@@ -32,3 +32,18 @@ cargo run --locked --example avd -- --wal-restart branch SDK.zip build/restart \
 ```
 
 要复查旧的快速日志路径，显式将首个选项换成 `--wal-treelog-control`。这是故障对照，可能无法完成启动。该工具不接受已有 userdata 盘、不连接手机。普通 Linux 下的[离线试用、回退和提交](continuity.md)另有独立验证。
+
+## 主机明确丢弃未刷盘的写入
+
+常规虚拟机退出时，宿主缓存可能继续把数据写入磁盘。为区分这种情况，另在中断轮给 userdata 加入了 [Rust 块设备缓存](../examples/avd/cache.rs)。它只为当前测试目录新建的普通文件提供一次本地 Unix 套接字连接。没有外部监听端口，不需要系统 NBD 设备。其余轮次直接打开同一个文件，不用主机快照恢复。单独的 metadata 设备不参加故障注入。
+
+缓存使用 [NBD 的固定新式协商和普通请求](https://github.com/NetworkBlockDevice/nbd/blob/master/doc/proto.md)，按 512 字节扇区记录。读请求先读持久副本再叠加脏扇区。已完成的 FLUSH 持久化全部先前的普通写入。FUA 写入只同步它覆盖的范围，不会把此前其他尚未刷盘的数据误判为已提交。语义参考 [Linux 块层缓存说明](https://docs.kernel.org/block/writeback_cache_control.html)。本组虚拟设备的写缓存开启，discard 和 write-zeroes 不参与测试。
+
+SQLite 写连接报告未提交的 99 且其他读连接仍见版本二后，开始等待第一个至少有 16 KiB 待刷盘的 FLUSH。另发起一次独立测试文件的写入和 fsync 来推动 I/O。也可能先遇到并发 Android 写入的 FLUSH。测试不请求全局 sync。这个 FLUSH 不回复成功，在此边界结束客体，下一次挂载只看到持久化结果。
+
+- `--cache-loss` 丢掉全部未刷盘扇区。只有确实丢弃了与持久副本不同的扇区，测试才有效。
+- `--cache-partial` 按块地址依次枚举发生变化的 4 KiB 区域，仅持久化偶数序号的区域，丢掉其余。两类都必须非空。它模拟部分写入先落盘，没有模拟单个扇区内部撕裂。
+
+把上文命令中的 `--wal-restart` 换成相应选项即可。每次仍须验证用户 0、桌面、256 行内容、SQLite 完整性、只读子卷及克隆回切。记录中 pending_bytes 是尚未完成同步的缓存扇区总长度。lost_sector_bytes 只统计实际不同且被丢弃的扇区总长度。该计数覆盖整个虚拟 userdata，不能用来推断某个数据库丢失了多少字节。
+
+[6.6 部分落盘](../evidence/recovery/cache-66-partial.json)、[6.12 丢弃缓存](../evidence/recovery/cache-612-loss.json)和 [6.18 丢弃缓存](../evidence/recovery/cache-618-loss.json)三组均通过。该验证不包含 UFS 固件、电源管理、控制器故障或物理掉电。

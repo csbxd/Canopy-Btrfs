@@ -1374,3 +1374,39 @@ fn default_storage_mode_recovers_android_on_the_published_kernel_images() {
         }
     }
 }
+
+#[test]
+fn storage_restart_discards_actual_pending_writes_before_mounting_again() {
+    for (version, kind) in [("66", "partial"), ("612", "loss"), ("618", "loss")] {
+        let d = json(&format!("recovery/cache-{version}-{kind}.json"));
+        let control = json(&format!("recovery/ack-{version}.json"));
+        check_wal_restart(&d, false);
+        assert_eq!(d["kernel_sha256"], control["kernel_sha256"]);
+        let cache = &d["interrupted_boot"]["userdata_cache"];
+        let number = |key: &str| cache[key].as_u64().unwrap();
+        assert_eq!(cache["target"], "userdata");
+        assert_eq!(cache["block_size"], 512);
+        assert_eq!(cache["flush_acknowledged_at_cut"], false);
+        assert!(number("flushes_completed") > 0 && number("write_requests") > 0);
+        assert!(number("lost_sector_bytes") > 0);
+        assert_eq!(
+            number("pending_bytes"),
+            number("destaged_sector_bytes")
+                + number("lost_sector_bytes")
+                + number("unchanged_sector_bytes")
+        );
+        assert_eq!(number("destaged_sector_bytes") > 0, kind == "partial");
+        assert_eq!(
+            cache["model"],
+            if kind == "partial" {
+                "persist_alternate_pages"
+            } else {
+                "lose_unflushed"
+            }
+        );
+        assert_eq!(
+            d["runs"][1]["sqlite_recovery"]["wal_bytes_before_open"],
+            d["interrupted_boot"]["wal"]["committed_wal_bytes"]
+        );
+    }
+}
