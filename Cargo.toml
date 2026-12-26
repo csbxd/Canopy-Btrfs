@@ -1,0 +1,27 @@
+[package]
+name = "canopy"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.89"
+license = "GPL-2.0-only"
+description = "Android Btrfs lab, snapshot manager and ARM64 ACK validation"
+
+[[bin]]
+name = "canopy"
+path = "native/src/main.rs"
+
+[features]
+default = []
+lkl = []
+guest = []
+
+[dependencies]
+libc = "0.2"
+serde_json = "1.0"
+
+[profile.release]
+opt-level = "s"
+lto = "thin"
+codegen-units = 1
+strip = "symbols"
+panic = "abort"

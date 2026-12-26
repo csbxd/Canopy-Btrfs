@@ -1,0 +1,13 @@
+#!/bin/bash
+# Link only LKL's POSIX/virtio block support. No host network adapters.
+set -euo pipefail
+src=$(realpath "${1:?path to LKL tree}")/tools/lkl
+out=$(realpath "${2:?path to LKL output}")
+obj=$(realpath -m "${3:?output directory}")
+here=$(cd "$(dirname "$0")" && pwd)
+mkdir -p "$obj"
+for f in "$src"/lib/{fs,iomem,jmp_buf,posix-host,utils,virtio_blk,virtio}.c "$here"/host.c; do
+  "${CC:-cc}" -D_FILE_OFFSET_BITS=64 -fPIC -fno-strict-aliasing -fvisibility=hidden -pthread -O2 \
+    -std=gnu11 -I"$out/export/include" -I"$src/include" -c "$f" -o "$obj/$(basename "${f%.c}").o"
+done
+"${AR:-ar}" rcs "$obj/libcanopy_lkl.a" "$obj"/{fs,iomem,jmp_buf,posix-host,utils,virtio_blk,virtio,host}.o "$out/export/lib/lkl.o"

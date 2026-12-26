@@ -1,0 +1,41 @@
+# 不依赖手机内核的 Btrfs 私有卷
+
+使用 [Linux Kernel Library 6.18](https://github.com/lkl/linux/tree/0c39b6fbf482c26421a8c5b5fa2a51e5a316110d) 的 `arch/lkl` 端口。每个命令启动一个本地进程，为一个普通文件建立 virtio 块设备，运行内核的 Btrfs 实现，再同步、卸载并退出。网络栈没有编入该内核。Android 宿主仍在使用自己的文件系统，镜像内部的挂载不会出现在宿主挂载表中。
+
+## 在 Linux ARM64 上复现
+
+需要 Linux 内核构建依赖、GNU Make、GCC、binutils、flex、bison、bc、Python 3、curl、Rust ≥1.89、btrfs-progs、jq。测试使用 ARM64 Gentoo，GCC 16 与 Rust 1.99。运行测试无需 root，不能用不可信的第三方镜像。
+
+```sh
+mkdir -p build
+lab/fetch-lkl.sh build/linux-lkl
+lab/build-lkl.sh build/linux-lkl build/lkl
+lab/host.sh build/linux-lkl build/lkl build/host
+export CANOPY_LKL_LIB="$PWD/build/host"
+RUSTFLAGS="-C link-arg=-fuse-ld=lld" cargo build --locked --features lkl
+tests/vault.sh target/debug/canopy
+```
+
+内核对象用 `-ffixed-x18 -mno-outline-atomics` 构建以兼容 Android arm64。交叉构建时，需要可用的 AArch64 GNU 工具链并设置 `CROSS_COMPILE`。Android 主机适配层另用 NDK 编译。对 Linux 和 Android 的库请分别设定输出目录。
+
+## 手动试用
+
+```sh
+lab/mkimage.sh build/experiment.btrfs 512
+cli=target/debug/canopy
+img=build/experiment.btrfs
+"$cli" vault "$img" init
+"$cli" vault "$img" policy zstd
+"$cli" vault "$img" sample 测试.txt
+"$cli" vault "$img" snapshot 第一版
+"$cli" vault "$img" status | jq
+```
+
+- `put 文件名` 从 stdin 导入，重名拒绝。明确使用 `replace` 才会替换。独立文件不超过 96 MiB，私有卷最多 256 个文件与 128 个快照。
+- `export current 文件名` 从当前视图输出原始字节。传入快照 name 可从指定只读快照导出。`status [快照名]` 可列出其中的文件。
+- `restore 快照名 UUID` 保留当前状态的只读快照，再创建可写克隆并用 RENAME_EXCHANGE 交换根。仅用于私有卷。使用 status 返回的 name 与 uuid，不能直接传入显示标签。
+- `drop 快照名 UUID` 仅允许删除符合命名规则、UUID 匹配的只读快照。`remove 文件名` 只删当前视图中的文件。
+- `policy zstd|lzo|zlib|none` 修改根目录的 compression 属性。none 清除显式属性，继承文件系统默认值。私有卷没有全局 compress 挂载选项。更改只影响后续写入的新文件。
+- `stored` 按当前视图引用的文件区段求和，对内联数据计算有效载荷。这个数字不含树、元数据和外层镜像开销，不能当作删除快照可回收的空间。多个视图会共享区段。
+
+私有卷文件没有额外的应用层加密。实际保护取决于宿主存储。请勿把同一镜像同时交给内核 loop、LKL 或其他读写者。宿主锁仅约束配合的进程。断电与卸载应用可能导致文件丢失，保留独立备份。
