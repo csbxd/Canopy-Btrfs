@@ -8,6 +8,7 @@ use crate::{
     live::manage,
     recovery::run_at,
     recovery_sample::*,
+    startup,
     sys::Fd,
     volume::{Volume, hex, layout},
 };
@@ -25,19 +26,45 @@ pub(super) const ROUNDS: &[&str] = &[
     "cut-revert",
     "cut-reverted",
     "cut-mount",
+    "cut-receipt",
     "cut-trial",
     "cut-accept",
     "cut-accepted",
 ];
 
 pub(super) fn action(args: &[&str]) -> Result<Value> {
-    run_at(TOP, "/data", args, |_| {})
+    if args != ["pre-mount"] {
+        return run_at(TOP, "/data", args, |_| {});
+    }
+    let decision = startup::prepare(|_| {})?;
+    // Emulate a short-lived Android mount helper starting again. A second
+    // process must find the same selection without consuming another trial.
+    let owner = std::process::id();
+    // SAFETY: the fixture is single threaded. A timeout must also evict
+    // this helper if its parent dies while the probe is in progress.
+    let retry = unsafe { libc::fork() };
+    if retry == 0 {
+        let same = unsafe { libc::prctl(libc::PR_SET_PDEATHSIG, libc::SIGKILL) } == 0
+            && unsafe { libc::getppid() } == owner as i32
+            && startup::prepare(|_| {}).is_ok_and(|v| v == decision);
+        unsafe { libc::_exit(i32::from(!same)) }
+    }
+    call(retry)?;
+    let mut status = 0;
+    call(unsafe { libc::waitpid(retry, &mut status, 0) })?;
+    ensure(
+        libc::WIFEXITED(status) && libc::WEXITSTATUS(status) == 0,
+        "retry changed the selection",
+    )?;
+    ensure(startup::verify().is_err(), "verified before mounting")?;
+    Ok(decision)
 }
 fn string<'a>(record: &'a Value, k: &str) -> Result<&'a str> {
     record[k].as_str().ok_or_else(|| bad("missing trial field"))
 }
 pub(super) fn mount_active(what: &Value, version: usize) -> Result<Fd> {
     mount(LOOP, "/data", "btrfs", "subvol=@userdata,notreelog")?;
+    ensure(&startup::verify()? == what, "post-mount receipt mismatch")?;
     let data = Fd::root("/data")?;
     let actual = data.info()?;
     ensure(
@@ -158,7 +185,7 @@ fn clean(round: &str, before: &Value) -> Result<Value> {
     Ok(
         json!({"action":expected,"before":before,"recovered":recovered,"after":end,
         "mounted":"/data","subvolume":DATA,"verified_version":version,
-        "active_id":root.id,"mount_guard":true,"interrupted":false}),
+        "active_id":root.id,"mount_guard":true,"fresh_process_retry":true,"verified_mount":true,"interrupted":false}),
     )
 }
 fn inspect_after_mount(round: &str, before: &Value) -> Result<Value> {
@@ -201,6 +228,7 @@ fn fault(round: &str) -> Result<()> {
         "cut-revert" => "before-revert",
         "cut-reverted" => "after-revert",
         "cut-mount" => "before-trial-mount",
+        "cut-receipt" => "before-boot-receipt",
         "cut-trial" | "cut-accept" | "cut-accepted" => {
             let candidate = action(&["pre-mount"])?;
             ensure(candidate["action"] == "try-once", "trial not armed")?;
@@ -231,7 +259,7 @@ fn fault(round: &str) -> Result<()> {
         }
         _ => return Err(bad("invalid interruption")),
     };
-    run_at(TOP, "/data", &["pre-mount"], |p| {
+    startup::prepare(|p| {
         if p == trigger {
             stop(p)
         }
@@ -289,6 +317,22 @@ pub(super) fn exercise(round: &str, file: &File) -> Result<(Value, Option<Vec<u8
     // No filesystem flush, syncfs or unmount between the hook and both reads.
     let saved = sparse::pack(file)?;
     ensure(sparse::pack(file)? == saved, "backing pages still changing")?;
+    let incomplete = matches!(
+        round,
+        "cut-before"
+            | "cut-rename"
+            | "cut-after"
+            | "cut-mount"
+            | "cut-receipt"
+            | "cut-revert"
+            | "cut-reverted"
+    );
+    if incomplete {
+        ensure(
+            startup::prepare(|_| {}).is_err(),
+            "same-boot retry after incomplete decision was allowed",
+        )?;
+    }
     let mounted = !empty_data(&fs::read_to_string("/proc/self/mountinfo")?);
     ensure(
         mounted == matches!(round, "cut-trial" | "cut-dirty"),
@@ -304,7 +348,7 @@ pub(super) fn exercise(round: &str, file: &File) -> Result<(Value, Option<Vec<u8
     }
     Ok((
         json!({"before":before,"event":point,"interrupted":true,"signal":libc::SIGKILL,
-        "ordinary":live,"data_mounted_at_cut":mounted,"sampled_before_unmount":true,"identical_reads":2}),
+        "incomplete_retry_refused":incomplete,"ordinary":live,"data_mounted_at_cut":mounted,"sampled_before_unmount":true,"identical_reads":2}),
         Some(saved),
     ))
 }

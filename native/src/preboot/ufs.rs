@@ -19,7 +19,7 @@ use std::{
     fs::{self, File, OpenOptions},
     io::{Error, Read, Result, Write},
     os::unix::{
-        fs::{FileTypeExt, MetadataExt, OpenOptionsExt},
+        fs::{DirBuilderExt, FileTypeExt, MetadataExt, OpenOptionsExt},
         io::AsRawFd,
     },
     path::Path,
@@ -54,7 +54,9 @@ fn bind(src: &str, to: &str) -> Result<()> {
 }
 fn isolate(path: &str) -> Result<()> {
     mount("tmpfs", ENV, "tmpfs", "mode=0700,size=16m")?;
-    fs::create_dir(format!("{ENV}/dev"))?;
+    fs::DirBuilder::new()
+        .mode(0o700)
+        .create(format!("{ENV}/dev"))?;
     bind(path, LOOP)?;
     bind("/dev/urandom", "/dev/urandom")?;
     // SAFETY: new root created in this namespace. Retain only the anonymous

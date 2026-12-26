@@ -18,7 +18,7 @@ use std::{
     fs::{self, File, OpenOptions},
     io::{Error, Read, Result},
     os::unix::{
-        fs::{FileExt, OpenOptionsExt},
+        fs::{DirBuilderExt, FileExt, OpenOptionsExt},
         io::AsRawFd,
         process::CommandExt,
     },
@@ -78,7 +78,7 @@ fn private_root() -> Result<()> {
     call(unsafe { libc::chroot(c"/canopy-lab".as_ptr()) })?;
     std::env::set_current_dir("/")?;
     for path in ["/sys", "/dev", "/mnt", TOP, "/data"] {
-        fs::create_dir(path)?;
+        fs::DirBuilder::new().mode(0o700).create(path)?;
     }
     mount("sysfs", "/sys", "sysfs", "")?;
     for (name, number) in [("loop0", "7:0"), ("ram15", "1:15")] {

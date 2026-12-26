@@ -114,7 +114,7 @@ pub(super) fn reopen() -> Result<Value> {
     umount("/data")?;
     Ok(
         json!({"action":"no-trial","before":s,"after":s,"mounted":"/data","subvolume":"@userdata",
-        "verified_version":2,"active_id":id.id,"mount_guard":true,"interrupted":false,
+        "verified_version":2,"active_id":id.id,"mount_guard":true,"fresh_process_retry":true,"verified_mount":true,"interrupted":false,
         "committed_rows":256,"recovered_rows":count,"all_rows_compared":true,
         "unsynced_replacement_lost":count==256}),
     )

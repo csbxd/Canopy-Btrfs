@@ -1,9 +1,15 @@
 #!/bin/bash
 # SPDX-License-Identifier: GPL-2.0-only
-# Build the standalone controller, with neither APK IPC nor guest fixtures.
+# Build an offline tool. Default remains the standalone recovery controller.
 set -euo pipefail
 repo=$(realpath "$(dirname "$0")/..")
 out=$(realpath -m "${1:?new output directory}")
+case "${2:-recovery}" in
+    recovery) name=canopy-recover; features=recovery ;;
+    startup) name=canopy-startup; features=startup ;;
+    preboot-lab) name=canopy-preboot; features=preboot-lab ;;
+    *) echo 'Expected recovery, startup or preboot-lab' >&2; exit 2;;
+esac
 [[ ! -e "$out" && ! -L "$out" ]]
 mkdir -m700 -p "$out"
 cd "$repo"
@@ -26,11 +32,11 @@ for entry in "${maps[@]}";do
     flags="${flags:+$flags$'\x1f'}--remap-path-prefix=$entry"
 done
 export CARGO_ENCODED_RUSTFLAGS="$flags"
-cargo build --locked --release --target "$target" --no-default-features --features recovery --bin canopy
-install -m755 "$CARGO_TARGET_DIR/$target/release/canopy" "$out/canopy-recover"
+cargo build --locked --release --target "$target" --no-default-features --features "$features" --bin canopy
+install -m755 "$CARGO_TARGET_DIR/$target/release/canopy" "$out/$name"
 cd "$out"
-LC_ALL=C readelf -h canopy-recover >elf-header.txt
+LC_ALL=C readelf -h "$name" >elf-header.txt
 grep -q 'Machine:.*AArch64' elf-header.txt
-LC_ALL=C readelf -l canopy-recover >segments.txt
+LC_ALL=C readelf -l "$name" >segments.txt
 if grep -q INTERP segments.txt;then echo 'Expected a static binary' >&2;exit 1;fi
-sha256sum canopy-recover
+sha256sum "$name"

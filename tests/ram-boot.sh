@@ -19,11 +19,11 @@ CARGO_TARGET_DIR=$(realpath -m "$CARGO_TARGET_DIR")
 target=aarch64-unknown-linux-musl
 cargo build --locked --example ram_image
 cargo build --locked --release --target "$target" --example ram_handoff
-cargo build --locked --release --target "$target" --features preboot-lab --bin canopy
+tools/build-recovery.sh "$work/ram-tool" preboot-lab
 img="$CARGO_TARGET_DIR/debug/examples/ram_image"
 cd "$work"
 cp "$CARGO_TARGET_DIR/$target/release/examples/ram_handoff" init
-cp "$CARGO_TARGET_DIR/$target/release/canopy" worker
+cp ram-tool/canopy-preboot worker
 :>marker
 cat >list <<'LIST'
 dir /dev 0755 0 0
@@ -40,7 +40,7 @@ LIST
 current=seed.sparse
 rounds=("$@")
 if [[ $# -eq 0 ]];then
-    rounds=(seed cut-trial recover cut-after cut-revert recover cut-accept recover cut-accepted confirm return final)
+    rounds=(seed cut-trial recover cut-after cut-revert recover cut-receipt recover cut-accept recover cut-accepted confirm return final)
 fi
 i=0
 for step in "${rounds[@]}";do

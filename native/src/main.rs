@@ -45,6 +45,8 @@ mod recovery_device;
 mod recovery_sample;
 #[cfg(feature = "embedded")]
 mod seed;
+#[cfg(all(feature = "startup", not(any(feature = "lkl", feature = "embedded"))))]
+mod startup;
 mod sys;
 #[cfg(all(
     feature = "ufs-lab",
@@ -271,6 +273,10 @@ fn dispatch() -> Result<Option<Value>> {
             return Err(invalid("expected cut-dirty"));
         }
         return ufs::run().map(Some);
+    }
+    #[cfg(all(feature = "startup", not(any(feature = "lkl", feature = "embedded"))))]
+    if !cfg!(any(feature = "guest", feature = "recovery-lab")) {
+        return startup::command(&args.iter().map(String::as_str).collect::<Vec<_>>());
     }
     #[cfg(all(feature = "recovery", not(feature = "lkl"), not(feature = "embedded")))]
     if !cfg!(any(feature = "guest", feature = "recovery-lab")) {
