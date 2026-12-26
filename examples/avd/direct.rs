@@ -11,10 +11,29 @@ const VIRTUAL_RELEASE: &str = "-canopy-lab-dwarf-android";
 
 pub struct Product {
     kernel: PathBuf,
-    apk: PathBuf,
-    meter: PathBuf,
+    helpers: Option<(PathBuf, PathBuf)>,
 }
 impl Product {
+    pub fn layered(obj: &std::ffi::OsStr) -> Result<Self> {
+        let kernel = fs::canonicalize(obj)?;
+        require(
+            fs::read_to_string(kernel.join("include/config/kernel.release"))?
+                .trim()
+                .ends_with(VIRTUAL_RELEASE),
+            "expected the same test kernel as the Btrfs direct mount",
+        )?;
+        Ok(Self {
+            kernel,
+            helpers: None,
+        })
+    }
+    pub fn name(&self) -> &'static str {
+        if self.helpers.is_some() {
+            "btrfs"
+        } else {
+            "f2fs"
+        }
+    }
     pub fn new(
         obj: &std::ffi::OsStr,
         apk: &std::ffi::OsStr,
@@ -37,7 +56,10 @@ impl Product {
                 .ends_with(VIRTUAL_RELEASE),
             "use only the virtual Android kernel profile",
         )?;
-        Ok(Self { kernel, apk, meter })
+        Ok(Self {
+            kernel,
+            helpers: Some((apk, meter)),
+        })
     }
     pub fn prepare(&self) -> Result<()> {
         let script =
@@ -46,6 +68,7 @@ impl Product {
         let status = Command::new("bash")
             .arg(script)
             .arg(&self.kernel)
+            .arg(self.name())
             .stdin(Stdio::null())
             .stdout(log.try_clone()?)
             .stderr(log)
@@ -53,12 +76,37 @@ impl Product {
         require(status.success(), "virtual product failed, see product.log")?;
         let cfg = String::from(CFG) + &fs::read_to_string("verified.cfg")?;
         fs::write("test.initrd", bootconfig(fs::read("ramdisk")?, &cfg))?;
+        let Some((apk, meter)) = &self.helpers else {
+            let image = "active/userdata.raw";
+            fs::File::create_new(image)?.set_len(2 << 30)?;
+            run(
+                "make_f2fs",
+                &[
+                    "-g",
+                    "android",
+                    "-b",
+                    "4096",
+                    "-w",
+                    "4096",
+                    "-t",
+                    "0",
+                    "-O",
+                    "encrypt,extra_attr,project_quota,verity,casefold",
+                    "-C",
+                    "utf8",
+                    "-l",
+                    "CANOPY_F2FS",
+                    image,
+                ],
+            )?;
+            return Ok(());
+        };
         mkdir("seed")?;
         mkdir("seed/@userdata")?;
         mkdir("seed/.canopy")?;
         let status = Command::new("unzip")
             .arg("-p")
-            .arg(&self.apk)
+            .arg(apk)
             .arg("lib/arm64-v8a/libcanopy_kernel.so")
             .stdout(fs::File::create_new("seed/manager")?)
             .status()?;
@@ -66,7 +114,7 @@ impl Product {
             status.success() && sha(Path::new("seed/manager"))? == MANAGER,
             "wrong APK manager",
         )?;
-        fs::copy(&self.meter, "seed/meter")?;
+        fs::copy(meter, "seed/meter")?;
         for name in ["seed/manager", "seed/meter"] {
             fs::set_permissions(name, fs::Permissions::from_mode(0o700))?;
         }

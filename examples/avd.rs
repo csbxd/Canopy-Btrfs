@@ -159,7 +159,7 @@ fn boot(name: &str, disk: &str) -> Result<(Vm, UnixStream)> {
         )?;
     }
     let mut vm=Vm(Command::new("qemu-system-aarch64").args([
-        "-machine","virt,gic-version=3","-cpu","host","-accel","kvm","-smp","2","-m","3072",
+        "-machine","virt,gic-version=3,highmem=off","-cpu","host","-accel","kvm","-smp","2","-m","3072",
         "-no-reboot","-nodefaults","-display","none","-nic","none","-monitor","none",
         "-serial",&format!("file:{name}/console.txt"),"-kernel","kernel","-initrd","test.initrd",
         "-append","console=ttyAMA0 earlycon=pl011,0x9000000 init=/init loglevel=7 printk.devkmsg=on panic=2 8250.nr_uarts=1 bootconfig",
@@ -248,20 +248,32 @@ fn shutdown(name: &str, vm: &mut Vm, s: &mut UnixStream) -> Result<()> {
     }
     let text = log(name)?;
     require(
-        text.contains("reboot: Power down")
-            && text.contains(":/data opts ")
-            && ![
-                "Kernel panic",
-                "BTRFS error",
-                "BUG:",
-                "Oops:",
-                "csum failed",
-                "Unable to handle kernel",
-            ]
-            .iter()
-            .any(|marker| text.contains(marker)),
+        clean_log(&text),
         "shutdown or kernel check failed, discarding this run",
     )
+}
+fn clean_log(text: &str) -> bool {
+    text.contains("reboot: Power down")
+        && text
+            .lines()
+            .any(|l| l.contains("init: Umounted /dev/block/dm-") && l.contains(":/data opts "))
+        && !text.split_whitespace().any(|w| w == "BUG:")
+        && ![
+            "Kernel panic",
+            "BTRFS error",
+            "BTRFS: error",
+            "BTRFS: Transaction aborted",
+            "BTRFS critical",
+            "BTRFS: critical",
+            "WARNING: CPU:",
+            "Oops:",
+            "csum failed",
+            "Unable to handle kernel",
+            "Failed to insmod",
+            "modules from vendor dlkm weren't loaded correctly",
+        ]
+        .iter()
+        .any(|marker| text.contains(marker))
 }
 fn check_sample(s: &mut UnixStream, digest: &str) -> Result<()> {
     let actual = guest(s, &format!("sha256sum {SAMPLE}"))?;
@@ -323,6 +335,24 @@ fn stage(
             "unexpected SELinux test file label",
         )?;
         let kernel = guest(&mut shell, "uname -r")?;
+        // Only select public mode/flag fields. No key id or material is reported.
+        let expected = if fs_type == "f2fs" {
+            "v2 modes 1/4 flags 0xa"
+        } else {
+            "v2 modes 1/4 flags 0x2"
+        };
+        for directory in ["system_de", "user_de"] {
+            let observed = guest(
+                &mut shell,
+                &format!(
+                    "logcat -d -v raw -s vold:I | grep -E '(Verified that /data/{directory}/0 has the encryption policy |Encryption policy of /data/{directory}/0[.]new set to )' | grep -o 'v2 modes [0-9]/[0-9] flags 0x[[:xdigit:]]*' | tail -1"
+                ),
+            )?;
+            require(
+                observed == expected,
+                &format!("{directory} user 0 policy: expected {expected}, observed {observed}"),
+            )?;
+        }
         let native = if fs_type == "btrfs" {
             Some(direct::check(&mut shell, name, &kernel, fields[3])?)
         } else {
@@ -331,7 +361,7 @@ fn stage(
         let boot_completed = guest(&mut shell, "getprop sys.boot_completed")? == "1";
         let ce = guest(&mut shell, "getprop sys.user.0.ce_available")? == "true";
         let mut row = json!({"name":name,"kernel":kernel,"fs":fs_type,"mount_options":fields[3],
-            "userdata_dm_mapping":true,"fbe":true,"metadata_encryption":true,
+            "userdata_dm_mapping":true,"fbe":true,"metadata_encryption":true,"user0_de_policy":expected,
             "selinux_enforcing":true,"file_context_verified":true,"init_user0":true,
             "boot_completed_observed":boot_completed,"ce_available_observed":ce,
             "before_sha256":before,"after_sha256":after});
@@ -381,6 +411,9 @@ fn main() -> Result<()> {
         [profile, archive, output] if profile == "ext4" || profile == "reject" => {
             (archive, output, None)
         }
+        [profile, archive, output, kernel] if profile == "f2fs" => {
+            (archive, output, Some(direct::Product::layered(kernel)?))
+        }
         [profile, archive, output, kernel, apk, meter] if profile == "btrfs" => (
             archive,
             output,
@@ -388,7 +421,7 @@ fn main() -> Result<()> {
         ),
         _ => {
             return Err(io::Error::other(
-                "avd ext4|reject SDK.zip NEW_DIRECTORY, or avd btrfs SDK.zip NEW_DIRECTORY KERNEL_OUT Canopy.apk GUEST_BIN",
+                "avd ext4|reject SDK.zip NEW_DIRECTORY, avd f2fs SDK.zip NEW_DIRECTORY KERNEL_OUT, or avd btrfs SDK.zip NEW_DIRECTORY KERNEL_OUT Canopy.apk GUEST_BIN",
             ));
         }
     };
@@ -408,7 +441,7 @@ fn main() -> Result<()> {
     )?;
     let result = if let Some(product) = product {
         product.prepare()?;
-        matrix("btrfs")?
+        matrix(product.name())?
     } else {
         stock_images()?;
         if args[0] == "reject" {
@@ -436,4 +469,21 @@ fn bootconfig_sizes_include_zero_alignment() {
     assert_eq!(u32::from_le_bytes(data[8..12].try_into().unwrap()), 5);
     assert_eq!(u32::from_le_bytes(data[12..16].try_into().unwrap()), 194);
     assert_eq!(&data[16..], b"#BOOTCONFIG\n");
+}
+
+#[test]
+fn shutdown_requires_a_completed_unmount_and_no_kernel_failure() {
+    let ok = "init: Umounted /dev/block/dm-1:/data opts rw,seclabel\nreboot: Power down";
+    assert!(clean_log(ok));
+    assert!(clean_log(&format!("DEBUG: sample\n{ok}")));
+    for error in [
+        "BUG: sample",
+        "BTRFS: error",
+        "BTRFS: Transaction aborted",
+        "Failed to insmod",
+        "WARNING: CPU: 0",
+    ] {
+        assert!(!clean_log(&format!("{error}\n{ok}")));
+    }
+    assert!(!clean_log(&ok.replace("Umounted", "Cannot umount")));
 }

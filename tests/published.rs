@@ -241,31 +241,37 @@ fn stable_dwarf_pair_has_complete_versions_and_layout_evidence() {
 
 #[test]
 fn android_cold_boot_preserves_both_userdata_versions() {
-    let data = json("android/avd36-ext4.json");
-    assert_eq!(data["metadata_in_snapshot"], false);
-    assert_eq!(data["hardware_wrapped_key_tested"], false);
-    let rows = data["runs"].as_array().unwrap();
-    assert_eq!(rows.len(), 5);
-    let old = &rows[0]["after_sha256"];
-    let new = &rows[1]["after_sha256"];
-    assert_ne!(old, new);
-    assert_eq!(&rows[1]["before_sha256"], old);
-    for (i, version) in [(2, new), (3, old), (4, new)] {
-        assert_eq!(&rows[i]["before_sha256"], version);
-        assert_eq!(&rows[i]["after_sha256"], version);
-    }
-    for row in rows {
-        assert_eq!(row["fs"], "ext4");
-        for k in [
-            "init_user0",
-            "metadata_encryption",
-            "selinux_enforcing",
-            "file_context_verified",
-            "fbe",
-            "userdata_dm_mapping",
-            "clean_shutdown",
-        ] {
-            assert_eq!(row[k], true, "{k}");
+    for (fs, policy) in [
+        ("ext4", "v2 modes 1/4 flags 0x2"),
+        ("f2fs", "v2 modes 1/4 flags 0xa"),
+    ] {
+        let data = json(&format!("android/avd36-{fs}.json"));
+        assert_eq!(data["metadata_in_snapshot"], false);
+        assert_eq!(data["hardware_wrapped_key_tested"], false);
+        let rows = data["runs"].as_array().unwrap();
+        assert_eq!(rows.len(), 5);
+        let old = &rows[0]["after_sha256"];
+        let new = &rows[1]["after_sha256"];
+        assert_ne!(old, new);
+        assert_eq!(&rows[1]["before_sha256"], old);
+        for (i, version) in [(2, new), (3, old), (4, new)] {
+            assert_eq!(&rows[i]["before_sha256"], version);
+            assert_eq!(&rows[i]["after_sha256"], version);
+        }
+        for row in rows {
+            assert_eq!(row["fs"], fs);
+            assert_eq!(row["user0_de_policy"], policy);
+            for k in [
+                "init_user0",
+                "metadata_encryption",
+                "selinux_enforcing",
+                "file_context_verified",
+                "fbe",
+                "userdata_dm_mapping",
+                "clean_shutdown",
+            ] {
+                assert_eq!(row[k], true, "{k}");
+            }
         }
     }
 }

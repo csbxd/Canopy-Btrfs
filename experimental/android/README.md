@@ -28,6 +28,16 @@ cargo run --locked --example avd -- ext4 /path/to/arm64-v8a-36_r02.zip build-and
 
 此处的虚拟密钥服务没有手机的 UFS 硬件封装及防回滚能力。镜像的原生 KeyMint 还会报告不支持 rollback-resistant key。不能将合成数据的旧版本读回外推到使用锁屏凭据、用户删除、密钥版本变化或 OTA 的生产场景。这个外层快照也没有消除密文的低可压缩性。
 
+## 内层 F2FS 对照
+
+[同一套五轮测试](../../evidence/android/avd36-f2fs.json)也在 Android 16 的 6.18.39 虚拟产品上通过。外层 Btrfs 子卷保存整个 userdata 磁盘文件。内层保留文件加密、元数据加密、项目配额特性、fs-verity 和 F2FS 检查点挂载配置。测试核对了用户 0 的 `system_de` 和 `user_de` 两个目录。vold 报告的是 v2、模式 1/4、标志 0x0a，和 RMX3701 所用的 `inlinecrypt_optimized` 匹配。原始 ext4 对照为 0x02。此处只读取策略的公开参数，没有导出密钥或标识符。
+
+```sh
+cargo run --locked --example avd -- f2fs SDK.zip NEW_DIRECTORY KERNEL_OUT
+```
+
+此处需要 `make_f2fs`、`lpdump`、`lpunpack`、`lz4`、OpenSSL 和下面介绍的测试产品内核。对照只核验文件系统和用户 0 初始化。没有验证硬件封装、真实 OTA、凭据解锁、配额记账正确性或整机性能。外层快照在彻底关机后创建。写入外层的主要是密文，建议在加密前的上层考虑透明压缩。
+
 ## 失败对照与实验产品
 
 `cargo run --locked --example avd -- reject SDK.zip NEW_DIRECTORY` 只把空白的 userdata 替换为预建的 Btrfs 测试卷。SDK 的原有内核、用户空间、fstab 及新建的元数据盘保持不变。预期会出现 ext4 超级块不符，vold 找不到既有元数据密钥，用户 0 初始化失败。只有观察到这三个条件、确认测试盘摘要没有变化并通过只读检查，程序才接受该次结果。见[失败对照](../../evidence/android/avd36-rejected.json)。这个结果不能推断手机的 formattable 路径也会保留旧数据。

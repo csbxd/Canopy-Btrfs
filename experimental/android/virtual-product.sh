@@ -6,11 +6,13 @@ set -euo pipefail
 umask 077
 here=$(cd "$(dirname "$0")" && pwd)
 obj=$(realpath "${1:?pass a dw-android build directory}")
+profile=${2:-btrfs}
+case "$profile" in btrfs|f2fs) ;; *) exit 2;; esac
 out=$(pwd)
 [[ -f arm64-v8a/ramdisk.img && -f system.img && ! -L system.img && ! -e kernel && ! -e product ]]
 [[ $(stat -c %s system.img) = 1898971136 ]]
 sha256sum -c "$here/sdk-files.sha256"
-for symbol in BTRFS_EXPERIMENTAL VIRTIO_MMIO VIRTIO_CONSOLE VIRTIO_BLK SECURITY_SELINUX DM_DEFAULT_KEY;do
+for symbol in BTRFS_EXPERIMENTAL VIRTIO_MMIO VIRTIO_CONSOLE VIRTIO_BLK HW_RANDOM_VIRTIO DRM_VIRTIO_GPU VIRTIO_INPUT ZRAM SECURITY_SELINUX DM_DEFAULT_KEY;do
     grep -qx "CONFIG_$symbol=y" "$obj/.config"
 done
 grep -q -- '-canopy-lab-dwarf-android' "$obj/include/config/kernel.release"
@@ -44,18 +46,35 @@ cmp -n 97169408 -i "0:$(((4096+2904064)*512))" vendor.img "$out/system.img"
 # Write a new vendor image. No new SELinux permissions or changes to keys,
 # encryption options, existing system images or their signed system chain.
 debugfs -R 'cat etc/fstab.ranchu' vendor.img 2>/dev/null >original.fstab
-awk 'BEGIN{replaced=0}
+awk -v profile="$profile" 'BEGIN{replaced=0}
     $2=="/data" {
         if ($1!="/dev/block/vdc" || $3!="ext4" || $5!~/fileencryption=aes-256-xts:aes-256-cts,/ ||
             $5!~/keydirectory=\/metadata\/vold\/metadata_encryption,/) exit 1
-        print "/dev/block/vdc /data btrfs noatime,nosuid,nodev,compress=zstd:3,subvol=@userdata wait,fileencryption=aes-256-xts:aes-256-cts,fsverity,keydirectory=/metadata/vold/metadata_encryption,latemount"
+        if (profile=="f2fs")
+            print "/dev/block/vdc /data f2fs noatime,nosuid,nodev,inlinecrypt wait,check,quota,fileencryption=aes-256-xts:aes-256-cts:v2+inlinecrypt_optimized,fsverity,keydirectory=/metadata/vold/metadata_encryption,latemount,checkpoint=fs"
+        else
+            print "/dev/block/vdc /data btrfs noatime,nosuid,nodev,compress=zstd:3,subvol=@userdata wait,fileencryption=aes-256-xts:aes-256-cts,fsverity,keydirectory=/metadata/vold/metadata_encryption,latemount"
         replaced++;next
     }
     {print}
     END{if(replaced!=1) exit 1}' original.fstab >fstab.ranchu
+# The AVD's dlkm_loader and explicit ZRAM startup are specific to its 6.6
+# modules. This product already provides the required 6.18 drivers built-in.
+debugfs -R 'cat etc/init/hw/init.ranchu.rc' vendor.img 2>/dev/null >original.rc
+awk '
+    $1=="start" && $2=="vendor.dlkm_loader" {loader++;next}
+    $1=="exec" && $NF=="zram.ko" {zram++;next}
+    {print}
+    END{if(loader!=1 || zram!=1) exit 1}' original.rc >init.ranchu.rc
 printf 'u:object_r:vendor_configs_file:s0\0' >label
 "${avb[@]}" erase_footer --image vendor.img
 cat >debugfs.txt <<'COMMANDS'
+rm /etc/init/hw/init.ranchu.rc
+write init.ranchu.rc /etc/init/hw/init.ranchu.rc
+sif /etc/init/hw/init.ranchu.rc mode 0100644
+sif /etc/init/hw/init.ranchu.rc uid 0
+sif /etc/init/hw/init.ranchu.rc gid 0
+ea_set -f label /etc/init/hw/init.ranchu.rc security.selinux
 rm /etc/fstab.ranchu
 write fstab.ranchu /etc/fstab.ranchu
 sif /etc/fstab.ranchu mode 0100644
@@ -64,6 +83,8 @@ sif /etc/fstab.ranchu gid 0
 ea_set -f label /etc/fstab.ranchu security.selinux
 COMMANDS
 debugfs -w -f debugfs.txt vendor.img >debugfs.log 2>&1
+debugfs -R 'cat etc/init/hw/init.ranchu.rc' vendor.img 2>/dev/null |cmp - init.ranchu.rc
+debugfs -R 'ea_list etc/init/hw/init.ranchu.rc' vendor.img 2>/dev/null |grep 'vendor_configs_file'
 debugfs -R 'cat etc/fstab.ranchu' vendor.img 2>/dev/null |cmp - fstab.ranchu
 debugfs -R 'ea_list etc/fstab.ranchu' vendor.img 2>/dev/null |grep 'vendor_configs_file'
 e2fsck -fn vendor.img >fsck.log 2>&1

@@ -19,6 +19,7 @@
       "mount_options": "rw,seclabel,nosuid,nodev,noatime,resgid=1065,errors=panic",
       "name": "first",
       "selinux_enforcing": true,
+      "user0_de_policy": "v2 modes 1/4 flags 0x2",
       "userdata_dm_mapping": true
     },
     {
@@ -36,6 +37,7 @@
       "mount_options": "rw,seclabel,nosuid,nodev,noatime,resgid=1065,errors=panic",
       "name": "update",
       "selinux_enforcing": true,
+      "user0_de_policy": "v2 modes 1/4 flags 0x2",
       "userdata_dm_mapping": true
     },
     {
@@ -53,6 +55,7 @@
       "mount_options": "rw,seclabel,nosuid,nodev,noatime,resgid=1065,errors=panic",
       "name": "current",
       "selinux_enforcing": true,
+      "user0_de_policy": "v2 modes 1/4 flags 0x2",
       "userdata_dm_mapping": true
     },
     {
@@ -70,6 +73,7 @@
       "mount_options": "rw,seclabel,nosuid,nodev,noatime,resgid=1065,errors=panic",
       "name": "restored",
       "selinux_enforcing": true,
+      "user0_de_policy": "v2 modes 1/4 flags 0x2",
       "userdata_dm_mapping": true
     },
     {
@@ -87,6 +91,7 @@
       "mount_options": "rw,seclabel,nosuid,nodev,noatime,resgid=1065,errors=panic",
       "name": "final",
       "selinux_enforcing": true,
+      "user0_de_policy": "v2 modes 1/4 flags 0x2",
       "userdata_dm_mapping": true
     }
   ],
