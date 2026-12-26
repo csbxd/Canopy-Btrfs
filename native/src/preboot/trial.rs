@@ -1,0 +1,299 @@
+// SPDX-License-Identifier: GPL-2.0-only
+//! At a chosen boundary the writer stops itself. Its supervisor kills it,
+//! samples the backing pages TWICE *before* unmount, then discards the live
+//! loop. Only the sampled pages enter the next boot.
+use super::*;
+use crate::{
+    btrfs::DATA,
+    live::manage,
+    recovery::run_at,
+    recovery_sample::*,
+    sys::Fd,
+    volume::{Volume, hex, layout},
+};
+pub(super) const ROUNDS: &[&str] = &[
+    "seed",
+    "recover",
+    "confirm",
+    "return",
+    "final",
+    "cut-before",
+    "cut-rename",
+    "cut-after",
+    "cut-revert",
+    "cut-reverted",
+    "cut-mount",
+    "cut-trial",
+    "cut-accept",
+    "cut-accepted",
+];
+
+fn action(args: &[&str]) -> Result<Value> {
+    run_at(TOP, "/data", args, |_| {})
+}
+fn string<'a>(record: &'a Value, k: &str) -> Result<&'a str> {
+    record[k].as_str().ok_or_else(|| bad("missing trial field"))
+}
+fn mount_active(what: &Value, version: usize) -> Result<Fd> {
+    mount(LOOP, "/data", "btrfs", "subvol=@userdata,notreelog")?;
+    let data = Fd::root("/data")?;
+    let actual = data.info()?;
+    ensure(
+        data.fsid()? == Fd::root(TOP)?.fsid()?
+            && !actual.read_only
+            && actual.name == DATA
+            && hex(&actual.uuid) == what["active_uuid"]
+            && actual.id == what["active_id"],
+        "mounted a different root",
+    )?;
+    ensure(
+        action(&["pre-mount"]).is_err(),
+        "allowed offline exchange on live mount",
+    )?;
+    if version != 0 {
+        verify(&data, version)?;
+    }
+    Ok(data)
+}
+fn arm() -> Result<Value> {
+    let s = action(&["status"])?;
+    action(&[
+        "arm",
+        string(&s, "active_uuid")?,
+        string(&s["snapshots"][0], "uuid")?,
+    ])
+}
+fn healthy(v: &Volume) -> Result<Value> {
+    let h = v.data.health()?;
+    ensure(
+        h["devices"] == 1
+            && h["sectorSize"] == 4096
+            && h["nodeSize"] == 16384
+            && h["nestedSubvolumes"] == 0
+            && h["deviceErrors"]
+                == json!({"read":0,"write":0,"corruption":0,"generation":0,"flush":0}),
+        "health or geometry mismatch",
+    )?;
+    Ok(h)
+}
+fn version_of(d: &Fd) -> Result<usize> {
+    for version in 1..=3 {
+        if verify(d, version).is_ok() {
+            return Ok(version);
+        }
+    }
+    Err(bad("no complete payload version"))
+}
+fn inspect() -> Result<Value> {
+    let state = action(&["status"])?;
+    let v = Volume::open(Fd::root(TOP)?, None, true)?;
+    let (_, info) = check_snapshot(&v)?;
+    let other = v.top.dir(string(&state, "alternate_name")?)?;
+    ensure(
+        state["decision"]["snapshot"] == hex(&info.uuid)
+            && state["snapshots"][0]["label"] == "recovery-baseline",
+        "baseline snapshot missing",
+    )?;
+    Ok(
+        json!({"phase":state["decision"]["phase"],"fsid":state["decision"]["fsid"],
+        "active_id":state["active_id"],"active_uuid":state["active_uuid"],
+        "active_version":version_of(&v.data)?,"alternate_id":other.info()?.id,
+        "alternate_version":version_of(&other)?,"snapshot_id":info.id,"snapshot_verified":true,
+        "health":healthy(&v)?}),
+    )
+}
+
+fn clean(round: &str, before: &Value) -> Result<Value> {
+    let mut version = 2usize;
+    let (selected, expected) = match round {
+        "seed" => {
+            let top = Fd::root(TOP)?;
+            ensure(top.names(2)?.is_empty(), "expected an empty synthetic top")?;
+            layout(&top)?;
+            (action(&["pre-mount"])?, "no-trial")
+        }
+        "recover" => (action(&["pre-mount"])?, "auto-return"),
+        "confirm" => {
+            version = 3;
+            (action(&["pre-mount"])?, "accepted")
+        }
+        "return" => {
+            let s = action(&["status"])?;
+            action(&["return", string(&s["decision"], "trial")?])?;
+            (action(&["pre-mount"])?, "original")
+        }
+        "final" => (action(&["pre-mount"])?, "original"),
+        _ => return Err(bad("unknown clean boot")),
+    };
+    ensure(selected["action"] == expected, "wrong selection")?;
+    let d = mount_active(&selected, if round == "seed" { 0 } else { version })?;
+    if round == "seed" {
+        change_version(1)?;
+        manage(&["snapshot", "recovery-baseline"])?;
+        change_version(2)?;
+    }
+    verify(&d, version)?;
+    let root = d.info()?;
+    let actual = fs::read_to_string("/proc/self/mountinfo")?;
+    ensure(
+        actual
+            .lines()
+            .any(|l| l.contains(" /@userdata /data ") && l.contains(" - btrfs /dev/loop0 ")),
+        "not a direct Btrfs /data",
+    )?;
+    drop(d);
+    umount("/data")?;
+    let recovered = inspect_after_mount(round, before)?;
+    if matches!(round, "seed" | "recover") {
+        arm()?;
+    }
+    let end = inspect()?;
+    ensure(
+        end["active_uuid"] == hex(&root.uuid),
+        "selected root changed on unmount",
+    )?;
+    Fd::root(TOP)?.sync_fs()?;
+    Ok(
+        json!({"action":expected,"before":before,"recovered":recovered,"after":end,
+        "mounted":"/data","subvolume":DATA,"verified_version":version,
+        "active_id":root.id,"mount_guard":true,"interrupted":false}),
+    )
+}
+fn inspect_after_mount(round: &str, before: &Value) -> Result<Value> {
+    if round == "seed" {
+        return Ok(Value::Null);
+    }
+    let s = inspect()?;
+    if round == "recover" {
+        let (v, other) = if before["active_version"] == 2 {
+            (&before["active_id"], &before["alternate_id"])
+        } else {
+            (&before["alternate_id"], &before["active_id"])
+        };
+        ensure(
+            s["phase"] == "returned"
+                && s["active_version"] == 2
+                && &s["active_id"] == v
+                && &s["alternate_id"] == other,
+            "automatic return lost a root",
+        )?;
+    }
+    Ok(s)
+}
+
+fn stop(point: &str) -> ! {
+    if fs::write("/event", point).is_ok() {
+        // SAFETY: only this disposable child, never PID 1.
+        unsafe {
+            libc::raise(libc::SIGSTOP);
+        }
+    }
+    unsafe { libc::_exit(91) }
+}
+fn fault(round: &str) -> Result<()> {
+    let trigger = match round {
+        "cut-before" => "before-exchange",
+        "cut-rename" => "exchange-before-sync",
+        "cut-after" => "after-exchange",
+        "cut-revert" => "before-revert",
+        "cut-reverted" => "after-revert",
+        "cut-mount" => "before-trial-mount",
+        "cut-trial" | "cut-accept" | "cut-accepted" => {
+            let candidate = action(&["pre-mount"])?;
+            ensure(candidate["action"] == "try-once", "trial not armed")?;
+            let dir = mount_active(&candidate, 1)?;
+            change_version(3)?;
+            verify(&dir, 3)?;
+            if round == "cut-trial" {
+                stop("trial-mounted");
+            }
+            drop(dir);
+            umount("/data")?;
+            let point = if round == "cut-accept" {
+                "accept-before-publish"
+            } else {
+                "accepted"
+            };
+            run_at(
+                TOP,
+                "/data",
+                &["accept", string(&candidate["decision"], "trial")?],
+                |p| {
+                    if p == point {
+                        stop(p)
+                    }
+                },
+            )?;
+            return Err(bad("accept did not interrupt"));
+        }
+        _ => return Err(bad("invalid interruption")),
+    };
+    run_at(TOP, "/data", &["pre-mount"], |p| {
+        if p == trigger {
+            stop(p)
+        }
+    })?;
+    Err(bad("unexpected trial phase"))
+}
+
+fn interrupt(round: &str) -> Result<String> {
+    // SAFETY: no threads. This child inherits only the lab namespace and gets
+    // a parent-death signal so the PID 1 timeout also covers stopped writers.
+    let parent = std::process::id();
+    let pid = unsafe { libc::fork() };
+    if pid == 0 {
+        if unsafe { libc::prctl(libc::PR_SET_PDEATHSIG, libc::SIGKILL) } == 0
+            && unsafe { libc::getppid() } == parent as i32
+            && let Err(e) = fault(round)
+        {
+            let _ = fs::write("/reason", e.to_string());
+        }
+        unsafe { libc::_exit(90) }
+    }
+    call(pid)?;
+    let mut status = 0;
+    call(unsafe { libc::waitpid(pid, &mut status, libc::WUNTRACED) })?;
+    if !libc::WIFSTOPPED(status) {
+        return Err(Error::other(
+            fs::read_to_string("/reason").unwrap_or_else(|_| "writer exited early".to_string()),
+        ));
+    }
+    let sig = libc::WSTOPSIG(status);
+    call(unsafe { libc::kill(pid, libc::SIGKILL) })?;
+    call(unsafe { libc::waitpid(pid, &mut status, 0) })?;
+    ensure(
+        sig == libc::SIGSTOP
+            && libc::WIFSIGNALED(status)
+            && libc::WTERMSIG(status) == libc::SIGKILL,
+        "missed process interruption",
+    )?;
+    fs::read_to_string("/event")
+}
+
+pub(super) fn exercise(round: &str, file: &File) -> Result<(Value, Option<Vec<u8>>)> {
+    let before = if round == "seed" {
+        Value::Null
+    } else {
+        inspect().ctx("input")?
+    };
+    if !round.starts_with("cut-") {
+        return Ok((clean(round, &before)?, None));
+    }
+    let point = interrupt(round)?;
+    // No filesystem flush, syncfs or unmount between the hook and both reads.
+    let saved = sparse::pack(file)?;
+    ensure(sparse::pack(file)? == saved, "backing pages still changing")?;
+    let mounted = !empty_data(&fs::read_to_string("/proc/self/mountinfo")?);
+    ensure(
+        mounted == (round == "cut-trial"),
+        "unexpected /data visibility",
+    )?;
+    if mounted {
+        umount("/data")?;
+    }
+    Ok((
+        json!({"before":before,"event":point,"interrupted":true,"signal":libc::SIGKILL,
+        "data_mounted_at_cut":mounted,"sampled_before_unmount":true,"identical_reads":2}),
+        Some(saved),
+    ))
+}

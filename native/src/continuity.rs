@@ -74,25 +74,6 @@ fn validate_environment() -> Result<String> {
     Ok(stage.to_owned())
 }
 
-fn store(dir: &Fd, name: &str, bytes: &[u8]) -> Result<()> {
-    let mut file = dir.create(name)?;
-    file.write_all(bytes)?;
-    file.sync_file()
-}
-fn change_version(version: usize) -> Result<()> {
-    manage(&["policy", POLICY[version - 1]])?;
-    let data = Fd::root("/data")?;
-    for role in ROLES {
-        try_existing(data.mkdir(role))?;
-        let dir = data.dir(role)?;
-        store(&dir, "new", format!("{role}/{version}").as_bytes())?;
-        dir.rename("new", "state", 0)?;
-    }
-    store(&data, "new", &bytes(version))?;
-    data.rename("new", "payload", 0)?;
-    data.sync_fs()
-}
-
 fn mount_active(top: &Fd) -> Result<Fd> {
     ensure(!Path::new("/data/payload").exists(), "already mounted")?;
     mount(DISK, "/data", "btrfs", "subvol=@userdata")?;

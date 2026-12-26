@@ -15,6 +15,12 @@ mod live;
 mod lkl;
 #[cfg(all(feature = "guest", not(feature = "lkl")))]
 mod metadata;
+#[cfg(all(
+    feature = "preboot-lab",
+    target_os = "linux",
+    not(any(feature = "guest", feature = "embedded", feature = "lkl"))
+))]
+mod preboot;
 #[cfg(all(feature = "recovery", not(feature = "lkl"), not(feature = "embedded")))]
 mod recovery;
 #[cfg(all(
@@ -27,6 +33,7 @@ mod recovery_device;
 #[cfg(all(
     any(
         feature = "guest",
+        all(target_os = "linux", feature = "preboot-lab"),
         all(target_os = "android", feature = "recovery-lab")
     ),
     not(feature = "lkl"),
@@ -220,6 +227,14 @@ fn run(args: &[&str], _input: &mut dyn Read) -> Result<Option<Value>> {
     Ok(Some(serde_json::json!({"fs":fs,"btrfs":driver})))
 }
 fn main() {
+    #[cfg(all(
+        feature = "preboot-lab",
+        target_os = "linux",
+        not(any(feature = "guest", feature = "embedded", feature = "lkl"))
+    ))]
+    if cfg!(feature = "preboot-lab") {
+        preboot::entry();
+    }
     #[cfg(all(feature = "guest", not(feature = "lkl")))]
     if std::process::id() == 1 {
         lab::init();

@@ -50,7 +50,8 @@ fn verify(file: &File) -> Result<()> {
             && word(&sb, 148) == 16384
             && u64at(172) == 0
             && u64at(180) & !3 == 0
-            && u64at(188) & !0x361 == 0,
+            // 0x361 from mkfs, plus COMPRESS_LZO and COMPRESS_ZSTD on first write.
+            && u64at(188) & !0x379 == 0,
     )
 }
 
