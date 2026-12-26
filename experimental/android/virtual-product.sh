@@ -5,14 +5,18 @@
 set -euo pipefail
 umask 077
 here=$(cd "$(dirname "$0")" && pwd)
-obj=$(realpath "${1:?pass a dw-android build directory}")
+obj=$(realpath "${1:?pass a Canopy Android test kernel build directory}")
 profile=${2:-btrfs}
 case "$profile" in btrfs|branch|f2fs) ;; *) exit 2;; esac
 out=$(pwd)
 vendor_size=97169408
 if [[ ${CANOPY_FULL_ANDROID:-0} == 1 ]];then
     source "$here/graphics.sh"
-    for k in ASHMEM RUST DMABUF_HEAPS_SYSTEM; do grep -qx "CONFIG_$k=y" "$obj/.config"; done
+    for k in ASHMEM DMABUF_HEAPS_SYSTEM; do grep -qx "CONFIG_$k=y" "$obj/.config"; done
+    # In 6.6 Ashmem is C. Later virtual products build the Rust driver.
+    if grep -q -- '-canopy-lab-dwarf-android' "$obj/include/config/kernel.release"; then
+        grep -qx CONFIG_RUST=y "$obj/.config"
+    fi
     vendor_size=142606336
 fi
 [[ -f arm64-v8a/ramdisk.img && -f system.img && ! -L system.img && ! -e kernel && ! -e product ]]
@@ -29,7 +33,7 @@ fi
 for symbol in BTRFS_FS FS_ENCRYPTION VIRTIO_MMIO VIRTIO_CONSOLE VIRTIO_BLK HW_RANDOM_VIRTIO DRM_VIRTIO_GPU VIRTIO_INPUT ZRAM SECURITY_SELINUX DM_DEFAULT_KEY;do
     grep -qx "CONFIG_$symbol=y" "$obj/.config"
 done
-grep -q -- '-canopy-lab-dwarf-android' "$obj/include/config/kernel.release"
+grep -Eq -- '-canopy-lab-(dwarf|genksyms)-android$' "$obj/include/config/kernel.release"
 mkdir -m700 product && cd product
 mkdir -p bin/gki parts
 if [[ -n "${CANOPY_AVB_TOOLS:-}" ]];then

@@ -10,7 +10,7 @@ rounds=${4:-32}
 [[ $rounds =~ ^[1-9][0-9]?$ && ! -e "$out" ]]
 image="$kernel/arch/arm64/boot/Image"
 initrd="$testdir/stripes.gz"
-grep -q -- '-canopy-lab-dwarf-android' "$kernel/include/config/kernel.release"
+grep -Eq -- '-canopy-lab-(dwarf|genksyms)-android$' "$kernel/include/config/kernel.release"
 test "$(sha256sum "$image"|cut -c1-64)" = "$(jq -er .kernel_image_sha256 "$testdir/summary.json")"
 mkdir -m 700 -p "$out"
 for ((i=1;i<=rounds;i++));do

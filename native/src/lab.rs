@@ -25,9 +25,7 @@ const LAB: &str = "/data/local/tmp/canopy-kernel-test";
 /// file in our Android SDK guest. Never part of either APK executable.
 #[cfg(feature = "guest")]
 pub fn android_sample() -> Result<Value> {
-    if !fs::read_to_string("/proc/sys/kernel/osrelease")?
-        .trim()
-        .ends_with("-canopy-lab-dwarf-android")
+    if !crate::virtual_kernel::supported(&fs::read_to_string("/proc/sys/kernel/osrelease")?)
         || !fs::read_to_string("/proc/bootconfig")?.contains("CANOPYEMU")
     {
         return err(libc::EPERM);

@@ -47,3 +47,5 @@ cargo run --locked --example kmi -- build/ack16-control/obj/vmlinux.symvers \
 python3 experimental/layout.py build/ack16-control/obj/fs/crypto/inline_crypt.o \
   build/ack16-native/obj/fs/crypto/inline_crypt.o
 ```
+
+[第二用户测试](../../../evidence/android/ack16-users.json)把命令中的 `--app` 换成 `--users`，另起一份新的虚拟盘。五轮都在用户 0 保持前台的情况下启动、停止、再次启动用户 10。原卷和快照克隆中的用户 10 都达到 RUNNING_UNLOCKED，并通过四个 DE / CE 目录的策略核对。没有测试前台切换、真实凭据或工作资料。

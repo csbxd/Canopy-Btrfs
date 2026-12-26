@@ -13,7 +13,7 @@ engine=(-accel tcg -smp 2)
 if [[ ${CANOPY_KVM_FOUR:-0} = 1 ]];then
     test "$(uname -m)" = aarch64
     test -c /dev/kvm
-    LC_ALL=C grep -aqF -- '-canopy-lab-dwarf-android' "$image"
+    LC_ALL=C grep -aqE -- '-canopy-lab-(dwarf|genksyms)-android' "$image"
     machine=(-machine virt,gic-version=3,highmem=off -cpu host -m 3072)
     engine=(-accel kvm -smp 4)
 fi

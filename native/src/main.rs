@@ -16,6 +16,8 @@ mod metadata;
 #[cfg(feature = "embedded")]
 mod seed;
 mod sys;
+#[cfg(all(feature = "guest", not(feature = "lkl")))]
+mod virtual_kernel;
 mod volume;
 use crate::{sys::*, volume::*};
 use serde_json::Value;

@@ -34,7 +34,7 @@ fn sdk_only() -> Result<()> {
         .file_name()
         .and_then(|s| s.to_str())
         .ok_or_else(|| bad("missing virtual mapping"))?;
-    if !os.trim().ends_with("-canopy-lab-dwarf-android")
+    if !crate::virtual_kernel::supported(&os)
         || !boot.contains("CANOPYEMU")
         || !boot.contains("Canopy-Test")
         || !name.starts_with("dm-")

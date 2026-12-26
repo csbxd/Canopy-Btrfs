@@ -19,7 +19,8 @@ fn manager_for(apk: &Path) -> Result<&'static str> {
     }
 }
 const ZEROES: &str = "bb9f8df61474d25e71fa00722318cd387396ca1736605e1248821cc0de3d3af8";
-const VIRTUAL_RELEASE: &str = "-canopy-lab-dwarf-android";
+#[path = "../../native/src/virtual_kernel.rs"]
+mod virtual_kernel;
 
 pub struct Product {
     kernel: PathBuf,
@@ -29,9 +30,9 @@ impl Product {
     pub fn layered(obj: &std::ffi::OsStr) -> Result<Self> {
         let kernel = fs::canonicalize(obj)?;
         require(
-            fs::read_to_string(kernel.join("include/config/kernel.release"))?
-                .trim()
-                .ends_with(VIRTUAL_RELEASE),
+            virtual_kernel::supported(&fs::read_to_string(
+                kernel.join("include/config/kernel.release"),
+            )?),
             "expected the same test kernel as the Btrfs direct mount",
         )?;
         Ok(Self {
@@ -60,9 +61,9 @@ impl Product {
             "expected a locally built Rust guest test binary",
         )?;
         require(
-            fs::read_to_string(kernel.join("include/config/kernel.release"))?
-                .trim()
-                .ends_with(VIRTUAL_RELEASE),
+            virtual_kernel::supported(&fs::read_to_string(
+                kernel.join("include/config/kernel.release"),
+            )?),
             "use only the virtual Android kernel profile",
         )?;
         Ok(Self {
@@ -259,7 +260,7 @@ pub fn check(s: &mut UnixStream, stage: &str, kernel: &str, options: &str) -> Re
         "subvol=/@userdata"
     };
     require(
-        kernel.ends_with(VIRTUAL_RELEASE)
+        virtual_kernel::supported(kernel)
             && options.split(',').any(|opt| opt == mounted)
             && options
                 .split(',')

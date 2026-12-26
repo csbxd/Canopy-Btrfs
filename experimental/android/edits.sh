@@ -10,7 +10,7 @@ test ! -e "$dest"
 mkdir -m 700 -p "$dest"
 image="$kernel/arch/arm64/boot/Image"
 gen="$kernel/usr/gen_init_cpio"
-grep -q -- '-canopy-lab-dwarf-android' "$kernel/include/config/kernel.release"
+grep -Eq -- '-canopy-lab-(dwarf|genksyms)-android$' "$kernel/include/config/kernel.release"
 cargo build --manifest-path "$repo/Cargo.toml" --locked --target-dir "$dest/target" \
   --release --features guest --target aarch64-unknown-linux-musl
 guest="$dest/target/aarch64-unknown-linux-musl/release/canopy"

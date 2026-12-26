@@ -798,3 +798,38 @@ fn native_ack16_matches_the_android_storage_checks() {
         );
     }
 }
+
+#[test]
+fn background_ack16_and_layered_ack15() {
+    let multi = json("android/ack16-users.json");
+    let control = json("android/ack15-f2fs.json");
+    assert_eq!(multi["runs"].as_array().unwrap().len(), 5);
+    assert_eq!(control["runs"].as_array().unwrap().len(), 5);
+    assert_eq!(control["sdk_archive_sha256"], multi["sdk_archive_sha256"]);
+    for r in multi["runs"].as_array().unwrap() {
+        assert_eq!(r["background_user"]["user10"], "RUNNING_UNLOCKED");
+        assert_eq!(r["background_user"]["system_server_unchanged"], true);
+        assert_eq!(r["background_user"]["stopped_and_restarted"], true);
+        assert_eq!(r["background_user"]["verified_de_and_ce"], true);
+        assert_eq!(r["fs"], "btrfs");
+        assert_eq!(r["clean_shutdown"], true);
+    }
+    let original = json("android/ack16-f2fs.json");
+    for (i, r) in control["runs"].as_array().unwrap().iter().enumerate() {
+        assert!(r["kernel"].as_str().unwrap().starts_with("6.6.165-"));
+        for k in [
+            "fs",
+            "before_sha256",
+            "after_sha256",
+            "ce_available_observed",
+            "boot_completed_observed",
+            "clean_shutdown",
+            "framework",
+            "init_user0",
+            "selinux_enforcing",
+            "user0_de_policy",
+        ] {
+            assert_eq!(r[k], original["runs"][i][k], "{k}");
+        }
+    }
+}
