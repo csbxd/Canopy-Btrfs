@@ -30,20 +30,46 @@ fn selected(page: &str) -> Option<&'static str> {
         _ => None,
     }
 }
+const COMPONENT: &str = "io.github.csbxd.canopy/io.github.csbxd.canopy.MainActivity";
+fn drawn(focus: &str, windows: &str, dialog: bool) -> bool {
+    let mut count = 0;
+    for window in windows.split("Window #").skip(1) {
+        if window
+            .lines()
+            .next()
+            .is_some_and(|line| line.contains(COMPONENT))
+        {
+            if !window.contains("mDrawState=HAS_DRAWN")
+                || !window.contains("shown=true")
+                || !window.contains("isVisible=true")
+            {
+                return false;
+            }
+            count += 1;
+        }
+    }
+    focus.contains(COMPONENT) && count == if dialog { 2 } else { 1 }
+}
 fn check_focus(s: &mut UnixStream, dialog: bool) -> Result<()> {
-    let focused = guest(
-        s,
-        "dumpsys window </dev/null 2>&1 | grep mCurrentFocus |head -1",
-    )?;
-    let count = guest(
-        s,
-        "dumpsys window windows </dev/null 2>&1 |grep -c 'Window #[0-9].*io.github.csbxd.canopy/io.github.csbxd.canopy.MainActivity'",
-    )?;
-    require(
-        focused.contains("io.github.csbxd.canopy/io.github.csbxd.canopy.MainActivity")
-            && count == if dialog { "2" } else { "1" },
-        &format!("unexpected virtual window: {focused} ({count})"),
-    )
+    // Focus alone may be assigned before the confirmation dialog has rendered
+    // under software rendering. Wait for surfaces, never replay an input event.
+    for _ in 0..15 {
+        let windows = guest(
+            s,
+            "dumpsys window windows </dev/null 2>&1 | grep -E '^ *Window #[0-9]|mDrawState=|isVisible='",
+        )?;
+        let focused = guest(
+            s,
+            "dumpsys window </dev/null 2>&1 | grep mCurrentFocus |head -1",
+        )?;
+        if drawn(&focused, &windows, dialog) {
+            return Ok(());
+        }
+        sleep(Duration::from_millis(300));
+    }
+    Err(io::Error::other(format!(
+        "expected visible Canopy window, dialog={dialog}"
+    )))
 }
 fn wait_for(s: &mut UnixStream, stage: &str, policy: &str, sample: bool) -> Result<()> {
     let mut screen = String::new();
@@ -77,6 +103,9 @@ enum Action {
     Apply,
 }
 fn tap(s: &mut UnixStream, action: Action) -> Result<()> {
+    if matches!(action, Action::Apply) {
+        sleep(Duration::from_millis(950));
+    }
     check_focus(s, matches!(action, Action::Apply))?;
     let (x, y) = match action {
         Action::Sample => (230, 939),
@@ -88,6 +117,21 @@ fn tap(s: &mut UnixStream, action: Action) -> Result<()> {
     require(reply.is_empty(), &format!("input: {reply}"))?;
     sleep(Duration::from_millis(550));
     Ok(())
+}
+
+#[test]
+fn focus_alone_cannot_confirm_a_dialog() {
+    let one = format!(
+        "  Window #6 Window{{abc u0 {COMPONENT}}}:\n   Surface: shown=true   mDrawState=HAS_DRAWN\n isVisible=true\n"
+    );
+    let two = format!("{one}{one}");
+    assert!(drawn(COMPONENT, &one, false));
+    assert!(!drawn(COMPONENT, &one, true));
+    assert!(drawn(COMPONENT, &two, true));
+    assert!(!drawn("Launcher", &two, true));
+    for state in ["HAS_DRAWN", "shown=true", "isVisible=true"] {
+        assert!(!drawn(COMPONENT, &two.replacen(state, "unknown", 1), true));
+    }
 }
 fn private_hash(s: &mut UnixStream) -> Result<String> {
     // No user-specified path, no other application and no ADB device.

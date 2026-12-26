@@ -186,3 +186,29 @@ cargo run --locked --example avd -- --users f2fs SDK.zip build/users-layer build
 | [外层 Btrfs + F2FS](../../evidence/android/users-f2fs.json) | 5/5 | 0x0a | 未通过 |
 
 [前台切换是另一组人工对照](../../evidence/android/foreground.json)。在已有一次成功桌面启动的虚拟盘副本上创建并启动用户 10，尝试切换到该用户的桌面。Btrfs 和 F2FS 两种配置都观察到 system_server 在 SwiftShader 客体图形库 vulkan.pastel.so 的调用路径上异常退出，Zygote 重启后回到用户 0。两次均未观察到文件系统 I/O 报错，随后正常卸载。相同现象出现在两个文件系统上，目前证据指向测试产品的显示路径。不能由后台解锁推出前台切换可用。工作资料、跨用户隔离认证与凭据变更仍需单独验证。
+
+## 同一份 userdata 在三个内核间往返
+
+[本次记录](../../evidence/android/roundtrip.json)用的三个内核分别与 [6.6 单独验证](../../evidence/android/ack15-app.json)、[6.12 单独验证](../../evidence/android/ack16-app.json)和 [6.18 单独验证](../../evidence/android/desktop-app-v3.json)的 Image 摘要一致。这一轮使用一份新建的 2 GiB userdata 和一份独立的 metadata。主机没有复制或切换这两块虚拟盘。所有操作使用 API 36、4 KiB 页和 0.3.0 签名 APK。
+
+| 轮次 | 内核 | 实际挂载的子卷 | 打开应用前核对的 512 MiB 镜像 | 操作与实测 |
+|---|---|---:|---|---|
+| 1 | 6.6.165 | 256 | 首次安装 | 生成 Zstd 样本，停应用后创建只读快照 257 |
+| 2 | 6.12.122 | 256 | 与第 1 轮一致 | 改为 LZO |
+| 3 | 6.18.39 | 256 | 与第 2 轮一致 | 读到 LZO，由快照 257 创建可写克隆 258 |
+| 4 | 6.6.165 | 258 | 与第 1 轮一致 | 读到 Zstd，再改成 Zlib，选定下次启动原卷 |
+| 5 | 6.18.39 | 256 | 与第 3 轮一致 | 读到 LZO，另行核对克隆保有第三版标记文件 |
+
+测试产品给每个内核生成对应的 boot 描述符和虚拟签名，使用同一个临时签名身份和相同的 ramdisk。打包时比较了 vbmeta 所在 1 MiB 区域以外的整个只读磁盘，包括 system 和 vendor。五次均达到 Launcher3，用户 0 解锁，SELinux 为 Enforcing，文件和元数据加密均开启，关机时卸载成功。它只验证这三份实验构建之间的磁盘读写，未运行 OTA、硬件回滚检查、厂商模块或真实锁屏凭据流程。
+
+首次尝试时，第 4 轮已读回旧镜像，但界面未显示期望的 Zlib，因而整轮作废。另用该盘的副本手工完成了相同选择。界面测试现要求目标窗口获得焦点、绘制完成且可见才发送操作，不重放点击。上述通过记录来自从头开始的新盘。
+
+准备好 [6.6](ack15/README.md)、[6.12](ack16/README.md)、6.18 的原生实验构建和前文图形组件后，从仓库根目录运行以下命令。请使用全新目录。若主机文件系统不支持 reflink，需为另外两份只读磁盘预留空间。
+
+```bash
+cargo build --locked --release --features guest --target aarch64-unknown-linux-musl
+cargo run --locked --example avd -- --roundtrip branch SDK.zip build/cross-ack \
+  build/ack15-native/obj Canopy-0.3.0-arm64-v8a.apk \
+  target/aarch64-unknown-linux-musl/release/canopy \
+  build/ack16-native/obj build/desktop/obj
+```

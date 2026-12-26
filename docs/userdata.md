@@ -14,7 +14,7 @@
 | 内核实验卷 | 内核通过 loop 挂载的独立文件 | 卷内活动子卷 | 真机在 SELinux Enforcing 下验证了原生管理程序 |
 | 整卷直挂 | 目标为 userdata 的加密映射上建一个 Btrfs，活动子卷挂到 /data | 该子卷内的普通文件和目录 | QEMU 可挂载。未修改 ACK 的 Btrfs 缺少所需 FBE 接口 |
 | 外层 Btrfs，内层 F2FS | 外层管理整个内层块镜像，Android 看到 F2FS | 内层完全卸载后给外层子卷打快照 | [Android 16 虚拟盘](../evidence/android/desktop-f2fs.json)完成五次冷启动至桌面，用户 0 CE 可用，硬件封装未验证 |
-| 实验性 Btrfs fscrypt | 直接对 Btrfs 内的不同目录应用标准 v2 策略 | 加密子卷中的文件 | [定制 6.18 虚拟产品](../experimental/android/README.md)从原卷及其快照克隆启动至桌面。实机优化标志仍不兼容 |
+| 实验性 Btrfs fscrypt | 直接对 Btrfs 内的不同目录应用标准 v2 策略 | 加密子卷中的文件 | [定制 6.6、6.12 和 6.18 虚拟产品](../experimental/android/README.md)从原卷及其快照克隆启动至桌面。实机优化标志仍不兼容 |
 
 [Android 的文件系统支持说明](https://source.android.com/docs/core/architecture/android-kernel-file-system-support)列出了受支持的文件系统和有关 fscrypt、fs-verity、OTA 的限制。Btrfs 不在该列表。设备上市的 Android 版本、运行的框架版本、厂商 API 和内核分支可以不同。[ACK 分支说明](https://source.android.com/docs/core/architecture/kernel/android-common)与 [GKI 发布表](https://source.android.com/docs/core/architecture/kernel/gki-releases)说明了这种关系。
 
@@ -144,6 +144,10 @@ RMX3701 使用 4 KiB 内存页。镜像的 Btrfs sectorsize、Btrfs nodesize、�
 ### 6.6.165 的兼容性对照
 
 [Android 15 代 ACK 6.6.165](../experimental/android/ack15/README.md)还采用旧版页面和区段映射接口。在同一份 Android 16 SDK 用户空间上，[Btrfs 原生启动](../evidence/android/ack15-app.json)和 [F2FS 整盘恢复](../evidence/android/ack15-f2fs.json)各完成五次桌面启动。实验中的普通用户、应用私有卷摘要和文件版本检查通过。不过，6.6 的 ARM64 符号列表中有 22 项导出记录改变，不能直接用于设备。两次原始基线中的 debugfs 警告和另行构建的虚拟产品分开记录。
+
+### 旧内核能否使用新内核创建的克隆
+
+[三内核往返](../evidence/android/roundtrip.json)把 Android 16 的 system、vendor、userdata 和 metadata 保持在相同的测试产品内。第一次用 6.6 创建只读快照。6.12 写入新设置后，6.18 从旧快照创建可写克隆。重新用 6.6 启动克隆，应用打开前的整个私有卷摘要与第一次相同。改动克隆后，用 6.18 切回原卷，原来的 LZO 和原卷摘要保持不变。五次都进入桌面并解锁无密码用户 0。该结果覆盖三个修改过的 4 KiB 内核之间的特定读写序列。没有运行 OTA 更新引擎，也没有更换凭据、密钥版本或系统槽。
 
 ### 实验移植与厂商模块接口
 

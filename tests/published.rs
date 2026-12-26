@@ -690,20 +690,19 @@ fn android16_f2fs_control_has_matching_userspace_and_kernel_generation() {
     }
 }
 
-fn check_android_branch_evidence(name: &str, kernel: &str, ctrl: &str) {
-    let d = json(&format!("android/{name}-app.json"));
-    let control = json(&format!("android/{ctrl}-f2fs.json"));
+fn check_app_restore(d: &Value) {
     let reference = json("android/desktop-app-v3.json");
-    assert_ne!(d["kernel_sha256"], control["kernel_sha256"]);
-    assert_eq!(d["sdk_archive_sha256"], control["sdk_archive_sha256"]);
+    assert_eq!(d["sdk_archive_sha256"], reference["sdk_archive_sha256"]);
     assert_eq!(d["hardware_wrapped_key_tested"], false);
     assert_eq!(d["host_snapshot"], false);
+    assert_eq!(d["physical_hardware_tested"], false);
+    assert_eq!(d["metadata_in_snapshot"], false);
+    assert_eq!(d["full_android_boot_required"], true);
     assert_eq!(d["disk_files"], 1);
     let runs = d["runs"].as_array().unwrap();
     assert_eq!(runs.len(), 5);
     for (i, run) in runs.iter().enumerate() {
         let r = &reference["runs"][i];
-        assert!(run["kernel"].as_str().unwrap().starts_with(kernel));
         assert_eq!(run["fs"], "btrfs");
         for k in [
             "name",
@@ -739,6 +738,9 @@ fn check_android_branch_evidence(name: &str, kernel: &str, ctrl: &str) {
             "private_policy_before",
             "private_policy_after",
             "started",
+            "package",
+            "sample_bytes",
+            "used_root_in_app",
         ] {
             assert_eq!(n["app"][k], old["app"][k], "{k}");
         }
@@ -750,6 +752,36 @@ fn check_android_branch_evidence(name: &str, kernel: &str, ctrl: &str) {
             *after,
             runs[j]["native_btrfs"]["app"]["private_before_sha256"]
         );
+    }
+}
+
+#[test]
+fn native_kernel_round_trip_preserves_both_versions() {
+    let result = json("android/roundtrip.json");
+    check_app_restore(&result);
+    assert_eq!(result["kernel_round_trip"], true);
+    assert_eq!(result["same_system_and_vendor"], true);
+    assert_eq!(result["hardware_ota_tested"], false);
+    let profiles = ["ack15-app", "ack16-app", "desktop-app-v3"];
+    let mut seen = BTreeSet::new();
+    for (i, index) in [0, 1, 2, 0, 2].into_iter().enumerate() {
+        let baseline = json(&format!("android/{}.json", profiles[index]));
+        let boot = &result["runs"][i];
+        assert_eq!(boot["kernel_sha256"], baseline["kernel_sha256"]);
+        assert_eq!(boot["kernel"], baseline["runs"][i]["kernel"]);
+        seen.insert(boot["kernel_sha256"].as_str().unwrap());
+    }
+    assert_eq!(seen.len(), 3);
+}
+
+fn check_android_branch_evidence(name: &str, kernel: &str, ctrl: &str) {
+    let d = json(&format!("android/{name}-app.json"));
+    let control = json(&format!("android/{ctrl}-f2fs.json"));
+    assert_ne!(d["kernel_sha256"], control["kernel_sha256"]);
+    assert_eq!(d["sdk_archive_sha256"], control["sdk_archive_sha256"]);
+    check_app_restore(&d);
+    for run in d["runs"].as_array().unwrap() {
+        assert!(run["kernel"].as_str().unwrap().starts_with(kernel));
     }
     let edits = json(&format!("android/{name}-edits.json"));
     let repeated = json(&format!("android/{name}-repeated.json"));

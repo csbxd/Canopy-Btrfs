@@ -71,7 +71,7 @@ impl Product {
             helpers: Some((apk, meter)),
         })
     }
-    pub fn prepare(&self, branch: bool) -> Result<()> {
+    pub fn prepare(&self, branch: bool, extra: &[PathBuf]) -> Result<()> {
         let script =
             Path::new(env!("CARGO_MANIFEST_DIR")).join("experimental/android/virtual-product.sh");
         let log = fs::File::create_new("product.log")?;
@@ -80,6 +80,7 @@ impl Product {
             .arg(script)
             .arg(&self.kernel)
             .arg(if branch { "branch" } else { self.name() })
+            .args(extra)
             .stdin(Stdio::null())
             .stdout(log.try_clone()?)
             .stderr(log)

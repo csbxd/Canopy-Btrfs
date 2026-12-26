@@ -5,6 +5,8 @@
 mod app;
 #[path = "avd/direct.rs"]
 mod direct;
+#[path = "avd/kernel_cycle.rs"]
+mod kernel_cycle;
 #[path = "avd/users.rs"]
 mod users;
 use serde_json::{Value, json};
@@ -191,7 +193,11 @@ fn await_desktop(s: &mut UnixStream) -> Result<Value> {
 
 fn boot(name: &str, disk: &str) -> Result<(Vm, UnixStream)> {
     mkdir(name)?;
-    for path in ["kernel", "test.initrd", "system.img", "metadata.raw", disk] {
+    let image = kernel_cycle::image(name)?;
+    let kernel = format!("{image}kernel");
+    let initrd = format!("{image}test.initrd");
+    let system = format!("{image}system.img");
+    for path in [kernel.as_str(), &initrd, &system, "metadata.raw", disk] {
         require(
             fs::symlink_metadata(path)?.file_type().is_file(),
             "VM input must be a regular file",
@@ -204,9 +210,9 @@ fn boot(name: &str, disk: &str) -> Result<(Vm, UnixStream)> {
     let mut vm=Vm(machine.args([
         "-machine","virt,gic-version=3,highmem=off","-cpu","host","-accel","kvm","-smp","2","-m","3072",
         "-no-reboot","-nodefaults","-display","none","-nic","none","-monitor","none",
-        "-serial",&format!("file:{name}/console.txt"),"-kernel","kernel","-initrd","test.initrd",
+        "-serial",&format!("file:{name}/console.txt"),"-kernel",&kernel,"-initrd",&initrd,
         "-append","console=ttyAMA0 earlycon=pl011,0x9000000 init=/init loglevel=7 printk.devkmsg=on panic=2 8250.nr_uarts=1 bootconfig",
-        "-drive","if=none,id=d0,format=raw,readonly=on,file=system.img","-device","virtio-blk-device,drive=d0,bus=virtio-mmio-bus.29",
+        "-drive",&format!("if=none,id=d0,format=raw,readonly=on,file={system}"),"-device","virtio-blk-device,drive=d0,bus=virtio-mmio-bus.29",
         "-drive","if=none,id=d1,format=raw,file=metadata.raw","-device","virtio-blk-device,drive=d1,bus=virtio-mmio-bus.30",
         "-drive",&format!("if=none,id=d2,format=raw,file={disk}"),"-device","virtio-blk-device,drive=d2,bus=virtio-mmio-bus.31",
         "-device","virtio-rng-device,bus=virtio-mmio-bus.28",
@@ -511,12 +517,18 @@ fn matrix(fs_type: &str) -> Result<Value> {
 }
 fn main() -> Result<()> {
     let mut args: Vec<_> = env::args_os().skip(1).collect();
-    let app = args.first().is_some_and(|v| v == "--app");
+    let roundtrip = args.first().is_some_and(|v| v == "--roundtrip");
+    let app = roundtrip || args.first().is_some_and(|v| v == "--app");
     let users = args.first().is_some_and(|v| v == "--users");
     let full = app || users || args.first().is_some_and(|v| v == "--desktop");
     if full {
         args.remove(0);
     }
+    let extra = if roundtrip {
+        kernel_cycle::targets(&mut args)?
+    } else {
+        vec![]
+    };
     let (archive, output, product) = match &args[..] {
         [profile, archive, output] if profile == "ext4" || profile == "reject" => {
             (archive, output, None)
@@ -570,7 +582,8 @@ fn main() -> Result<()> {
     )?;
     let mut result = if let Some(product) = product {
         let branch = args[0] == "branch";
-        product.prepare(branch)?;
+        product.prepare(branch, &extra)?;
+        kernel_cycle::prepare(&extra)?;
         if branch {
             native_matrix()?
         } else {
@@ -587,7 +600,11 @@ fn main() -> Result<()> {
     };
     if full {
         result["full_android_boot_required"] = json!(true);
-        result["kernel_sha256"] = json!(sha(Path::new("kernel"))?);
+        if roundtrip {
+            kernel_cycle::report(&mut result)?;
+        } else {
+            result["kernel_sha256"] = json!(sha(Path::new("kernel"))?);
+        }
         result["cuttlefish_graphics_build"] = json!("17174557");
         result["physical_hardware_tested"] = json!(false);
     }

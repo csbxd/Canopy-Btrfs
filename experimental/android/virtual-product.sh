@@ -153,3 +153,41 @@ cmp -n "$vendor_size" -i "0:$(((4096+2904064)*512))" vendor.img system-virtual.i
 cmp -n "$len" -i 0:1048576 vbmeta.img system-virtual.img
 # Keep the SDK package pristine. Replace only the newly extracted working copy.
 mv system-virtual.img "$out/system.img"
+
+# Optional three-kernel interoperability exercise. All choices use the same
+# disposable AVB signer and the same system/vendor/ramdisk. Only the kernel
+# descriptor, its signed verification data and boot configuration change.
+if [[ $# != 2 && $# != 1 ]];then
+    [[ $# = 4 && $profile = branch && ${CANOPY_FULL_ANDROID:-0} == 1 ]]
+    mv boot.img boot-0.img
+    mv vbmeta.img vbmeta-0.img
+    i=0
+    for alt in "$3" "$4"; do
+        i=$((i+1))
+        directory="$out/image-$i"
+        mkdir -m 700 "$directory"
+        [[ "$alt" = /* && -s "$alt/fs/btrfs/fscrypt.o" ]]
+        for symbol in BTRFS_EXPERIMENTAL BTRFS_FS FS_ENCRYPTION ASHMEM VIRTIO_BLK BOOT_CONFIG DM_DEFAULT_KEY SECURITY_SELINUX;do
+            grep -qx "CONFIG_$symbol=y" "$alt/.config"
+        done
+        cp "$alt/arch/arm64/boot/Image" "$directory/kernel"
+        "${boot[@]}" --kernel "$directory/kernel" --output boot.img
+        "${avb[@]}" add_hash_footer --image boot.img --partition_name boot --dynamic_partition_size --hash_algorithm sha256
+        "${avb[@]}" make_vbmeta_image --output vbmeta.img --key virtual-test.pem --algorithm SHA256_RSA4096 \
+            --include_descriptors_from_image base.img --include_descriptors_from_image vendor.img \
+            --include_descriptors_from_image boot.img --include_descriptors_from_image init_boot.img \
+            --include_descriptors_from_image vendor_boot.img
+        "${avb[@]}" verify_image --image vbmeta.img --key virtual-test.pem --expected_chain_partition system:1:system.avbpubkey
+        digest=$("${avb[@]}" calculate_vbmeta_digest --hash_algorithm sha256 --image vbmeta.img)
+        len=$(stat -c %s vbmeta.img)
+        [[ "$len" -le 1048576 && "${#digest}" = 64 ]]
+        printf 'androidboot.vbmeta.size = "%s"\nandroidboot.vbmeta.hash_alg = "sha256"\nandroidboot.vbmeta.digest = "%s"\n' "$((len+addition))" "$digest" > "$directory/verified.cfg"
+        cp --reflink=auto "$out/system.img" "$directory/system.img"
+        dd if=vbmeta.img of="$directory/system.img" bs=1M seek=1 conv=notrunc,sync status=none
+        cmp -n "$len" -i 0:1048576 vbmeta.img "$directory/system.img"
+        cmp -n 1048576 "$out/system.img" "$directory/system.img"
+        cmp -i 2097152 "$out/system.img" "$directory/system.img"
+        mv boot.img "boot-$i.img"
+        mv vbmeta.img "vbmeta-$i.img"
+    done
+fi
