@@ -1,5 +1,19 @@
 # Android 应用 UID 回归测试
 
+## 双卷容量页复测
+
+仅使用已匹配的 RMX3701 和独立的测试包名。先按 [App 构建说明](../../app/README.md)编译正式应用，再单独构建测试包。这个测试包没有主应用入口，只运行容量页，既不访问正式版数据，也不创建镜像。需要一个事先未安装该测试包的设备。只移除本次安装的测试包。
+
+```bash
+tests/android/build-capacity.sh build/capacity-qa build/arm64
+adb -s "$SERIAL" install -t build/capacity-qa/Canopy.apk
+adb -s "$SERIAL" shell am instrument -w io.github.csbxd.canopy.splitqa/io.github.csbxd.canopy.CapacityProbe
+```
+
+本次回归在可预览 512 GiB 以上的设备进行。测试会派发触摸事件，检查端点、四个预设、加减、整数输入、空值和越界，保存并重新打开 256 GiB 草案，再检查清除和超限保护。测试图只绘制该测试包的界面，保存在其应用目录内。详见[核验摘要](../../evidence/device/rmx3701-app-v5.json)。正式包另外检查覆盖升级、冷启动和容量页视图树。
+
+## 原有卷管理功能复测
+
 `build-fixture.sh` 从应用源码另建可调试的测试包 `io.github.csbxd.canopy.fixture`，测试代码不会进入发布版。测试使用新的私有卷、固定样本和程序自己的视图树。它不调用 su，不读取发布版数据，不拍摄通知栏或其他窗口。需要已按 [App 构建说明](../../app/README.md) 配置签名变量并生成两个 ARM64 辅助程序。
 
 ```bash

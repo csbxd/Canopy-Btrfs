@@ -2,9 +2,11 @@
 
 Canopy 是一款面向 ARM64 Android 10 及以上设备的开源应用。默认在应用私有镜像里运行 Linux 6.18 Btrfs，无需 Root。支持快照、逐字节对比、单文件与整卷恢复、Zstd / LZO / Zlib 透明压缩、reflink 快速复制、Scrub 和 512 MiB 至 4 GiB 扩容。
 
-**0.4.0** 新增两份历史快照对比、保留标记、批量压缩优化，以及 [Btrfs Send 完整与增量导出](docs/send.md)。在 [RMX3701](evidence/device/rmx3701-app-v4.json) 上从 0.3.0 覆盖升级并冷启动，屏幕修复模块的 13 个文件逐一核对保持原样。手机系统 /data 仍使用 F2FS，未清空数据或写入引导分区。
+**0.5.0 新增 [F2FS 与 Btrfs 双卷容量规划](docs/rmx3701-split.md)**。长按图标选“容量规划”，或点“设备 → 容量规划”。支持拖动滑块、输入 GiB 和保存本机草案。已在 [RMX3701 真机上覆盖升级](evidence/device/rmx3701-app-v5.json)，原私有卷与屏幕修复模块校验不变。**本版只做预览。真实系统 /data 保持 F2FS，没有划出新的卷。**
 
-[整卷接管研究](docs/userdata.md) · [下载 APK](https://github.com/csbxd/Canopy-Btrfs/releases/download/v0.4.0/Canopy-0.4.0-arm64-v8a.apk) · [完整源码与校验](https://github.com/csbxd/Canopy-Btrfs/releases/tag/v0.4.0) · [离线报告](https://github.com/csbxd/Canopy-Btrfs/releases/download/v0.4.0/Canopy-GKI.html) · [使用与构建](app/README.md) · [Android 设备测试](evidence/device/app.md) · [内核实验](kernel/README.md) · [应用 UID 回归测试](tests/android/README.md)
+[下载 0.5.0 APK](https://github.com/csbxd/Canopy-Btrfs/releases/download/v0.5.0/Canopy-0.5.0-arm64-v8a.apk) · [源码与校验](https://github.com/csbxd/Canopy-Btrfs/releases/tag/v0.5.0) · [离线容量报告](https://github.com/csbxd/Canopy-Btrfs/releases/download/v0.5.0/Canopy-Split.html) · [使用与构建](app/README.md) · [应用 UID 回归测试](tests/android/README.md)
+
+[整卷接管研究](docs/userdata.md) · [GKI 实测报告](https://github.com/csbxd/Canopy-Btrfs/releases/download/v0.4.0/Canopy-GKI.html) · [Android 设备测试](evidence/device/app.md) · [内核实验](kernel/README.md) · [Btrfs Send 完整与增量导出](docs/send.md) · [0.4.0 升级记录](evidence/device/rmx3701-app-v4.json)
 
 ### RMX3701 系统 /data 直挂评估
 

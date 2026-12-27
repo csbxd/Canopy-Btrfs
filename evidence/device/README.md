@@ -1,5 +1,13 @@
 # RMX3701 原生测试记录
 
+## 当前容量规划版本
+
+[0.5.0 原位升级和规划页](rmx3701-app-v5.json) · [F2FS 映射与尾段计数](rmx3701-split.json) · [双卷实现条件](../../docs/rmx3701-split.md)
+
+两组记录分别对应应用回归与只读采样。既未调整物理分区，也没有运行新的独立卷实验。下文为较早的内核测试。
+
+## 历史测试环境
+
 - Android 16，API 36，厂商 API 32，SM7475，4 KiB 页。原内核 `5.10.276-android12-9-o-ds` 未启用 CONFIG_BTRFS_FS。活动 `/data` 是 F2FS，含 FBE v2、inlinecrypt_optimized、wrappedkey_v0、元数据加密、quota、checkpoint=fs 和 fscompress。
 - 以设备对应的 5.10.276 本地构建树重新构建内建 Btrfs 与 POSIX ACL。对比 7,297 个内核导出符号，缺失、改变和新增均为零。对 838 个厂商模块的 3,027 个不同内核依赖执行静态版本核对，不匹配为零。
 - 先测试 QEMU，再一次性从 RAM 启动，保留原有 ramdisk。Android 完成启动，用户 0 CE 可用，SELinux 为 Enforcing。启动后 517 个模块名称集合一致。重新读取的内核配置与编译结果相同。活动引导分区前后的 SHA-256 相同。手机上的屏幕修复服务在启动后正常运行。

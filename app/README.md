@@ -2,7 +2,13 @@
 
 Android 10 及以上，arm64-v8a。界面只依赖 Android SDK。卷管理、文件读写、Btrfs ioctl、保护检查和内核测试均由 Rust 实现，C 代码限于 LKL 的主机接口。无需联网权限，也无需读取全部文件权限。
 
-## 三种入口
+## 0.5.0 双卷容量规划
+
+长按图标打开“容量规划”，或进入“设备 → 容量规划”。在已采集的 RMX3701 固件上，滑块按 1 GiB 调整。点“输入”可以精确填写，保存后可重新打开或清除草案。重新进入和保存都会读取本机可用量。草案只记录一个整数。规划页不使用 Root，不部署卷，不修改分区，不触发重启。桌面快捷入口不会打开私有镜像。
+
+[设计、数据与限制](../docs/rmx3701-split.md) · [真机验证](../evidence/device/rmx3701-app-v5.json) · [在线下载离线容量报告](https://github.com/csbxd/Canopy-Btrfs/releases/download/v0.5.0/Canopy-Split.html)
+
+## 三种卷管理入口
 
 | 入口 | 前提 | 管理范围 |
 |---|---|---|
@@ -10,7 +16,7 @@ Android 10 及以上，arm64-v8a。界面只依赖 Android SDK。卷管理、文
 | 内核实验卷 | 已授权的 Root 和内核 Btrfs 驱动 | 独立的 `/data/adb/canopy-btrfs/volume.img`。仅操作期间挂载，卸载 APK 后保留 |
 | 系统 /data | 已完成系统移植，预挂载管理目录，并授权 Root | 活动 `@userdata` 的只读快照、管理本工具创建的快照和压缩属性。禁止在线回滚及文件浏览 |
 
-应用每次冷启动首先打开私有卷。内核卷和系统卷都需要在“设备”页手动选择。普通 Android 应用可能因权限限制读不到 `/proc/filesystems`。这种情况下界面将显示不可见。内核实验卷在申请 Root 后仍要检查驱动。没有任何入口会改写 boot、fstab 或在手机上格式化分区。
+从主图标启动时首先打开私有卷。内核卷和系统卷都需要在“设备”页手动选择。普通 Android 应用可能因权限限制读不到 `/proc/filesystems`。这种情况下界面将显示不可见。内核实验卷在申请 Root 后仍要检查驱动。没有任何入口会改写 boot、fstab 或在手机上格式化分区。
 
 仅当系统已经将 Btrfs 顶层 ID 5 挂在 `/mnt/canopy`，该目录属于 root，`@userdata` 与当前 `/data` 的文件系统标识、子卷 ID、UUID 全部相符，而且同级目录 `.canopy` 为 root 私有时，系统卷管理才会通过。Android 的挂载命名空间必须让获得授权的进程能看到两处挂载。SELinux 规则仍然适用。
 
@@ -68,7 +74,7 @@ app/all.sh build
 
 ## 发布校验
 
-发布流程应设置通用的 LKL 构建标识，使用 Rust 路径重映射与 C 文件前缀映射，并使用 `app/check-package.py` 检查 APK 中解包后的文件。此检查会拒绝已知的本机路径、意外签名输入和额外原生程序。发布文件应以 [GitHub 上的校验清单](https://github.com/csbxd/Canopy-Btrfs/releases/download/v0.4.0/SHA256SUMS) 为准，签名证书摘要见[发布说明](https://github.com/csbxd/Canopy-Btrfs/releases/tag/v0.4.0)。
+发布流程应设置通用的 LKL 构建标识，使用 Rust 路径重映射与 C 文件前缀映射，并使用 `app/check-package.py` 检查 APK 中解包后的文件。此检查会拒绝已知的本机路径、意外签名输入和额外原生程序。发布文件应以 [GitHub 上的校验清单](https://github.com/csbxd/Canopy-Btrfs/releases/download/v0.5.0/SHA256SUMS) 为准，签名证书摘要见[发布说明](https://github.com/csbxd/Canopy-Btrfs/releases/tag/v0.5.0)。
 
 ## 0.3.0 · 快照对比与卷校验
 
@@ -83,4 +89,4 @@ app/all.sh build
 
 在 Linux ARM64 主机按 [LKL 指南](../lab/README.md)配置宿主库后构建 `cargo build --release --locked --features embedded,lkl`，再执行 `tests/compare.sh target/release/canopy`。此测试使用新的临时卷，覆盖空文件、长度相同但内容不同、仅存储变化、错配 UUID、只读校验与恢复后的离线检查。
 
-用 `tools/source-bundle.sh /path/to/new-output v0.4.0` 可从已提交的版本生成对应源码包。设置 `LKL_ARCHIVE` 为本地源码归档的绝对路径即可复用缓存。脚本核对 LKL 摘要并离线检查 Cargo 依赖。
+用 `tools/source-bundle.sh /path/to/new-output v0.5.0` 可从已提交的版本生成对应源码包。设置 `LKL_ARCHIVE` 为本地源码归档的绝对路径即可复用缓存。脚本核对 LKL 摘要并离线检查 Cargo 依赖。
