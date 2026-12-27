@@ -1,0 +1,37 @@
+{
+  "atMountNs": 6389098799,
+  "beforePublicationNs": 1920459634,
+  "cleanUnmount": false,
+  "firstOccupied": 465,
+  "mode": "observation-only",
+  "needsReview": false,
+  "ranges": 904,
+  "scanNs": 603125,
+  "selected": [
+    {
+      "btrfsGiB": 128,
+      "nonempty": 0,
+      "validBytes": 0
+    },
+    {
+      "btrfsGiB": 255,
+      "nonempty": 0,
+      "validBytes": 0
+    },
+    {
+      "btrfsGiB": 256,
+      "nonempty": 0,
+      "validBytes": 0
+    },
+    {
+      "btrfsGiB": 257,
+      "nonempty": 0,
+      "validBytes": 0
+    },
+    {
+      "btrfsGiB": 512,
+      "nonempty": 216,
+      "validBytes": 452984832
+    }
+  ]
+}
