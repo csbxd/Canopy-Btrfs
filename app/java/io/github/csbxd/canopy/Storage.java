@@ -16,8 +16,8 @@ import org.json.JSONObject;
 
 /** Android IPC boundary. Business logic and every filesystem mutation live in Rust. */
 final class Storage {
-    static final int PRIVATE = 0, KERNEL = 1, SYSTEM = 2;
-    static final String[] NAME = {"应用私有卷", "内核实验卷", "系统 /data"};
+    static final int PRIVATE = 0, KERNEL = 1, SYSTEM = 2, POOL = 3, CONTROL = 4;
+    static final String[] NAME = {"应用私有卷", "内核实验卷", "系统 /data", "闪存 Btrfs 卷"};
     static final long MAX = 96L << 20;
     private final Context context;
     private final File image;
@@ -90,6 +90,9 @@ final class Storage {
         JSONArray msg = new JSONArray();
         if (target == -1 || target == -2) {
             builder = new ProcessBuilder(helper, target == -1 ? "probe" : "capacity");
+        } else if (target == POOL || target == CONTROL) {
+            builder = new ProcessBuilder("su", "-c", "exec /data/adb/modules/canopy_dual/controller request");
+            if (target == POOL) msg.put("pool");
         } else if (target == PRIVATE) {
             File parent = image.getParentFile();
             if (!parent.isDirectory() && !parent.mkdir()) throw new IOException("无法建立应用私有目录。");
@@ -121,7 +124,7 @@ final class Storage {
             deadline = timer.schedule(() -> {
                 expired.set(true);
                 p.destroyForcibly();
-            }, stream != null ? 1800 : scan ? 480 : 120, TimeUnit.SECONDS);
+            }, stream != null ? 1800 : target == CONTROL ? 3600 : scan ? 480 : 120, TimeUnit.SECONDS);
             IOException sendError = null;
             try (OutputStream to = process.getOutputStream()) {
                 if (target >= 0) {
@@ -185,6 +188,17 @@ final class Storage {
     }
     private static String explain(int code, String detail, int t) {
         String text = detail;
+        if (t == POOL || t == CONTROL) {
+            if (detail.contains("insufficient")) return "空闲空间不足，请先释放空间并检查快照。";
+            if (detail.contains("stale") || detail.contains("pending"))
+                return "边界或任务已变化。请重新核验本次启动结果，不要重复提交。";
+            if (detail.contains("boot image") || detail.contains("kernel"))
+                return "当前内核与登记镜像不符，已停止操作。";
+            if (detail.contains("battery")) return "请充电到 50% 以上，并等电池温度正常后再试。";
+            if (detail.contains("neverallow") || detail.contains("Permission denied")
+                    || detail.contains("not found") || detail.isEmpty())
+                return "无法连接双卷控制器。请确认模块已安装且 Canopy 已获 Root 授权。";
+        }
         if (detail.contains("Btrfs send") && (detail.contains("os error 22")
                 || detail.contains("os error 95") || detail.contains("os error 25")))
             text = "内核未接受此发送参数。使用 v2 时可选择兼容模式 v1 重试。";

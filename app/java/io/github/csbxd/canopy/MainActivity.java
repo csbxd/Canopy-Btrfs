@@ -48,6 +48,16 @@ public final class MainActivity extends Activity {
     private int dp(float d) {
         return Math.round(d * density);
     }
+    private int measuredPoolGiB() {
+        if (!Build.MODEL.equals("RMX3701") || !Build.DISPLAY.equals("RMX3701_16.0.5.1310(EX01)")) return 0;
+        try{
+            StatFs fs=new StatFs("/data");
+            long diff=245332751L-fs.getBlockCountLong()-512;
+            long k=diff >>> 18;
+            if (fs.getBlockSizeLong()==4096 && (diff & 262143L)==0 && k>=1 && k<=883)return (int)k;
+        }catch(Exception ignored){}
+        return 0;
+    }
     private boolean live() {
         return target == Storage.SYSTEM;
     }
@@ -131,6 +141,12 @@ public final class MainActivity extends Activity {
             });
         }
         setContentView(shell);
+        if (measuredPoolGiB()>0) {
+            tab=3;
+            target=Storage.POOL;
+            drawPage();
+            return;
+        }
         drawPage();
         operate("正在打开私有卷", Storage.PRIVATE, tab, () -> {
             device = storage.probe();
@@ -321,7 +337,7 @@ public final class MainActivity extends Activity {
                   + "请另"
                 + "外导出重要文件。\n\n透明压缩只应用于新建文件，实际效果随内容变化。区段占用按文件求和，可"
                   + "能"
-                + "重复计算共享区段。它不含元数据，也不等于删除快照能释放的空间。\n\nCanopy 0.5.0  ·  "
+                + "重复计算共享区段。它不含元数据，也不等于删除快照能释放的空间。\n\nCanopy 0.6.0  ·  "
                 + "GPL-2.0-only\ngithub.com/csbxd/Canopy-Btrfs");
     }
     private void drawPage() {
@@ -979,7 +995,7 @@ public final class MainActivity extends Activity {
                     if (value != 0) pair(volume, labels[i], String.valueOf(value), alert);
                 }
             }
-            add(volume, text("仅限此 Btrfs 镜像，不包含底层手机分区。未请求修复。", 12, muted, false), 10);
+            add(volume, text("仅检查当前 Btrfs 卷，不检查 Android 系统卷。未请求修复。", 12, muted, false), 10);
         }
         add(volume, button("校验卷 · Scrub", Art.CHECK, false, this::startScrub), 14);
     }
@@ -987,10 +1003,19 @@ public final class MainActivity extends Activity {
     private void devicePage() {
         heading("设备与存储卷",
                 Build.MANUFACTURER + "  " + Build.MODEL + "   ·   Android " + Build.VERSION.RELEASE);
+        int measured=measuredPoolGiB();
+        if (measured>0){
+            LinearLayout bound = panel(16);
+            rowTitle(bound,"闪存 Btrfs 卷 · "+measured+" GiB",Art.STACK);
+            add(bound,text("物理 userdata 的独立范围。Android 系统继续使用加密 F2FS。",13,muted,false),8);
+            add(bound,button(target==Storage.POOL && state!=null?"查看 Btrfs 卷":"连接 Btrfs 卷",Art.STACK,true,()->switchVolume(Storage.POOL)),12);
+            add(bound,button("调整容量与核验启动",Art.DEVICE,false,()->startActivity(new Intent(this,CapacityActivity.class))),8);
+            add(bound,text("本卷没有 Android 文件级加密。不要直接刷回旧内核或更新系统。",12,alert,false),9);
+        }
         LinearLayout env = panel(16);
         rowTitle(env, "设备环境", Art.DEVICE);
         String fs = device == null ? "unknown" : device.optString("fs", "unknown");
-        boolean verified = state != null && (target == Storage.KERNEL || target == Storage.SYSTEM);
+        boolean verified = state != null && (target == Storage.KERNEL || target == Storage.SYSTEM || target == Storage.POOL);
         boolean known = verified || (device != null && !device.isNull("btrfs")),
                 has = verified || (known && device.optBoolean("btrfs"));
         pair(env, "内核版本", System.getProperty("os.version", "—"), ink);
@@ -1006,7 +1031,7 @@ public final class MainActivity extends Activity {
             pair(env, "存储加密", name, ink);
         } catch (Exception ignored) {
         }
-        if (state != null && !live()) {
+        if (state != null && !live() && target!=Storage.POOL) {
             rule(env, 15);
             LinearLayout current = box(true);
             flex(current,
@@ -1018,11 +1043,13 @@ public final class MainActivity extends Activity {
             add(env, current, 7);
             if (target == Storage.KERNEL) pair(env, "内核卷连接", "已验证", accent);
         }
+        if(measured==0){
         LinearLayout plan = panel(14);
         rowTitle(plan, "双卷容量规划", Art.DEVICE);
         add(plan, text("预览 Android F2FS 与独立 Btrfs 的容量分配。仅保存草案，不改分区。", 13, muted, false), 9);
         add(plan, button("容量规划", Art.DEVICE, false,
                 () -> startActivity(new Intent(this, CapacityActivity.class))), 10);
+        }
         healthPanel();
         add(body, text("选择存储卷", 17, ink, true), 20);
         volumeCard(0, "无需 Root。使用内置 Linux 6.18 处理私有镜像，清除应用数据会删除此卷。", true);
@@ -1090,6 +1117,9 @@ public final class MainActivity extends Activity {
     }
     private void select(int index) {
         if (busy) return;
+        if(state==null && target==Storage.POOL && index!=3){
+            switchVolume(Storage.POOL);return;
+        }
         if (history()) {
             load(index, CURRENT);
             return;
@@ -1185,7 +1215,9 @@ public final class MainActivity extends Activity {
             enter.run();
             return;
         }
-        String desc = to == Storage.KERNEL
+        String desc = to == Storage.POOL
+                ? "将通过已授权的 Root 控制器确认本次启动、硬件边界与卷身份，再挂载独立 Btrfs 卷。仅处理此卷，不自动导入手机文件。"
+                : to == Storage.KERNEL
                 ? "将请求 Root 授权，打开现有的独立镜像，首次使用会创建 512 MiB 稀疏镜像。\n\n位置  "
                         + "/data/adb/canopy-btrfs/"
                         + "volume."

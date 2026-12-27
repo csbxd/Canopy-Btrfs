@@ -78,6 +78,55 @@ pub fn preview(block_size: u64, blocks: u64, free: u64, available: u64) -> Optio
     }))
 }
 
+/// Infer a possible split from F2FS size for the unprivileged UI. The
+/// controller must independently validate the active boot record and pool.
+pub fn device_preview(block_size: u64, blocks: u64, free: u64, available: u64) -> Option<Value> {
+    if blocks == STAT_BLOCKS {
+        return preview(block_size, blocks, free, available);
+    }
+    if block_size != BLOCK || free > blocks || available > free {
+        return None;
+    }
+    let loss = STAT_BLOCKS.checked_sub(blocks)?.checked_mul(BLOCK)?;
+    let active = loss.checked_sub(SECTION)? / GIB;
+    if active == 0
+        || active > u64::from(crate::extent_record::MAX_GIB)
+        || Layout::new(active)?.projected_f2fs() / BLOCK != blocks + 512
+    {
+        return None;
+    }
+    let now = available * BLOCK;
+    let rows = (0..=u64::from(crate::extent_record::MAX_GIB))
+        .map_while(Layout::new)
+        .map(|x| {
+            let left = if x.chunks <= active {
+                now + (active - x.chunks) * GIB
+            } else {
+                now.saturating_sub((x.chunks - active) * GIB + SIZE % SECTION)
+            };
+            (x.chunks, [x.f2fs_bytes(), left])
+        })
+        .take_while(|(k, row)| *k <= active || row[1] >= RESERVE)
+        .map(|(_, row)| row)
+        .collect::<Vec<_>>();
+    Some(
+        json!({"mode":"measured-prefix","profile":PROFILE,"activeGiB":active,"physicalBytes":SIZE,
+        "usedBytes":(blocks-free)*BLOCK,"availableBytes":now,"reserveBytes":RESERVE,
+        "tailBytes":TAIL,"stepBytes":GIB,"rows":rows}),
+    )
+}
+#[test]
+fn preview_detects_only_exact_prefixes() {
+    for k in [1u64, 64, 255, 256, 257, 883] {
+        let blocks = Layout::new(k).unwrap().projected_f2fs() / BLOCK - 512;
+        let x = device_preview(BLOCK, blocks, blocks, blocks).unwrap();
+        assert_eq!(x["activeGiB"], k);
+        assert_eq!(x["rows"][k as usize][1], blocks * BLOCK);
+        assert!(device_preview(BLOCK, blocks + 5, blocks, blocks).is_none());
+        let low = device_preview(BLOCK, blocks, 100, 0).unwrap();
+        assert_eq!(low["rows"].as_array().unwrap().len(), k as usize + 1);
+    }
+}
 #[cfg(test)]
 mod tests {
     use super::*;

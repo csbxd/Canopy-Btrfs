@@ -6,6 +6,12 @@ mod btrfs;
 mod capacity;
 #[cfg(all(feature = "guest", not(feature = "lkl"), not(feature = "embedded")))]
 mod continuity;
+#[cfg(all(
+    feature = "dual-controller",
+    target_os = "android",
+    not(any(feature = "lkl", feature = "embedded", feature = "guest"))
+))]
+mod dual;
 mod health;
 #[cfg(not(feature = "lkl"))]
 mod lab;
@@ -290,6 +296,14 @@ fn main() {
 
 fn dispatch() -> Result<Option<Value>> {
     let mut args: Vec<String> = std::env::args().skip(1).collect();
+    #[cfg(all(
+        feature = "dual-controller",
+        target_os = "android",
+        not(any(feature = "lkl", feature = "embedded", feature = "guest"))
+    ))]
+    if cfg!(feature = "dual-controller") {
+        return dual::command(&args.iter().map(String::as_str).collect::<Vec<_>>());
+    }
     #[cfg(feature = "local-recovery")]
     if cfg!(feature = "local-recovery") {
         return local_recovery::command(&args.iter().map(String::as_str).collect::<Vec<_>>())

@@ -13,6 +13,6 @@ pub fn read() -> io::Result<serde_json::Value> {
     if s.f_type != 0xf2f52010 {
         return Err(io::Error::other("expected F2FS /data"));
     }
-    canopy::split::preview(s.f_bsize, s.f_blocks, s.f_bfree, s.f_bavail)
+    canopy::split::device_preview(s.f_bsize, s.f_blocks, s.f_bfree, s.f_bavail)
         .ok_or_else(|| io::Error::other("unmatched F2FS capacity"))
 }

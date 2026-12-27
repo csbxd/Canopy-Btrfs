@@ -17,8 +17,8 @@ import java.util.concurrent.*;
 import org.json.*;
 
 /**
- * No volume selection, elevated privileges, input intents or storage actions.
- * The only user-editable state here is a local integer capacity draft.
+ * Enter without a volume or Root. A verified module, matching identity, fresh
+ * capacity check and an explicit confirmation are required for a handoff.
  */
 public final class CapacityActivity extends Activity {
     private static final long GIB = 1L << 30;
@@ -37,15 +37,19 @@ public final class CapacityActivity extends Activity {
     private Plan plan;
     private Dialog dialog;
     private AllocationBar bar;
+    private TextView applyButton, verifyButton;
 
     // The native helper supplies every row. The slider never computes a boundary.
     private static final class Plan {
         final long total, used, available, reserve;
         final long[] f2fs, remaining;
-        final int max;
+        final int max, active, min;
         Plan(JSONObject input) throws JSONException {
+            active = input.optInt("activeGiB", 0);
+            min = active > 0 ? 1 : 0;
             if (!Build.MODEL.equals("RMX3701") || !Build.DISPLAY.equals(input.getString("profile"))
-                    || !input.getString("mode").equals("preview-only") || input.getLong("stepBytes") != GIB)
+                    || !input.getString("mode").equals(active == 0 ? "preview-only" : "measured-prefix")
+                    || input.getLong("stepBytes") != GIB)
                 throw new JSONException("unmatched profile");
             total = input.getLong("physicalBytes");
             used = input.getLong("usedBytes");
@@ -54,8 +58,8 @@ public final class CapacityActivity extends Activity {
             long tail = input.getLong("tailBytes");
             JSONArray rows = input.getJSONArray("rows");
             max = rows.length() - 1;
-            if (max < 0 || max > 1024 || total <= 0 || used < 0 || available < 0 || used > total - available
-                    || reserve <= 0 || tail < 0 || tail >= GIB)
+            if (active < 0 || active > max || max < 0 || max > 1024 || total <= 0 || used < 0
+                    || available < 0 || used > total - available || reserve <= 0 || tail < 0 || tail >= GIB)
                 throw new JSONException("unusable statistics");
             f2fs = new long[max + 1];
             remaining = new long[max + 1];
@@ -64,8 +68,9 @@ public final class CapacityActivity extends Activity {
                 f2fs[i] = row.getLong(0);
                 remaining[i] = row.getLong(1);
                 if (f2fs[i] != total - i * GIB - (i == 0 ? 0 : tail) || f2fs[i] < used
-                        || (i == 0 ? remaining[i] != available
-                                   : remaining[i] < reserve || remaining[i] >= remaining[i - 1]))
+                        || (i == active && remaining[i] != available)
+                        || (i > active && remaining[i] < reserve)
+                        || (i > 0 && remaining[i] >= remaining[i - 1]))
                     throw new JSONException("invalid preview");
             }
         }
@@ -153,10 +158,12 @@ public final class CapacityActivity extends Activity {
                         return;
                     plan = current;
                     saved = next;
-                    selected = reset && success ? 0 : requested < 0 ? saved : requested;
-                    stale = selected > plan.max || selected < 0;
+                    selected = reset && success ? plan.active
+                            : requested < 0     ? (saved > 0 ? saved : plan.active)
+                                                : requested;
+                    stale = selected > plan.max || selected < plan.min;
                     if (stale)
-                        selected = 0;
+                        selected = plan.active;
                     busy = false;
                     layout();
                     if (!success) {
@@ -195,7 +202,7 @@ public final class CapacityActivity extends Activity {
         back.setPadding(0, 0, dp(14), 0);
         top.addView(back);
         flex(top, new View(this), 0);
-        TextView badge = label("仅预览", 12, green, true);
+        TextView badge = label(plan != null && plan.active > 0 ? "双卷模式" : "仅预览", 12, green, true);
         badge.setBackground(round(soft, 10));
         badge.setPadding(dp(12), dp(5), dp(12), dp(5));
         top.addView(badge);
@@ -206,6 +213,12 @@ public final class CapacityActivity extends Activity {
     private void layout() {
         header();
         add(page, label("RMX3701    /    userdata    ·    " + gib(plan.total), 13, sub, false), 5);
+        if (plan.active > 0)
+            add(page,
+                    label("当前分配   Btrfs " + plan.active + " GiB    ·    F2FS "
+                                    + gib(plan.f2fs[plan.active]),
+                            13, green, true),
+                    8);
         LinearLayout card = card();
         LinearLayout names = stack(true);
         flex(names, label("Btrfs", 14, blue, true), 0);
@@ -228,6 +241,7 @@ public final class CapacityActivity extends Activity {
         slider = new SeekBar(this);
         slider.setContentDescription("Btrfs 草案容量，单位 GiB");
         slider.setMax(plan.max);
+        slider.setMin(plan.min);
         slider.setKeyProgressIncrement(1);
         slider.setThumbTintList(ColorStateList.valueOf(blue));
         slider.setProgressTintList(ColorStateList.valueOf(blue));
@@ -246,7 +260,7 @@ public final class CapacityActivity extends Activity {
         });
         add(card, slider, 0);
         LinearLayout ends = stack(true);
-        flex(ends, label("0 GiB", 12, sub, false), 0);
+        flex(ends, label(plan.min + " GiB", 12, sub, false), 0);
         flex(ends, right("上限估算  " + plan.max + " GiB", 12, sub, false), 0);
         add(card, ends, 0);
         LinearLayout controls = stack(true);
@@ -291,18 +305,36 @@ public final class CapacityActivity extends Activity {
         status.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
         add(card, status, 10);
 
+        applyButton = null;
+        verifyButton = null;
+        if (plan.active > 0) {
+            applyButton = button("核对容量并调整", () -> readController(true));
+            paint(applyButton, green, onGreen);
+            applyButton.setFilterTouchesWhenObscured(true);
+            add(card, applyButton, 12);
+        }
         LinearLayout facts = card();
         add(facts, label("手机现状", 16, ink, true), 0);
-        add(facts, label("系统 /data 使用 F2FS，尚未划出 Btrfs。", 13, sub, false), 8);
-        add(facts, label("已用 " + gib(plan.used) + "   ·   可用 " + gib(plan.available), 13, ink, true),
-                5);
-        add(facts, label("这份草案只存在本机。保存后不会分区、迁移文件或重启。", 13, sub, false), 10);
+        if (plan.active > 0) {
+            add(facts,
+                    label("Android /data 继续使用 F2FS。独立 Btrfs "
+                          + "卷只能在配套内核上使用。请勿直接更新系统或刷回原厂内核。",
+                            13, warn, true),
+                    8);
+            verifyButton = button("核对本次启动和可用空间", () -> readController(false));
+            add(facts, verifyButton, 10);
+        } else
+            add(facts, label("系统 /data 使用 F2FS，尚未划出 Btrfs。", 13, sub, false), 8);
+        add(facts,
+                label("F2FS 已用 " + gib(plan.used) + "   ·   可用 " + gib(plan.available), 13, ink, true),
+                8);
+        add(facts, label("保存草案只记住数字，不会分区、迁移文件或重启。", 13, sub, false), 10);
         add(facts, button("怎样保留两边的数据？", this::explain), 12);
         render();
     }
 
     private void choose(int n) {
-        if (busy || plan == null || n < 0 || n > plan.max)
+        if (busy || plan == null || n < plan.min || n > plan.max)
             return;
         stale = false;
         selected = n;
@@ -322,7 +354,11 @@ public final class CapacityActivity extends Activity {
         enable(slider, plan.max > 0);
         enable(edit, plan.max > 0);
         enable(more, selected < plan.max);
-        enable(less, selected > 0);
+        enable(less, selected > plan.min);
+        if (verifyButton != null)
+            enable(verifyButton, true);
+        if (applyButton != null)
+            enable(applyButton, selected != plan.active && !stale);
         for (int i = 0; i < stops.length; i++) {
             boolean active = selected == stops[i];
             if (presets[i].getTag() == null || presets[i].isSelected() != active) {
@@ -334,7 +370,7 @@ public final class CapacityActivity extends Activity {
         }
         remain.setText("Android 预计可用  " + gib(plan.remaining[selected]));
         enable(save, selected > 0 && selected != saved);
-        enable(clear, saved != 0 || selected != 0 || stale);
+        enable(clear, saved != 0 || selected != plan.active || stale);
         clear.setText(saved != 0 ? "清除草案" : "重置");
         save.setText(saved > 0 && saved == selected ? "已保存" : "保存草案");
         if (saved > 0 && saved == selected)
@@ -347,6 +383,8 @@ public final class CapacityActivity extends Activity {
             status.setText("原容量超出当前范围，未自动修改草案。请重新选择后保存或清除。");
         else if (plan.max == 0)
             status.setText("当前可用空间不足，已停用分配。");
+        else if (plan.active > 0 && selected == plan.active)
+            status.setText("当前容量。拖动滑块预览，两卷核验通过后再确认。");
         else if (saved > 0 && saved == selected)
             status.setText("已保存到本机。实际分区未变化。");
         else if (saved > 0)
@@ -358,6 +396,13 @@ public final class CapacityActivity extends Activity {
     }
 
     private void explain() {
+        if (plan != null && plan.active > 0) {
+            showMessage("调整和恢复",
+                    "先缩小交出空间的文件系统，复核真实尺寸，再记录新的边界。重启时内核选择两个不重叠的设备"
+                    + "范围。机内控制器核对原有卷身份后才完成扩容。\n\n缩容可能耗时，空间不足、更新进行中、"
+                    + "设备记录不一致时会停止。请另行备份重要数据。");
+            return;
+        }
         dialog = new AlertDialog.Builder(this)
                          .setTitle("双卷如何调整")
                          .setMessage("设想在同一块闪存上划出两个独立范围。Android 继续使用 F2FS，Btrfs "
@@ -371,6 +416,118 @@ public final class CapacityActivity extends Activity {
                          .show();
     }
 
+    private void readController(boolean adjust) {
+        if (busy || plan == null || plan.active == 0)
+            return;
+        final int was = plan.active, n = selected;
+        busy = true;
+        render();
+        status.setText("正在核对引导记录和两个卷…");
+        IO.execute(() -> {
+            Storage s = new Storage(this);
+            try {
+                JSONObject receipt = s.doOp(Storage.CONTROL, "capacity-check");
+                if (!"ready".equals(receipt.optString("status")) || receipt.getInt("active") != was
+                        || receipt.getInt("checkpointPairs") != 2
+                        || receipt.getInt("verifiedRecords") != 256)
+                    throw new Exception("启动记录不完整，不能调整。");
+                long sequence = receipt.getLong("sequence");
+                long free = receipt.getLong("btrfsAvailableBytes");
+                long room = receipt.getLong("androidAvailableBytes");
+                if (adjust && n < was && free < (was - n + 1L) * GIB)
+                    throw new Exception("Btrfs 剩余空间不足以缩到目标值并留出 1 GiB。请先检查文件和快照。");
+                if (adjust && n > was && room < (n - was) * GIB + plan.reserve + (2L << 20))
+                    throw new Exception("Android 的实时可用空间不足。请刷新后重选目标。");
+                String summary = "本次启动已核验两份 F2FS 检查点和 256 条 Btrfs 记录。\n\nBtrfs 可用 "
+                        + gib(free) + "\nAndroid 可用 " + gib(room) + "\n边界版本 " + sequence;
+                runOnUiThread(() -> {
+                    if (isDestroyed() || isFinishing())
+                        return;
+                    busy = false;
+                    render();
+                    if (adjust && n != was && selected == n && plan.active == was)
+                        confirmAdjustment(was, n, sequence);
+                    else
+                        showMessage("启动核验完成", summary);
+                });
+            } catch (Exception e) {
+                failed(e);
+            } finally {
+                s.close();
+            }
+        });
+    }
+
+    private void confirmAdjustment(int was, int n, long sequence) {
+        String details = "Btrfs    " + was + " → " + n + " GiB\nF2FS    " + gib(plan.f2fs[was]) + " → "
+                + gib(plan.f2fs[n]) + "\n\n将先缩小 " + (n > was ? "F2FS" : "Btrfs")
+                + "，写入容量边界并重启一次。请接通电源，提前备份两侧数据，期间不要强制重启。"
+                + ("\n\n此布局依赖专用内核。原厂 Recovery、OTA 或更换内核可能导致数据丢失。独立卷不继承 "
+                   + "Android 文件级加密。");
+        AlertDialog d =
+                new AlertDialog.Builder(this)
+                        .setTitle("确认调整容量并重启？")
+                        .setMessage(details)
+                        .setNegativeButton("取消", null)
+                        .setPositiveButton("调整并重启", (which, button) -> submit(was, n, sequence))
+                        .create();
+        dialog = d;
+        d.show();
+        d.getButton(AlertDialog.BUTTON_POSITIVE).setFilterTouchesWhenObscured(true);
+    }
+
+    private void submit(int old, int n, long sequence) {
+        if (busy || plan == null || old != plan.active || n != selected || n == old || n <= 0
+                || n > plan.max)
+            return;
+        busy = true;
+        render();
+        status.setText("正在调整容量。请保持供电，等待自动重启。");
+        IO.execute(() -> {
+            Storage s = new Storage(this);
+            try {
+                JSONObject result = s.doOp(Storage.CONTROL, "capacity-apply", String.valueOf(old),
+                        String.valueOf(sequence), String.valueOf(n));
+                if (!result.optString("status").equals("reboot-required"))
+                    throw new Exception("没有收到已提交的边界记录，请核对卷状态。");
+                getSharedPreferences(PREFS, MODE_PRIVATE).edit().remove(KEY).commit();
+                s.doOp(Storage.CONTROL, "capacity-reboot", String.valueOf(result.getLong("sequence")));
+                runOnUiThread(() -> {
+                    if (!isDestroyed() && !isFinishing())
+                        status.setText("已提交，正在等待系统重启。");
+                });
+            } catch (Exception e) {
+                failed(e);
+            } finally {
+                s.close();
+            }
+        });
+    }
+    private void failed(Exception e) {
+        runOnUiThread(() -> {
+            if (isDestroyed() || isFinishing())
+                return;
+            busy = false;
+            render();
+            String detail = e.getMessage();
+            if (detail == null || detail.isEmpty())
+                detail = "未收到控制器响应。";
+            status.setTextColor(warn);
+            status.setText("请检查卷状态，避免重复提交。");
+            showMessage("需要检查",
+                    detail
+                            + ("\n\n如果已经提交边界并提示等待重启，请正常重启手机后重新核验。不要进入原厂 "
+                               + "Recovery。"));
+        });
+    }
+    private void showMessage(String title, String body) {
+        dialog = new AlertDialog.Builder(this)
+                         .setTitle(title)
+                         .setMessage(body)
+                         .setPositiveButton("知道了", null)
+                         .show();
+    }
+
     private void input() {
         if (busy || plan == null)
             return;
@@ -378,7 +535,7 @@ public final class CapacityActivity extends Activity {
         field.setContentDescription("Btrfs 容量整数");
         field.setInputType(InputType.TYPE_CLASS_NUMBER);
         field.setImeOptions(EditorInfo.IME_ACTION_DONE);
-        field.setHint("0 – " + plan.max);
+        field.setHint(plan.min + " – " + plan.max);
         field.setText(String.valueOf(selected));
         field.selectAll();
         FrameLayout inset = new FrameLayout(this);
@@ -386,7 +543,7 @@ public final class CapacityActivity extends Activity {
         inset.addView(field);
         AlertDialog d = new AlertDialog.Builder(this)
                                 .setTitle("Btrfs 容量（GiB）")
-                                .setMessage("可输入 0 到 " + plan.max + " 的整数")
+                                .setMessage("可输入 " + plan.min + " 到 " + plan.max + " 的整数")
                                 .setView(inset)
                                 .setNegativeButton("取消", null)
                                 .setPositiveButton("预览", null)
@@ -403,8 +560,8 @@ public final class CapacityActivity extends Activity {
                     d.dismiss();
                     return;
                 }
-                if (n < 0 || n > plan.max) {
-                    field.setError("请输入 0 到 " + plan.max + " 的整数");
+                if (n < plan.min || n > plan.max) {
+                    field.setError("请输入 " + plan.min + " 到 " + plan.max + " 的整数");
                     return;
                 }
                 choose(n);
