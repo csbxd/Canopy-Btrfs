@@ -191,7 +191,17 @@ pub fn stage(expected: u32, seq: u64, to: u32, initial: bool) -> Result<Value> {
     let b = current
         .successor(to)
         .ok_or_else(|| bad("invalid capacity"))?;
+    if to > p.k {
+        let required = u64::from(to - p.k) * GIB + RESERVE + SIZE % canopy::split::SECTION;
+        require(p.free >= required, "insufficient Android reserve")?;
+    }
     pool::mounted(&mut state, false, |v| {
+        if to < p.k {
+            require(
+                v.top.space()?.available >= (u64::from(p.k - to) + 1) * GIB,
+                "insufficient space to relocate Btrfs data",
+            )?;
+        }
         let health = v.top.health()?;
         require(
             health["deviceErrors"]
@@ -201,5 +211,64 @@ pub fn stage(expected: u32, seq: u64, to: u32, initial: bool) -> Result<Value> {
         )?;
         v.top.sync_fs()
     })?;
-    before_reboot(&p, b, string(&state, "uuid")?)
+    let result = before_reboot(&p, b, string(&state, "uuid")?);
+    if result.is_err() {
+        let _ = cancel_unstarted(&p);
+    }
+    result
+}
+
+/// Only discard an interrupted *preparation*. Never use this path for a
+/// partially published record or for a donor that has changed size.
+pub fn cancel_unstarted(p: &profile::Profile) -> Result<bool> {
+    if p.k == 0 || !Path::new(TXN).try_exists()? {
+        return Ok(false);
+    }
+    let attempted = load(TXN)?;
+    if attempted["phase"] != "prepared"
+        || attempted["old"] != p.k
+        || p.seq.checked_add(1).is_none_or(|s| attempted["seq"] != s)
+    {
+        return Ok(false);
+    }
+    let mut state = load(READY)?;
+    binding(&state, p)?;
+    require(
+        state["phase"] == "ready" && state["uuid"] == attempted["uuid"],
+        "unmatched preparation",
+    )?;
+    let before = Boundary {
+        sequence: p.seq,
+        previous: p.prev,
+        active: p.k,
+    };
+    let planned = attempted["target"]
+        .as_u64()
+        .and_then(|n| u32::try_from(n).ok())
+        .and_then(|n| before.successor(n))
+        .ok_or_else(|| bad("unknown requested layout"))?;
+    let Vote::Selected(live, unanimous) = read_vote(p.k)? else {
+        return Ok(false);
+    };
+    require(live == before && unanimous, "ambiguous handoff")?;
+    profile::confirm_size(&p.dm, p.k, true)?;
+    let front = profile::stats()?.0 * BLOCK;
+    let back = pool::mounted(&mut state, false, |v| {
+        let health = v.top.health()?;
+        require(
+            health["deviceErrors"]
+                .as_object()
+                .is_some_and(|h| h.len() == 5 && h.values().all(|n| n == 0)),
+            "review device errors",
+        )?;
+        Ok(v.top.space()?.total)
+    })?;
+    require(
+        canopy::extent_record::untouched(live, planned, front, back, unanimous),
+        "donor was modified, retaining state",
+    )?;
+    // Atomic rename retains the original intent for diagnosis.
+    fs::rename(TXN, format!("{BASE}/cancelled.json"))?;
+    File::open(BASE)?.sync_all()?;
+    Ok(true)
 }

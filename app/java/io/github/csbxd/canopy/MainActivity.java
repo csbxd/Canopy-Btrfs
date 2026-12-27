@@ -145,6 +145,17 @@ public final class MainActivity extends Activity {
             tab=3;
             target=Storage.POOL;
             drawPage();
+            io.execute(() -> {
+                JSONObject probe=storage.probe();
+                try {
+                    if (storage.capacity().optInt("activeGiB") > 0) probe.put("fs","f2fs");
+                } catch (Exception ignored) {}
+                ui.post(() -> {
+                    if (closed || isFinishing()) return;
+                    device=probe;
+                    if(tab==3 && state==null && !busy) drawPage();
+                });
+            });
             return;
         }
         drawPage();
@@ -337,7 +348,7 @@ public final class MainActivity extends Activity {
                   + "请另"
                 + "外导出重要文件。\n\n透明压缩只应用于新建文件，实际效果随内容变化。区段占用按文件求和，可"
                   + "能"
-                + "重复计算共享区段。它不含元数据，也不等于删除快照能释放的空间。\n\nCanopy 0.6.0  ·  "
+                + "重复计算共享区段。它不含元数据，也不等于删除快照能释放的空间。\n\nCanopy 0.6.1  ·  "
                 + "GPL-2.0-only\ngithub.com/csbxd/Canopy-Btrfs");
     }
     private void drawPage() {
@@ -388,8 +399,8 @@ public final class MainActivity extends Activity {
         else if (state == null) {
             if (error == null) {
                 LinearLayout b = panel(12);
-                add(b, text("正在打开 Btrfs 私有卷", 17, ink, true), 0);
-                add(b, text("首次打开会建立一个 512 MiB 稀疏镜像，按实际写入占用空间。", 14, muted, false),
+                add(b, text(target==Storage.POOL ? "正在连接闪存 Btrfs 卷" : "正在打开 Btrfs 私有卷", 17, ink, true), 0);
+                if(target!=Storage.POOL)add(b, text("首次打开会建立一个 512 MiB 稀疏镜像，按实际写入占用空间。", 14, muted, false),
                         9);
             }
         } else if (tab == 0)
@@ -1043,12 +1054,12 @@ public final class MainActivity extends Activity {
             add(env, current, 7);
             if (target == Storage.KERNEL) pair(env, "内核卷连接", "已验证", accent);
         }
-        if(measured==0){
-        LinearLayout plan = panel(14);
-        rowTitle(plan, "双卷容量规划", Art.DEVICE);
-        add(plan, text("预览 Android F2FS 与独立 Btrfs 的容量分配。仅保存草案，不改分区。", 13, muted, false), 9);
-        add(plan, button("容量规划", Art.DEVICE, false,
-                () -> startActivity(new Intent(this, CapacityActivity.class))), 10);
+        if (measured == 0) {
+            LinearLayout plan = panel(14);
+            rowTitle(plan, "双卷容量规划", Art.DEVICE);
+            add(plan, text("预览 Android F2FS 与独立 Btrfs 的容量分配。仅保存草案，不改分区。", 13, muted, false), 9);
+            add(plan, button("容量规划", Art.DEVICE, false,
+                    () -> startActivity(new Intent(this, CapacityActivity.class))), 10);
         }
         healthPanel();
         add(body, text("选择存储卷", 17, ink, true), 20);
@@ -1129,6 +1140,7 @@ public final class MainActivity extends Activity {
         drawPage();
     }
     private void refresh() {
+        if(state==null && target==Storage.POOL) {switchVolume(Storage.POOL);return;}
         int t = target;
         String v = error != null && history() ? CURRENT : view;
         if (error == null && history() && state != null && state.optJSONObject("comparison") != null) {

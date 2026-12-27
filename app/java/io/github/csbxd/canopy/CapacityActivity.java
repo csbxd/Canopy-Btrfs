@@ -318,7 +318,7 @@ public final class CapacityActivity extends Activity {
         if (plan.active > 0) {
             add(facts,
                     label("Android /data 继续使用 F2FS。独立 Btrfs "
-                          + "卷只能在配套内核上使用。请勿直接更新系统或刷回原厂内核。",
+                                    + "卷只能在配套内核上使用。请勿直接更新系统或刷回原厂内核。",
                             13, warn, true),
                     8);
             verifyButton = button("核对本次启动和可用空间", () -> readController(false));
@@ -389,6 +389,8 @@ public final class CapacityActivity extends Activity {
             status.setText("已保存到本机。实际分区未变化。");
         else if (saved > 0)
             status.setText("已保存 " + saved + " GiB，当前调整尚未保存。");
+        else if (plan.active > 0)
+            status.setText("正在预览。核对通过后需再次确认才会调整并重启。");
         else if (selected == 0)
             status.setText("保持现状。拖动滑块或点选容量，单位为 GiB。");
         else
@@ -399,8 +401,9 @@ public final class CapacityActivity extends Activity {
         if (plan != null && plan.active > 0) {
             showMessage("调整和恢复",
                     "先缩小交出空间的文件系统，复核真实尺寸，再记录新的边界。重启时内核选择两个不重叠的设备"
-                    + "范围。机内控制器核对原有卷身份后才完成扩容。\n\n缩容可能耗时，空间不足、更新进行中、"
-                    + "设备记录不一致时会停止。请另行备份重要数据。");
+                            + "范围。机内控制器核对原有卷身份后才完成扩容。\n\n缩容可能耗时，空间不足、更新"
+                              + "进行中、"
+                            + "设备记录不一致时会停止。请另行备份重要数据。");
             return;
         }
         dialog = new AlertDialog.Builder(this)
@@ -409,9 +412,8 @@ public final class CapacityActivity extends Activity {
                                  + "直接使用另一段闪存。\n\n"
                                  + "调大一侧时，先把另一侧的数据移出待释放范围。核对两边的文件系统和边界后"
                                  + "再扩容。快照占用或无法搬动的数据都可能阻止缩容。\n\n"
-                                 + "目标是在一次重启期间完成维护。当前 ROM "
-                                 + "还缺挂载前的分配与中断恢复流程，本版不能执行。新卷也不会自动继承 "
-                                 + "Android 的数据保护或存放现有应用。")
+                                 + "只有已部署并通过机内核验的设备才能调整容量。这里仅提供预览。"
+                                 + "独立卷不会自动继承 Android 的数据保护或存放现有应用。")
                          .setPositiveButton("知道了", null)
                          .show();
     }
@@ -438,8 +440,17 @@ public final class CapacityActivity extends Activity {
                     throw new Exception("Btrfs 剩余空间不足以缩到目标值并留出 1 GiB。请先检查文件和快照。");
                 if (adjust && n > was && room < (n - was) * GIB + plan.reserve + (2L << 20))
                     throw new Exception("Android 的实时可用空间不足。请刷新后重选目标。");
-                String summary = "本次启动已核验两份 F2FS 检查点和 256 条 Btrfs 记录。\n\nBtrfs 可用 "
-                        + gib(free) + "\nAndroid 可用 " + gib(room) + "\n边界版本 " + sequence;
+                String action = receipt.optString("action");
+                String operation = "f2fs-grown".equals(action) ? "F2FS 已扩容"
+                        : "btrfs-grown".equals(action)         ? "Btrfs 已扩容"
+                        : "initialized".equals(action)         ? "首次创建完成"
+                        : "cancelled-untouched".equals(action) ? "已撤销未执行的变更"
+                                                                 : "已重新挂载并核验";
+                String summary = operation + "，开机后 "
+                        + String.format(Locale.ROOT, "%.2f", receipt.getLong("uptimeMs") / 1000.0)
+                        + " 秒完成。\n两份 F2FS 检查点有效，256 条 Btrfs 记录读回一致。"
+                        + "\n\nBtrfs 可用 " + gib(free) + "\nAndroid 可用 " + gib(room) + "\n边界版本 "
+                        + sequence;
                 runOnUiThread(() -> {
                     if (isDestroyed() || isFinishing())
                         return;
@@ -463,7 +474,7 @@ public final class CapacityActivity extends Activity {
                 + gib(plan.f2fs[n]) + "\n\n将先缩小 " + (n > was ? "F2FS" : "Btrfs")
                 + "，写入容量边界并重启一次。请接通电源，提前备份两侧数据，期间不要强制重启。"
                 + ("\n\n此布局依赖专用内核。原厂 Recovery、OTA 或更换内核可能导致数据丢失。独立卷不继承 "
-                   + "Android 文件级加密。");
+                        + "Android 文件级加密。");
         AlertDialog d =
                 new AlertDialog.Builder(this)
                         .setTitle("确认调整容量并重启？")
@@ -517,7 +528,7 @@ public final class CapacityActivity extends Activity {
             showMessage("需要检查",
                     detail
                             + ("\n\n如果已经提交边界并提示等待重启，请正常重启手机后重新核验。不要进入原厂 "
-                               + "Recovery。"));
+                                    + "Recovery。"));
         });
     }
     private void showMessage(String title, String body) {

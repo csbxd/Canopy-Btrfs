@@ -157,3 +157,42 @@ mod tests {
         }
     }
 }
+
+/// Only an untouched, strictly next-generation request can be discarded
+/// automatically. The caller must prove both identities, current checkpoint
+/// budgets and actual device sizes, independent of stored intentions.
+pub fn untouched(
+    active: Boundary,
+    intended: Boundary,
+    observed_front: u64,
+    observed_back: u64,
+    unanimous: bool,
+) -> bool {
+    if !unanimous
+        || active.encode().is_none()
+        || active.active == intended.active
+        || active.successor(intended.active) != Some(intended)
+    {
+        return false;
+    }
+    let current = Layout::new(active.active.into()).unwrap();
+    current.projected_f2fs() == observed_front && current.btrfs_bytes() == observed_back
+}
+
+#[test]
+fn stale_preparations_never_authorize_reclamation_after_any_size_change() {
+    let now = Boundary::first();
+    let original = Layout::new(256).unwrap();
+    let f = original.projected_f2fs();
+    let b = original.btrfs_bytes();
+    for n in [1, 128, 255, 257, 512, 883] {
+        let intent = now.successor(n).unwrap();
+        let other = Layout::new(n.into()).unwrap();
+        assert!(untouched(now, intent, f, b, true));
+        assert!(!untouched(now, intent, f, b, false));
+        assert!(!untouched(now, intent, other.projected_f2fs(), b, true));
+        assert!(!untouched(now, intent, f, other.btrfs_bytes(), true));
+        assert!(!untouched(now, intent.successor(256).unwrap(), f, b, true));
+        assert!(!untouched(now, intent, f - 4096, b, true));
+    }
+}

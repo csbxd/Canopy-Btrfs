@@ -128,6 +128,7 @@ fn boot() -> Result<Value> {
         )?;
         return Ok(json!({"status":"not-deployed"}));
     }
+    let cancelled = transaction::cancel_unstarted(&p)?;
     let pending = Path::new(TXN).try_exists()?;
     let mut v = if pending { load(TXN)? } else { ready(&p)? };
     binding(&v, &p)?;
@@ -157,7 +158,9 @@ fn boot() -> Result<Value> {
     )?;
     // Always exercise a second open before recording the handoff.
     pool::mounted(&mut v, false, |vol| vol.top.sync_fs())?;
-    let action = if pending {
+    let action = if cancelled {
+        "cancelled-untouched"
+    } else if pending {
         if p.prev == 0 {
             "initialized"
         } else if p.prev < p.k {
