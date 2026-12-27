@@ -1,0 +1,12 @@
+{
+  "damagedStopped": true,
+  "kind": "paired-virtual-ufs",
+  "mixedStopped": true,
+  "offlineResizeTool": false,
+  "retainedBoth": true,
+  "steps": [
+    256,
+    255,
+    256
+  ]
+}

@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! PID 1 in a dedicated QEMU initrd only. A fresh in-RAM sparse regular file
 //! and an auto-clearing loop device are the only possible filesystem inputs.
+#[path = "split/paired.rs"]
+mod paired;
 use canopy::split::{BLOCK, Layout, SECTION, SIZE, STAT_BLOCKS};
 use serde_json::{Value, json};
 use std::{
@@ -260,6 +262,9 @@ fn trial() -> Result<Value> {
             && !Path::new("/sys/class/block/sda").exists(),
         "virtual guest only",
     )?;
+    if Path::new("/lab/paired").is_file() {
+        return paired::run();
+    }
     let image = prepare()?;
     let dev = attach(&image, SIZE)?;
     check(read_sb(&dev)? == SIZE / BLOCK, "unexpected geometry")?;

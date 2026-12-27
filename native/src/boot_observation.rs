@@ -24,15 +24,42 @@ pub fn parse(raw: &str) -> Option<Value> {
     }
     let mut lines = raw.lines();
     let mut header = lines.next()?.split_ascii_whitespace();
-    if header.next()? != "canopy-observe-v1" {
-        return None;
-    }
+    let deployment = match header.next()? {
+        "canopy-observe-v1" => false,
+        "canopy-dual-v1" => true,
+        _ => return None,
+    };
     let ts = num(header.next()?)?;
     let mount = num(header.next()?)?;
     let elapsed = num(header.next()?)?;
     let flags = num(header.next()?)?;
     let valid = num(header.next()?)?;
     let remaining = num(header.next()?)?;
+    let (seq, old, active, complete) = if deployment {
+        let seq = num(header.next()?)?;
+        let previous = u32::try_from(num(header.next()?)?).ok()?;
+        let active = u32::try_from(num(header.next()?)?).ok()?;
+        let full = num(header.next()?)?;
+        if full > 1 || (seq == 0 && (previous != 0 || active != 0 || full != 0)) {
+            return None;
+        }
+        if seq > 0 {
+            crate::extent_record::Boundary {
+                sequence: seq,
+                previous,
+                active,
+            }
+            .encode()?;
+        }
+        (seq, previous, active, full == 1)
+    } else {
+        (0, 0, 0, false)
+    };
+    let lost = if active > 0 {
+        u64::from(active) * 512 + 1
+    } else {
+        0
+    };
     if header.next().is_some()
         || ts == 0
         || mount <= ts
@@ -40,7 +67,7 @@ pub fn parse(raw: &str) -> Option<Value> {
         || elapsed > 10_000_000_000
         || flags > u32::MAX as u64
         || valid == 0
-        || valid.checked_add(remaining)? >= MAIN * 512
+        || valid.checked_add(remaining)? >= (MAIN - lost) * 512
     {
         return None;
     }
@@ -54,7 +81,7 @@ pub fn parse(raw: &str) -> Option<Value> {
         let used = num(f.next()?)?;
         let blocks = num(f.next()?)?;
         let plan = Layout::new(n as u64)?;
-        let segments = (SIZE - plan.projected_f2fs()) / SECTION;
+        let segments = ((SIZE - plan.projected_f2fs()) / SECTION).saturating_sub(lost);
         let more = used.checked_sub(prev_used)?;
         let diff = blocks.checked_sub(prev_blocks)?;
         if f.next().is_some()
@@ -71,9 +98,12 @@ pub fn parse(raw: &str) -> Option<Value> {
     if lines.next().is_some() {
         return None;
     }
-    Some(json!({"kind":"observation-only","step":GIB,"ufsNs":ts,
+    Some(
+        json!({"kind":if deployment{"split-capable"}else{"observation-only"},
+        "sequence":seq,"previous":old,"active":active,"unanimous":complete,"budget":valid+remaining,"step":GIB,"ufsNs":ts,
         "mountNs":mount,"scanNs":elapsed,"cleanUnmount":flags&1!=0,
-        "needsReview":flags&FLAGS_ERROR!=0,"flags":flags,"rows":rows}))
+        "needsReview":flags&FLAGS_ERROR!=0,"flags":flags,"rows":rows}),
+    )
 }
 
 pub fn read() -> std::io::Result<Value> {
@@ -110,4 +140,18 @@ fn reject_out_of_order_excess_and_incomplete_counts() {
     ] {
         assert!(parse(&bad).is_none());
     }
+}
+
+#[test]
+fn split_boot_counters_exclude_sections_no_longer_in_f2fs() {
+    let mut s = "canopy-dual-v1 10 20 1 64 1000 100000000 2 256 255 1\n".to_owned();
+    for i in 0..=LAST {
+        let n = usize::from(i > 255);
+        s.push_str(&format!("{i} {n} {n}\n"));
+    }
+    let row = parse(&s).unwrap();
+    assert_eq!(row["rows"][256][0], 1);
+    assert_eq!(row["active"], 255);
+    assert!(parse(&s.replace("255 0 0\n", "255 1 1\n")).is_none());
+    assert!(parse(&s.replace("256 255 1", "256 255 2")).is_none());
 }

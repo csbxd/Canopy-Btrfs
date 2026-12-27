@@ -2,6 +2,7 @@
 # SPDX-License-Identifier: GPL-2.0-only
 # New sparse regular file in a fresh private directory. No phone inputs.
 set -euo pipefail
+here=$(realpath "$(dirname "$0")")
 gen=$(realpath "${1:?gen_init_cpio}")
 guest=$(realpath "${2:?ARM64 static dual_lab}")
 out=$(realpath -m "${3:?new output.cpio.gz}")
@@ -56,6 +57,20 @@ dir /data 0700 0 0
 file /init init 0755 0 0
 file /lab/canopy-synthetic-only blocks 0400 0 0
 LIST
+if [[ "${CANOPY_PAIRED:-0}" = 1 ]];then
+  if [[ -n "${CANOPY_MKFS_RUNTIME:-}" ]];then
+    echo 'dir /local 0700 0 0' >>manifest
+    for n in ld.so mkfs.btrfs libuuid.so.1 libblkid.so.1 libudev.so.1 libz.so.1 liblzo2.so.2 libzstd.so.1 libeconf.so.0;do
+       cp "$CANOPY_MKFS_RUNTIME/$n" "$n"
+       printf 'file /local/%s %s 0700 0 0\n' "$n" "$n" >> manifest
+    done
+    touch blank-btrfs
+  else
+    "$here/seed.sh" "$scratch/blank-btrfs"
+  fi
+  echo 'file /lab/paired blank-btrfs 0400 0 0' >>manifest
+  echo 'dir /pool 0700 0 0' >>manifest
+fi
 if [[ -n "${CANOPY_F2FS_RUNTIME:-}" ]];then
   runtime=$(realpath "$CANOPY_F2FS_RUNTIME")
   # Only attach the explicitly supplied, minimal owner-local runtime.

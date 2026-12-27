@@ -19,7 +19,7 @@ fn main() -> io::Result<()> {
         .map(|k| json!({"btrfsGiB":k,"nonempty":rows[k][0],"validBytes":rows[k][1]}));
     println!(
         "{}",
-        json!({"mode":"observation-only","ranges":rows.len(),"firstOccupied":first,
+        json!({"mode":measurement["kind"],"active":measurement["active"],"sequence":measurement["sequence"],"previous":measurement["previous"],"unanimous":measurement["unanimous"],"ranges":rows.len(),"firstOccupied":first,
         "beforePublicationNs":measurement["ufsNs"],"atMountNs":measurement["mountNs"],
         "scanNs":measurement["scanNs"],"cleanUnmount":measurement["cleanUnmount"],
         "needsReview":measurement["needsReview"],"selected":sample})
