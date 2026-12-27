@@ -1,0 +1,41 @@
+{
+  "btrfsDriver": true,
+  "diskSectors512": 1991671808,
+  "fstabResize": true,
+  "kernel": "5.10.276-android12-9-o-ds",
+  "kind": "measured-unsplit-profile-v1",
+  "logicalBytes": 4096,
+  "mapperSectors512": 1962666104,
+  "optimalBytes": 524288,
+  "partitionWrites": false,
+  "physicalBytes": 4096,
+  "postPartitionSectors512": 40,
+  "preview": {
+    "maxGiB": 883,
+    "reserveBytes": 34359738368,
+    "tailBytes": 2076672
+  },
+  "profile": "RMX3701_16.0.5.1310(EX01)",
+  "reboots": 0,
+  "singleSlave": true,
+  "startSectors512": 29005664,
+  "statfs": {
+    "available": 239969542,
+    "blocks": 245332751,
+    "free": 240002310,
+    "unit": 4096
+  },
+  "superblockGeometry": {
+    "blockBytes": 4096,
+    "blockCount": 245333263,
+    "copies": 2,
+    "mainSegments": 478107,
+    "mainStartBlock": 542208,
+    "matchingPrefixBytes": 96,
+    "remainderBlocks": 271,
+    "sectionBytes": 2097152,
+    "segment0Block": 512
+  },
+  "systemData": "f2fs",
+  "userdataSectors512": 1962666104
+}
