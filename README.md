@@ -1,10 +1,12 @@
 # Canopy · Android 上的 Btrfs 实验室
 
-Canopy 是一款面向 ARM64 Android 10 及以上设备的开源应用。默认在应用私有镜像里运行 Linux 6.18 Btrfs，无需 Root。支持快照、逐字节对比、单文件与整卷恢复、Zstd / LZO / Zlib 透明压缩、reflink 快速复制、Scrub 和 512 MiB 至 4 GiB 扩容。
+Canopy 是面向 ARM64 Android 10 及以上设备的开源 Btrfs 管理应用，支持快照、逐字节对比、恢复、透明压缩、reflink、Scrub 和快照流导出。普通手机可用无需 Root 的内置 Linux 私有卷。
 
-**0.5.0 新增 [F2FS 与 Btrfs 双卷容量规划](docs/rmx3701-split.md)**。长按图标选“容量规划”，或点“设备 → 容量规划”。支持拖动滑块、输入 GiB 和保存本机草案。已在 [RMX3701 真机上覆盖升级](evidence/device/rmx3701-app-v5.json)，原私有卷与屏幕修复模块校验不变。**本版只做预览。真实系统 /data 保持 F2FS，没有划出新的卷。**
+**0.6.1 · [RMX3701 真机双卷](docs/rmx3701-dual.md)**　已将同一 userdata 的闪存分给约 679.87 GiB 原厂加密 F2FS 和 256 GiB 独立 Btrfs，GPT 保持不变。在正式 App 上完成 256 → 255 → 256 GiB，每次调整都由手机重启一次。真实非正常重启后，机内核验读回全部 256 条同步记录，内核记录了 Btrfs 树日志回放。[五次启动的脱敏记录](evidence/device/rmx3701-dual.json)
 
-[下载 0.5.0 APK](https://github.com/csbxd/Canopy-Btrfs/releases/download/v0.5.0/Canopy-0.5.0-arm64-v8a.apk) · [源码与校验](https://github.com/csbxd/Canopy-Btrfs/releases/tag/v0.5.0) · [离线容量报告](https://github.com/csbxd/Canopy-Btrfs/releases/download/v0.5.0/Canopy-Split.html) · [使用与构建](app/README.md) · [应用 UID 回归测试](tests/android/README.md)
+> **仅适配已登记的测试机及专用内核。** Android 系统 /data 继续使用 F2FS。部署后直接更换内核、原厂 Recovery、刷机或 OTA 可能覆盖第二个卷。Btrfs 卷没有继承 Android 文件级加密。只安装 APK 或模块不会分卷。
+
+[下载 0.6.1 APK](https://github.com/csbxd/Canopy-Btrfs/releases/download/v0.6.1/Canopy-0.6.1-arm64-v8a.apk) · [完整源码与校验](https://github.com/csbxd/Canopy-Btrfs/releases/tag/v0.6.1) · [交互报告](https://github.com/csbxd/Canopy-Btrfs/releases/download/v0.6.1/Canopy-Dual.html) · [使用与构建](app/README.md) · [机内控制器](dual/README.md) · [旧版容量预览](docs/rmx3701-split.md)
 
 [整卷接管研究](docs/userdata.md) · [GKI 实测报告](https://github.com/csbxd/Canopy-Btrfs/releases/download/v0.4.0/Canopy-GKI.html) · [Android 设备测试](evidence/device/app.md) · [内核实验](kernel/README.md) · [Btrfs Send 完整与增量导出](docs/send.md) · [0.4.0 升级记录](evidence/device/rmx3701-app-v4.json)
 
@@ -18,7 +20,7 @@ Canopy 是一款面向 ARM64 Android 10 及以上设备的开源应用。默认�
 
 [恢复实验 App 与原生模块](https://github.com/csbxd/Canopy-Btrfs/releases/tag/power-v0.1.0) · [使用与复现](power/README.md) · [四次非正常重启的记录](evidence/device/rmx3701-autonomous.json)
 
-**当前设备状态**　已经机主授权将验证过的 Btrfs 内核写入 boot_a。四次非正常重启共触发五次机内自动恢复，均读回全部 256 条已同步记录。原生模块在系统 F2FS 挂好后、Zygote 启动前运行。电脑没有中转卷数据。两份独立测试卷均通过只读 Scrub，屏幕修复服务正常。Android 系统 /data 保持 F2FS，尚未完成真实分区的直接替换，没有切断电池供电。
+**此前的独立卷测试**　已经机主授权将验证过的 Btrfs 内核写入 boot_a。四次非正常重启共触发五次机内自动恢复，均读回全部 256 条已同步记录。原生模块在系统 F2FS 挂好后、Zygote 启动前运行。电脑没有中转卷数据。两份独立测试卷均通过只读 Scrub，屏幕修复服务正常。Android 系统 /data 保持 F2FS，尚未完成真实分区的直接替换，没有切断电池供电。
 
 ### 此前的 RMX3701 挂载前临时实测
 

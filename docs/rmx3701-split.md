@@ -1,5 +1,7 @@
 # RMX3701 的 F2FS 和 Btrfs 双卷规划
 
+> 以下为 0.5.0 的历史预览。该测试机现已完成[真实双卷部署及异常重启验证](rmx3701-dual.md)。
+
 **可以设计两个独立块设备。Canopy 0.5.0 只实现了容量预览和本地草案。** 在这台手机上，Android 仍使用完整的 F2FS `/data`，没有新的 Btrfs 分区。一次重启完成调整、保留两边数据、异常中断后自动继续都是待验证的目标。
 
 [签名 APK 与源码](https://github.com/csbxd/Canopy-Btrfs/releases/tag/v0.5.0) · [交互报告](https://github.com/csbxd/Canopy-Btrfs/releases/download/v0.5.0/Canopy-Split.html) · [实机几何和尾段计数](../evidence/device/rmx3701-split.json) · [覆盖升级与界面测试](../evidence/device/rmx3701-app-v5.json)

@@ -57,6 +57,12 @@ $recipe/all.sh build
 
 初始 Btrfs 模板含随机标识与时间戳。构建环境、签名和本机路径会影响二进制摘要。不同证书签名的 APK 无法直接覆盖发布版，请在卸载前导出重要文件。
 EOF
+if [[ "$recipe" == app && -f dual/build.sh ]];then
+    cat >>SOURCE.md <<'DOC'
+
+双卷启动模块的源码位于 dual 和 native/src/dual。准备好 Android NDK 的 AArch64 链接器并设置 CARGO_TARGET_AARCH64_LINUX_ANDROID_LINKER 后，执行 `dual/build.sh build/dual` 生成模块。双卷设备需要独立适配的内核与登记，见 docs/rmx3701-dual.md。内核改动位于 kernel/dual 和 kernel/ranges。此包不包含 OEM 固件、引导镜像、手机备份、格式化程序或已部署的身份记录。
+DOC
+fi
 if [[ "$recipe" == power ]];then
     cat >>SOURCE.md <<'DOC'
 

@@ -1,6 +1,10 @@
 # RMX3701 原生测试记录
 
-## 当前容量规划版本
+## 当前双卷实测
+
+[五次启动、实际滑块调整及非正常重启](rmx3701-dual.json) · [只读块设备演练](rmx3701-raw-map.json) · [只读内核前置测量](../dual/rmx3701-early-readonly.json) · [使用边界](../../docs/rmx3701-dual.md)
+
+## 早期容量规划版本
 
 [0.5.0 原位升级和规划页](rmx3701-app-v5.json) · [F2FS 映射与尾段计数](rmx3701-split.json) · [双卷实现条件](../../docs/rmx3701-split.md)
 
