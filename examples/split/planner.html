@@ -1,0 +1,203 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: GPL-2.0-only -->
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:; form-action 'none'; base-uri 'none'">
+<title>双卷容量规划 · Canopy / RMX3701</title>
+<style>
+*{box-sizing:border-box}
+:root{--ground:#f4f6f1;--dark:#142e28;--muted:#526861;--line:#dce5de;--green:#155d4d;--mint:#e2f0e8;--blue:#245caf;--ice:#eaf2ff;--tan:#fff2db;--ochre:#864810}
+body{font:15px/1.65 system-ui,"Noto Sans CJK SC",sans-serif;font-variant-numeric:tabular-nums;background:var(--ground);color:var(--dark);margin:0}
+main{max-width:1080px;margin:auto;padding:22px 28px 48px}
+header,.row,.brand,.note,.amounts,.footer{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap}
+header{border-bottom:1px solid var(--line);padding-bottom:19px}
+.brand{font-size:22px;font-weight:750;letter-spacing:-.5px;gap:10px}
+svg{display:block}
+.tag{font-size:13px;font-weight:650;color:var(--green);background:var(--mint);border-radius:20px;padding:6px 13px}
+h1,h2,h3,p{margin:0}
+h1{font-size:clamp(27px,4.6vw,42px);line-height:1.28;letter-spacing:-1px;margin:31px 0 8px}
+h2{font-size:19px;line-height:1.4}
+h3{font-size:16px}
+p,.small,.footer{color:var(--muted)}
+.small,.footer{font-size:13px}
+.grid{display:grid;grid-template-columns:minmax(0,1.45fr) minmax(0,1fr);gap:18px;margin:24px 0 18px}
+.box{background:white;border:1px solid var(--line);border-radius:22px;padding:26px;min-width:0}
+.amounts{margin:23px 0 13px;gap:12px;align-items:end}
+.amounts>div:last-child{text-align:right}
+.amounts span{display:block;font-weight:650;font-size:14px}
+.amounts strong{font-size:clamp(25px,3.7vw,39px);font-weight:720;line-height:1.28;letter-spacing:-1px}
+.amounts small{font-weight:530;font-size:15px}
+.f{color:var(--green)}.b{color:var(--blue)}
+.bar{display:flex;height:25px;border-radius:10px;overflow:hidden;background:var(--green)}
+.bar div{height:100%;background:var(--blue);box-shadow:3px 0 white}
+.rule{border-top:1px solid var(--line);margin:23px 0}
+.in{border-radius:12px;border:1px solid #b3c7db;padding:6px 10px;font-weight:600;color:var(--blue);background:#f9fbff}
+input,button{font:inherit;color:inherit}
+input[type=number]{border:none;background:transparent;font-weight:750;font-size:19px;width:5.3em;text-align:center}
+input[type=range]{display:block;width:100%;height:37px;cursor:ew-resize;margin:10px 0 0;accent-color:var(--blue)}
+button{font-size:14px;font-weight:600;background:var(--ice);border:1px solid transparent;color:var(--blue);border-radius:11px;min-height:43px;cursor:pointer;padding:8px 11px}
+button:hover{border-color:currentColor}
+button[aria-pressed=true]{background:var(--blue);color:white}
+button:focus-visible,input:focus-visible,summary:focus-visible{outline:3px solid #b05f25;outline-offset:3px}
+.controls{display:grid;grid-template-columns:repeat(5,1fr);gap:7px;margin:13px 0}
+.controls button{padding:8px 4px}
+.error{color:#a13a19;margin-top:9px;font-size:14px}
+#space{font-size:17px;color:var(--green);font-weight:680;margin-top:19px}
+.result{padding:18px 18px 16px;background:var(--mint);border-radius:16px;margin:20px 0}
+.result.live{background:var(--tan)}
+.result.live strong{color:var(--ochre)}
+.result strong{display:block;font-size:32px;line-height:1.4;letter-spacing:-.6px;color:var(--green)}
+.result p{font-size:14px;margin-top:5px}
+.metric{display:flex;align-items:baseline;justify-content:space-between;gap:12px;font-size:14px;margin:8px 0}
+.metric b{text-align:right}
+.stepnav{display:flex;gap:6px;flex-wrap:wrap;margin:20px 0}
+.stepnav button{color:var(--green);background:var(--ground);flex:1 0 90px}
+.stepnav button[aria-pressed=true]{color:white;background:var(--green)}
+.flow{display:flex;height:30px;border-radius:9px;overflow:hidden;margin:12px 0 6px}
+.flow div{background:var(--green)}
+.flow div:nth-child(2){background:repeating-linear-gradient(120deg,#eac37f,#eac37f 7px,#ffe8b9 7px,#ffe8b9 14px)}
+.flow div:nth-child(3){background:var(--blue)}
+.flowtext{min-height:53px;margin:13px 0 0}
+.dot{display:inline-block;width:9px;height:9px;background:currentColor;border-radius:50%;margin-right:6px}
+.footnote{background:var(--ground);margin:18px 0 0;padding:14px 16px;border-radius:12px;font-size:14px}
+details{margin-top:20px;padding:12px 0;border-top:1px solid var(--line)}
+summary{font-weight:650;cursor:pointer;padding:6px 0}
+details p{margin:8px 0;font-size:14px}
+.footer{margin-top:18px;gap:12px}
+a{color:var(--green)}
+@media(max-width:850px){.grid{grid-template-columns:1fr}main{max-width:660px}.amounts strong{font-size:34px}}
+@media(max-width:520px){main{padding:16px 14px 30px}.box{padding:18px;border-radius:17px}.grid{gap:14px;margin-top:18px}h1{margin-top:25px}.brand{font-size:19px}.tag{font-size:12px}body{font-size:14px}.controls{gap:5px}.controls button{font-size:13px}.amounts strong{font-size:clamp(21px,6.5vw,32px)}.amounts small{font-size:12px}.amounts span{font-size:13px}.stepnav button{flex-basis:74px;padding:8px 3px;font-size:13px}.row{gap:6px}.in{padding:5px 6px}input[type=number]{font-size:16px;width:4.2em}.result{padding:15px}.footer{font-size:12px}.box .row h2{font-size:17px}}
+@media(max-width:520px){#stages{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px}#stages button{white-space:pre-line;line-height:1.45;padding:6px 0}}
+@media print{main{max-width:none;padding:0}button,input{display:none}.box{break-inside:avoid}.flow,.bar{print-color-adjust:exact}.footer a{display:none}}
+</style>
+<body>
+<main>
+<header><div class="brand"><svg aria-hidden="true" viewBox="18 18 72 72" width="36" height="36"><rect x="18" y="18" width="72" height="72" rx="18" fill="#13483D"/><path fill="#C6EF9E" d="M52 50C34 50 29 41 29 29C44 29 52 36 52 50Z"/><path fill="#F3FFE7" d="M56 61C56 40 65 31 81 31C81 48 74 59 56 61Z"/><path stroke="#F3FFE7" stroke-width="5" stroke-linecap="round" d="M54 78V52M54 70L34 58M54 76L72 66"/><circle cx="34" cy="58" r="5" fill="#C6EF9E"/><circle cx="72" cy="66" r="5" fill="#C6EF9E"/></svg>Canopy</div><span class="tag">RMX3701 · 离线只读</span></header>
+<h1>双卷容量规划</h1>
+<p>把同一块闪存分给 Android 和 Btrfs。当前手机的整个 userdata 仍由 F2FS 使用，操作此页不会改变手机。</p>
+<noscript>需要启用本地 JavaScript 才能调节容量。</noscript>
+<div class="grid">
+<section class="box">
+<div class="row"><h2>分配草案</h2><span class="small" id="total"></span></div>
+<div class="amounts" aria-live="polite"><div class="b"><span>独立 Btrfs</span><strong id="b"></strong> <small>GiB</small></div><div class="f"><span>Android · F2FS</span><strong id="f"></strong> <small>GiB</small></div></div>
+<div class="bar" aria-hidden="true"><div id="share"></div></div>
+<div class="rule"></div>
+<div class="row"><label for="number"><b>分给 Btrfs</b></label><div class="in"><input id="number" type="number" step="1" min="0" inputmode="numeric" aria-describedby="error"> GiB</div></div>
+<div id="error" class="error" role="alert" hidden></div>
+<input id="slider" type="range" min="0" step="1" aria-label="Btrfs 容量，单位 GiB">
+<div class="row small"><span>0 GiB</span><span id="limit"></span></div>
+<div class="controls" id="sizes"></div>
+<div id="space"></div>
+<p class="small" id="margin"></p>
+</section>
+<section class="box">
+<div class="row"><h2>卷尾有多少数据？</h2><span class="small">实机采样</span></div>
+<div class="result" id="result"><span class="small">待释放范围内的有效块</span><strong id="payload"></strong><p id="meaning"></p></div>
+<div class="metric"><span>涉及的 F2FS 段</span><b id="sections"></b></div>
+<div class="metric"><span>其中非空</span><b id="occupied"></b></div>
+<div class="metric"><span>Android 当前可用</span><b id="avail"></b></div>
+<div class="rule"></div>
+<p id="first"></p>
+<p class="small" style="margin-top:10px">运行中采样会随写入变化。空段仍归 F2FS 管理，不能直接占用。有效块数量也无法推算搬迁耗时。</p>
+</section>
+</div>
+<section class="box">
+<div class="row"><h2>重启维护时，空间怎样交接？</h2><span class="tag">原理演示</span></div>
+<div class="stepnav" id="direction" aria-label="调整方向"></div>
+<div class="row"><h3 id="example"></h3><span class="small">独立示例 · 物理地址由低到高</span></div>
+<div class="flow" aria-hidden="true"><div id="left"></div><div id="gap"></div><div id="right"></div></div>
+<div class="row small"><span class="f"><i class="dot"></i>F2FS</span><span style="color:var(--ochre)"><i class="dot"></i><span id="held"></span></span><span class="b"><i class="dot"></i>Btrfs</span></div>
+<div class="stepnav" id="stages" aria-label="查看步骤"></div>
+<p class="flowtext" id="explain" aria-live="polite"></p>
+<div class="footnote" id="interruption"></div>
+</section>
+<details><summary>如何尽量保留两边的数据？</summary>
+<p>F2FS 保留原来的物理起点。Btrfs 的第一个逻辑区段放在闪存末端，每增加 1 GiB 就在更低的物理地址追加一段。段内地址递增，两侧独立寻址。扩展 Btrfs 时，保留段无需整体平移。收回空间时，Btrfs 仍需搬走逻辑尾段的有效数据。</p>
+<p>缩容侧必须先腾空尾部并核验实际尺寸，扩容侧必须先获得对应的块设备范围。快照、固定数据、元数据和搬迁缓冲都可能让调整失败。F2FS 扩容需要在维护环境中另行验证。首次分卷还要保证新卷只在已释放范围内初始化一次。</p>
+<p>一次重启是常规路径的设计目标。两套启动槽、恢复环境、系统升级和恢复出厂设置都要识别同一份边界记录。现有 ROM 仍会向系统提供完整的 userdata。本版仅能规划，不能执行。新卷不会自动接管现有应用、相册或 Android 的数据保护。</p>
+</details>
+<details><summary>数据来源与模型边界</summary>
+<p id="meta"></p><p id="proof"></p>
+<p>图中省略约 1.98 MiB 的高地址对齐空隙。F2FS 超级块的原始块数除以每段 512 块，余 271 块。内核按整段更新，实际结果必须从设备重新读取。预览中的 Android 可用量已保守扣除该差额。</p>
+</details>
+<div class="footer"><span>Canopy 0.5.0　/　RMX3701　·　1 GiB = 1,024 MiB</span><a href="https://github.com/csbxd/Canopy-Btrfs/blob/main/docs/rmx3701-split.md" target="_blank" rel="noopener noreferrer">技术说明与采样依据 ↗</a></div>
+</main>
+<script>
+"use strict";
+const data=/*CAPACITY_DATA*/;
+const id=s=>document.getElementById(s),put=(s,v)=>{id(s).textContent=v};
+const fmt=n=>n.toLocaleString('en-US'),gib=n=>(n/data.stepBytes).toFixed(2);
+const max=data.rows.length-1,slider=id("slider"),num=id("number");
+slider.max=num.max=max;
+put("total","合计 "+gib(data.physicalBytes)+" GiB");
+put("limit","估算上限 "+max+" GiB");
+put("margin","给 Android 预留 "+data.reserveBytes/data.stepBytes+" GiB 可用空间。实际缩容能力仍需维护环境确认。");
+put("avail",gib(data.availableBytes)+" GiB");
+put("first",data.firstOccupied===null?"所有候选范围在本次采样中均无有效块。":"本次采样中，分配到 "+(data.firstOccupied-1)+" GiB 时尾段仍为空。从 "+data.firstOccupied+" GiB 开始出现有效块。");
+put("meta",data.profile+"，系统 /data 使用 F2FS。读取了两份超级块各 96 字节的几何字段、statfs 和 478,107 个主区段的有效块计数。数据没有包含用户文件内容，本页不会连接设备。");
+put("proof","Rust 数值模型检查了 "+fmt(data.proof.transactions)+" 种变更和 "+fmt(data.proof.cuts)+" 个记录与观察状态组合。假设有独立、持久且可信的记录，只有已确认的状态才允许继续。模型没有执行文件系统操作、真机切换或掉电试验。");
+function group(name,titles,action){
+ const wrap=id(name);
+ titles.forEach((title,i)=>{
+  let b=document.createElement("button");b.textContent=title;
+  b.type="button";b.addEventListener("click",()=>action(i));wrap.append(b);
+ });
+}
+function active(name,index){
+ Array.from(id(name).children).forEach((b,i)=>b.setAttribute("aria-pressed",String(i===index)));
+}
+const options=[0,64,128,256,512].filter(k=>k<=max);
+group("sizes",options.map(n=>n||"现状"),i=>draw(options[i]));
+function draw(n){
+ if(!Number.isInteger(n)||n<0||n>max)return;
+ id("error").hidden=true;num.removeAttribute("aria-invalid");
+ slider.value=String(n);if(num.value!==String(n))num.value=String(n);
+ const [f,remaining,sections,occupied,bytes]=data.rows[n];
+ put("b",n);put("f",gib(f));
+ id("share").style.width=(n*data.stepBytes/(f+n*data.stepBytes)*100)+"%";
+ slider.setAttribute("aria-valuetext",n+" GiB");
+ active("sizes",options.indexOf(n));
+ put("space","Android "+(n?"预计":"当前")+"可用 "+gib(remaining)+" GiB");
+ put("sections",fmt(sections));put("occupied",fmt(occupied));
+ id("result").classList.toggle("live",bytes>0);
+ put("payload",bytes>=data.stepBytes?gib(bytes)+" GiB":(bytes/1048576).toLocaleString("en-US",{maximumFractionDigits:2})+" MiB");
+ put("meaning",!n?"保持手机现状，未划出 Btrfs。":bytes?"需要处理 "+fmt(bytes/4096)+" 个有效块。能否搬走有待核验。":"采样时这些段都为空。仍需完成缩容和边界核验。");
+}
+slider.addEventListener("input",()=>draw(slider.valueAsNumber));
+num.addEventListener("input",()=>{
+ const n=num.valueAsNumber;
+ if(!Number.isInteger(n)||n<0||n>max){
+  num.setAttribute("aria-invalid","true");id("error").hidden=false;
+  put("error","请输入 0 到 "+max+" 的整数。下方保留上一次有效结果。");return;
+ }
+ const typed=num.value;draw(n);if(typed!==num.value)num.value=typed;
+});
+const examples=[[0,256],[128,256],[256,128]];
+let direction=0,step=2;
+group("direction",["首次划出","调大 Btrfs","还给 Android"],i=>{direction=i;stage(step)});
+group("stages",["1\n记录","2\n缩容","3\n留空","4\n划入","5\n核对"],stage);
+function stage(i){
+ step=i;active("direction",direction);active("stages",step);
+ const [old,n]=examples[direction],offer=n>old?"F2FS":"Btrfs",accept=n>old?"Btrfs":"F2FS";
+ const f=step<2?old:step===2?Math.max(old,n):n,b=step<2?old:step===2?Math.min(old,n):n;
+ put("example","Btrfs　"+old+" → "+n+" GiB");
+ const scale=data.physicalBytes-(f||b?data.tailBytes:0);
+ let left=data.rows[f][0]/scale*100,right=b*data.stepBytes/scale*100;
+ id("left").style.width=left+"%";id("right").style.width=right+"%";
+ id("gap").style.width=Math.max(0,100-left-right)+"%";
+ put("held","待交接 "+(f-b)+" GiB");
+ put("explain",[
+  "在两卷以外记录原布局和目标。重新核对用量、两侧可缩下限和备份，排除升级或其他写入。",
+  offer+" 先迁出尾段有效块并缩小文件系统，底层范围保持原样。卸载后重新核对实际尺寸和一致性。",
+  "收回 "+offer+" 已释放的区段，两边均不能访问黄色区域。确认旧映射失效，再持久记录。",
+  "将已核实的空闲区段交给 "+accept+"。此时只有块设备范围扩大，文件系统仍保持原尺寸。",
+  (!old?"仅对已确认的新范围初始化一次 Btrfs。":"扩展 "+accept+" 的文件系统。")+"重新核对两边的实际边界、身份和健康状态，记录完成后再正常启动。"
+ ][i]);
+ put("interruption",["此时中断，核对原布局后再决定继续或取消。","此时中断，保持旧映射。缩容证据不完整就暂停，禁止交出空间。","此时中断，保持空闲区隔离。确认交接记录和两边的实际尺寸一致后才可继续。","此时中断，必须先检查接收方是否已经写入。禁止直接退回旧边界。","此时中断，复核已提交结果。只要观察状态与记录冲突，就暂停挂载并保留现场。"][i]);
+}
+draw(Math.min(256,max));stage(2);
+</script>
+</body>
+</html>
