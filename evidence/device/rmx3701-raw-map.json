@@ -1,0 +1,42 @@
+{
+  "formatted": false,
+  "gptWrites": 0,
+  "kind": "read-only-dm-rehearsal",
+  "physicalBytes": 1004885045248,
+  "profile": "RMX3701_16.0.5.1310(EX01)",
+  "resized": false,
+  "samples": [
+    {
+      "btrfsGiB": 256,
+      "matchedBoundaryReads": 514,
+      "prefixBytes": 730005061632,
+      "readOnlyTargets": 257,
+      "removed": true,
+      "systemDataUnchanged": true
+    },
+    {
+      "btrfsGiB": 257,
+      "matchedBoundaryReads": 516,
+      "prefixBytes": 728931319808,
+      "readOnlyTargets": 258,
+      "removed": true,
+      "systemDataUnchanged": true
+    },
+    {
+      "btrfsGiB": 255,
+      "matchedBoundaryReads": 512,
+      "prefixBytes": 731078803456,
+      "readOnlyTargets": 256,
+      "removed": true,
+      "systemDataUnchanged": true
+    },
+    {
+      "btrfsGiB": 256,
+      "matchedBoundaryReads": 514,
+      "prefixBytes": 730005061632,
+      "readOnlyTargets": 257,
+      "removed": true,
+      "systemDataUnchanged": true
+    }
+  ]
+}
