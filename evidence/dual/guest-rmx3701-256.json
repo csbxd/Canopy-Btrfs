@@ -1,0 +1,27 @@
+{
+  "afterAvailable": 177278437,
+  "afterRemountWrite": true,
+  "beforeAvailable": 244388084,
+  "growth": {
+    "afterCheckBlocks": 178223887,
+    "afterRemountPacks": 2,
+    "available": 177604851,
+    "dataVerified": true,
+    "extended": true,
+    "immediatePacks": 1,
+    "newBlocks": 178486036,
+    "newBytes": 731078803456,
+    "resizeExit": 0,
+    "returnedBlocks": 178223892,
+    "returnedDataVerified": true,
+    "returnedPacks": 2
+  },
+  "kernel": "5.10.276-android12-9-o-ds",
+  "kind": "synthetic-unencrypted-f2fs",
+  "mappedBytes": 730005061632,
+  "observedBlocks": 178223887,
+  "originalBlocks": 245333263,
+  "reopenedAvailable": 177278708,
+  "requestedBlocks": 178223616,
+  "verifiedRecords": 256
+}
