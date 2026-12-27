@@ -1,0 +1,160 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: GPL-2.0-only -->
+<html lang="zh-CN"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>Canopy · RMX3701 双卷实测</title>
+<style>
+*{box-sizing:border-box}
+:root{--bg:#f4f6f1;--card:white;--fg:#152f27;--sub:#4e655e;--line:#dbe5dd;--g:#115849;--green:#d9f2df;--b:#285da8;--amber:#8a4217;--peach:#fff1d7}
+body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.65 system-ui,"Noto Sans CJK SC",sans-serif;font-variant-numeric:tabular-nums}
+main{max-width:1060px;margin:auto;padding:22px 26px 42px}
+header,.row,.brand,.tabs,.foot,.pair{display:flex;align-items:center;gap:10px;justify-content:space-between;flex-wrap:wrap}
+header{padding:0 0 18px;border-bottom:1px solid var(--line)}
+.brand{font-size:21px;font-weight:760;letter-spacing:-.6px}
+.chip{color:var(--g);background:var(--green);padding:5px 12px;border-radius:18px;font-weight:630;font-size:13px}
+h1,h2,h3,p{margin:0}
+h1{font-size:clamp(26px,4vw,42px);line-height:1.28;letter-spacing:-1px;margin:29px 0 8px}
+h2{font-size:19px;line-height:1.5}
+h3{font-size:16px}
+p,small,.foot{color:var(--sub)}
+small,.foot{font-size:13px}
+.hero,.box{border-radius:22px;padding:24px 26px}
+.hero{margin:23px 0 16px;background:#103f36;color:#f5fff4}
+.hero p,.hero small{color:#c1ddd2}
+.hero .row{margin-bottom:10px}
+.hero .pair{margin:18px 0 12px;align-items:end}
+.pair>div:last-child{text-align:right}
+.pair span{display:block;font-size:14px}
+.pair strong{font-size:clamp(22px,4vw,36px);font-weight:680;line-height:1.24}
+.bar{background:#9cdaac;display:flex;border-radius:8px;overflow:hidden;height:24px;margin:12px 0 15px}
+.bar div{background:#aacdff;height:100%;box-shadow:-4px 0 #103f36;margin-left:auto}
+.hero b{font-weight:660}
+.box{border:1px solid var(--line);background:var(--card)}
+.tabs{gap:7px;margin:16px 0}
+button{cursor:pointer;min-height:45px;line-height:1.45;font-family:inherit;font-size:14px;font-weight:600;border:1px solid var(--line);border-radius:13px;flex:1 0 122px;background:var(--bg);color:var(--fg);padding:10px 9px}
+button[aria-pressed=true]{color:white;background:var(--g);border-color:var(--g)}
+button:hover{border-color:var(--g)}
+button:focus-visible,summary:focus-visible{outline:3px solid #995527;outline-offset:3px}
+.grid{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:16px}
+.flow{list-style:none;padding:0;margin:19px 0 0}
+.flow li{position:relative;display:flex;justify-content:space-between;align-items:baseline;gap:8px;padding:0 0 16px 23px;font-size:14px}
+.flow li::before{content:"";width:10px;height:10px;left:1px;top:6px;border-radius:10px;background:var(--g);position:absolute}
+.flow li:not(:last-child)::after{content:"";position:absolute;left:5px;top:16px;bottom:-4px;width:2px;background:var(--line)}
+.flow li:last-child{padding-bottom:0}
+.flow li.key{color:var(--b);font-weight:720}
+.flow li.key::before{background:var(--b)}
+.flow li time{font-weight:680;white-space:nowrap}
+.callout{background:var(--green);padding:15px 17px;border-radius:15px;margin:16px 0}
+.callout strong{font-size:26px;font-weight:710;color:var(--g);line-height:1.4}
+.callout p{font-size:14px;margin-top:3px}
+.metric{display:flex;gap:12px;justify-content:space-between;align-items:baseline;padding:8px 0;border-bottom:1px solid var(--line);font-size:14px}
+.metric b{text-align:right}
+.metric:last-child{border:0}
+.note{padding:17px 20px;border-radius:16px;margin-top:15px;color:var(--amber);background:var(--peach)}
+.note p{color:var(--amber);margin-top:3px}
+details{border-top:1px solid var(--line);padding-top:10px;margin-top:21px}
+summary{font-weight:650;cursor:pointer;padding:6px 0}
+details p{margin:7px 0}
+.foot{margin-top:17px;gap:15px}
+a{color:var(--g)}
+table{border-collapse:collapse;width:100%;font-size:14px}
+td,th{padding:9px 5px;text-align:right;border-bottom:1px solid var(--line)}
+td:first-child,th:first-child{text-align:left}
+@media(max-width:820px){main{max-width:670px}.grid{grid-template-columns:1fr}.tabs{display:grid;grid-template-columns:repeat(6,minmax(0,1fr))}.tabs button{grid-column:span 2}.tabs button:nth-child(n+4){grid-column:span 3}}
+@media(max-width:520px){main{padding:15px 14px 32px}.brand{font-size:18px}.chip{font-size:12px}h1{margin:21px 0 9px}h2{font-size:17px}.hero,.box{padding:17px 16px;border-radius:17px}body{font-size:14px}.pair strong{font-size:clamp(19px,5.8vw,27px)}.pair span{font-size:13px}.hero .pair{gap:8px}button{font-size:13px;padding:8px 3px}.tabs{gap:6px}.metric,.flow li{font-size:13px}.note{padding:14px 15px}td,th{font-size:12px;padding:7px 3px}.foot{font-size:12px}}
+@media(max-width:365px){.tabs{grid-template-columns:repeat(2,1fr)}.tabs button,.tabs button:nth-child(n+4){grid-column:span 1}.tabs button:last-child{grid-column:span 2}.hero .pair{gap:5px}.pair strong{font-size:18px}.pair span{font-size:12px}}
+@media print{main{padding:0}body{print-color-adjust:exact}.grid{grid-template-columns:1fr 1fr}.box{break-inside:avoid}button:not([aria-pressed=true]){display:none}}
+</style></head>
+<body><main>
+<header><div class="brand"><svg aria-hidden="true" viewBox="18 18 72 72" width="37" height="37"><rect x="18" y="18" width="72" height="72" rx="18" fill="#13483D"/><path fill="#C6EF9E" d="M52 50C34 50 29 41 29 29C44 29 52 36 52 50Z"/><path fill="#F3FFE7" d="M56 61C56 40 65 31 81 31C81 48 74 59 56 61Z"/><path stroke="#F3FFE7" stroke-width="5" stroke-linecap="round" d="M54 78V52M54 70L34 58M54 76L72 66"/><circle cx="34" cy="58" r="5" fill="#C6EF9E"/><circle cx="72" cy="66" r="5" fill="#C6EF9E"/></svg>Canopy</div><span class="chip">RMX3701　·　真机实测</span></header>
+<h1>同一块闪存，两套文件系统</h1>
+<p>Android 继续使用原厂加密的 F2FS。独立 Btrfs 直接使用 userdata 尾部的闪存，支持快照与透明压缩。</p>
+<section class="hero">
+<div class="row"><h2 id="headline">非正常重启后的布局</h2><small id="seq"></small></div>
+<div class="pair"><div style="color:#acf2bb"><span>Android · F2FS</span><strong id="f"></strong> GiB</div><div style="color:#bed8ff"><span>Btrfs</span><strong id="b"></strong> GiB</div></div>
+<div class="bar" aria-hidden="true"><div id="fill"></div></div>
+<p id="outcome" aria-live="polite"></p>
+</section>
+<div class="tabs" role="group" aria-label="选择一次真机启动" id="tabs"></div>
+<noscript>请启用 JavaScript 查看内嵌的真机记录。本文件不会访问手机。</noscript>
+<div class="grid">
+<section class="box">
+<h2>本次启动的内核记录</h2><small>时刻取自同一次启动的内核日志</small>
+<ol class="flow" id="flow"></ol>
+<div class="callout"><strong id="done"></strong><p id="result"></p></div>
+<small>控制器使用系统运行时间。两种时钟存在微小偏差，请分别比较。</small>
+</section>
+<section class="box">
+<h2>数据核验</h2><small>每次启动后独立核对两边内容</small>
+<div class="metric"><span>F2FS 检查点</span><b id="cp"></b></div>
+<div class="metric"><span>原应用文件摘要</span><b>一致</b></div>
+<div class="metric"><span>Btrfs 同步记录</span><b id="records"></b></div>
+<div class="metric"><span>当前文件与快照</span><b>摘要一致</b></div>
+<div class="metric"><span>Btrfs 设备错误</span><b id="errors"></b></div>
+<div class="metric"><span>屏幕模块文件与服务</span><b id="screen"></b></div>
+<div class="metric"><span>主、备 GPT</span><b>逐字节不变</b></div>
+<div class="callout"><strong id="compression"></strong><p>App 写入的重复文本，Zstd 实测。快照 UFS256 与原文件共享数据区段。其他内容的结果取决于可压缩性。</p></div>
+</section>
+</div>
+<section class="note"><h3>不要直接切回原厂内核、进入原厂 Recovery 或安装 OTA</h3><p>物理分区表仍描述整个 userdata。只有适配的内核才会限制 Android 的写入范围。独立 Btrfs 不继承 Android 文件级加密。重要文件请另行备份。</p></section>
+<details><summary>五次真机启动对照</summary>
+<table><thead><tr><th>事件</th><th>F2FS<br>GiB</th><th>Btrfs<br>GiB</th><th>就绪<br>秒</th></tr></thead><tbody id="table"></tbody></table>
+<p>用签名版 0.6.0 实际拖动滑块往返，每个方向分别重启一次。0.6.1 复核原有卷、空间不足保护和未执行意图撤销。并未对所有可选容量进行实机破坏性测试。</p>
+</details>
+<details><summary>怎样证明发生了实际恢复？</summary>
+<p id="evidence"></p>
+<p>测试没有切断内置电池或 USB 供电。未同步的文件、任意时刻的断电或全部边界记录损坏都不在本次保证范围。挂载失败或副本冲突时先保留现场，勿直接重建卷。</p>
+</details>
+<details><summary>容量与保护边界</summary>
+<p id="about"></p>
+<p>F2FS 保留物理起点、原厂文件加密、元数据加密和 inlinecrypt 路径。Btrfs 从高地址向前按 1 GiB 增减块设备区段。图中是映射容量，省略了约 1.98 MiB 对齐余量。实际可用空间还要扣除文件系统开销。</p>
+<p>内核在发布 userdata 前选择容量。启动模块在原厂 F2FS 挂载后核验 Btrfs，两卷独立。Btrfs 在应用操作和启动核验期间挂载，操作后卸载。它没有自动接管已有的相册、应用或全部 /data。</p>
+</details>
+<div class="foot"><span>离线记录 · 选择事件不会操作手机</span><a href="https://github.com/csbxd/Canopy-Btrfs/blob/main/docs/rmx3701-dual.md" target="_blank" rel="noopener noreferrer">查看实现与限制 ↗</a></div>
+</main>
+<script>
+"use strict";
+const d=/*MEASUREMENTS*/;
+const by=k=>document.getElementById(k),put=(k,t)=>{by(k).textContent=t};
+const gib=bytes=>(bytes/1073741824).toFixed(2);
+const cases=[
+ ["首次分卷","首次启用两个范围","同一物理 userdata 分出 256 GiB。原厂 F2FS 的起点不变，手机完成 Btrfs 初始化。","首次创建，重新打开后通过核验"],
+ ["还给 Android","将 1 GiB 归还给 Android","在 App 中把 Btrfs 从 256 GiB 调到 255 GiB。内核在挂载前将 512 个空闲区段归还给 F2FS。","F2FS 扩容完成，重启一次"],
+ ["扩回 Btrfs","把 Btrfs 恢复到 256 GiB","App 先让 F2FS 释放 1 GiB。手机重启后扩大 Btrfs，两个卷都保留原文件。","Btrfs 扩容完成，重启一次"],
+ ["异常重启","非正常重启后的布局","Btrfs 保持挂载，文件已同步，正常关机流程未执行。手机在本机回放日志，电脑未转交卷内容。","机内自动恢复，Scrub 未发现错误"],
+ ["撤销未执行任务","撤销未改变容量的意图","只放入一份准备阶段的意图记录。维护版本在正常重启后确认两卷均未改动，自动撤销了这条记录。","原边界保留，无待处理任务"]
+];
+const r=d.interruption;
+function render(i){
+ const m=d.boots[i],t=m.kernelSeconds;
+ Array.from(by("tabs").children).forEach((b,j)=>b.setAttribute("aria-pressed",String(i===j)));
+ put("headline",cases[i][1]);put("seq","边界版本 "+m.sequence+"　/　记录 "+(i+1)+" / 5");
+ put("f",gib(m.f2fsDeviceBytes));put("b",m.btrfsGiB);
+ by("fill").style.width=(100*m.btrfsGiB/(m.btrfsGiB+m.f2fsDeviceBytes/1073741824))+"%";
+ put("outcome",cases[i][2]);put("done", "开机后 "+(m.readyUptimeMs/1000).toFixed(2)+" 秒");put("result",cases[i][3]);
+ let events=[["选择设备边界",t.beforePublish],["第一阶段 init 完成",t.firstStageDone],["读取 F2FS 段表",t.insideMount],["加密 F2FS 挂载完成",t.f2fsMounted],["首次打开 Btrfs",t.btrfsOpened]];
+ if (m.case==="abrupt")events.push(["开始回放 Btrfs 树日志",r.replaySeconds,true],["再次打开并核验",r.secondOpenSeconds]);
+ by("flow").replaceChildren();
+ for (const [name,timestamp,key] of events){
+  const item=document.createElement("li"),time=document.createElement("time");
+  if(key)item.className="key";
+  time.textContent=timestamp.toFixed(3)+" 秒";item.append(name,time);by("flow").append(item);
+ }
+ put("cp",m.checkpointPairs+" / 2 有效");put("records",m.btrfsRecords+" / 256");put("errors",Object.values(m.btrfsErrors).reduce((a,b)=>a+b,0));put("screen",m.screenFilesEqual+" / 13，运行正常");
+}
+cases.forEach(([label],i)=>{
+ let b=document.createElement("button");b.textContent=label;b.type="button";b.addEventListener("click",()=>render(i));by("tabs").append(b);
+ let tr=document.createElement("tr"),m=d.boots[i];
+ for(let val of [label,gib(m.f2fsDeviceBytes),m.btrfsGiB,(m.readyUptimeMs/1000).toFixed(2)]){
+    let cell=document.createElement("td");cell.textContent=val;tr.append(cell);
+ }
+ by("table").append(tr);
+});
+put("evidence","先把旧的核验文件保存在另一个名字下并提交，再新建同名文件并进行 fsync。重启前最后一次完整提交的代数仍为 "+r.oldGeneration+"，主超级块已有非空日志指针，备用副本保持原状。真机在 "+r.replaySeconds.toFixed(6)+" 秒记下 start tree-log replay，再次打开时，代数已变为 "+r.reopenedGeneration+"。控制器读回了全部 "+r.records+" 条核验记录。");
+put("about",d.rom+"，内核 "+d.kernel+"。当前边界保存在原 userdata 内的三份记录中。原物理分区合计 "+gib(d.physical.userdataSectors512*512)+" GiB。");
+put("compression",(d.fixture.bytes/1048576)+" MiB → "+(d.fixture.storedBytes/1024)+" KiB");
+render(3);
+</script>
+</body></html>
