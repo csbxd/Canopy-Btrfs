@@ -17,12 +17,136 @@
   },
   "profile": "RMX3701_16.0.5.1310(EX01)",
   "reboots": 0,
+  "segmentSample": {
+    "atomic": false,
+    "granularityGiB": 1,
+    "omitted": "unchanged counts from previous step",
+    "ranges": [
+      {
+        "btrfsGiB": 0,
+        "nonempty": 0,
+        "sections": 0,
+        "validBlocks": 0
+      },
+      {
+        "btrfsGiB": 1,
+        "nonempty": 0,
+        "sections": 513,
+        "validBlocks": 0
+      },
+      {
+        "btrfsGiB": 32,
+        "nonempty": 0,
+        "sections": 16385,
+        "validBlocks": 0
+      },
+      {
+        "btrfsGiB": 64,
+        "nonempty": 0,
+        "sections": 32769,
+        "validBlocks": 0
+      },
+      {
+        "btrfsGiB": 128,
+        "nonempty": 0,
+        "sections": 65537,
+        "validBlocks": 0
+      },
+      {
+        "btrfsGiB": 256,
+        "nonempty": 0,
+        "sections": 131073,
+        "validBlocks": 0
+      },
+      {
+        "btrfsGiB": 465,
+        "nonempty": 104,
+        "sections": 238081,
+        "validBlocks": 53248
+      },
+      {
+        "btrfsGiB": 466,
+        "nonempty": 194,
+        "sections": 238593,
+        "validBlocks": 99328
+      },
+      {
+        "btrfsGiB": 467,
+        "nonempty": 216,
+        "sections": 239105,
+        "validBlocks": 110592
+      },
+      {
+        "btrfsGiB": 512,
+        "nonempty": 216,
+        "sections": 262145,
+        "validBlocks": 110592
+      },
+      {
+        "btrfsGiB": 695,
+        "nonempty": 218,
+        "sections": 355841,
+        "validBlocks": 111616
+      },
+      {
+        "btrfsGiB": 696,
+        "nonempty": 527,
+        "sections": 356353,
+        "validBlocks": 269824
+      },
+      {
+        "btrfsGiB": 697,
+        "nonempty": 592,
+        "sections": 356865,
+        "validBlocks": 303104
+      },
+      {
+        "btrfsGiB": 698,
+        "nonempty": 703,
+        "sections": 357377,
+        "validBlocks": 359930
+      },
+      {
+        "btrfsGiB": 699,
+        "nonempty": 776,
+        "sections": 357889,
+        "validBlocks": 397306
+      },
+      {
+        "btrfsGiB": 700,
+        "nonempty": 996,
+        "sections": 358401,
+        "validBlocks": 509946
+      },
+      {
+        "btrfsGiB": 701,
+        "nonempty": 1090,
+        "sections": 358913,
+        "validBlocks": 558074
+      },
+      {
+        "btrfsGiB": 768,
+        "nonempty": 1090,
+        "sections": 393217,
+        "validBlocks": 558074
+      },
+      {
+        "btrfsGiB": 883,
+        "nonempty": 1090,
+        "sections": 452097,
+        "validBlocks": 558074
+      }
+    ],
+    "segmentsRead": 478107,
+    "source": "F2FS segment_info",
+    "validBlocks": 4418629
+  },
   "singleSlave": true,
   "startSectors512": 29005664,
   "statfs": {
-    "available": 239969542,
+    "available": 239969383,
     "blocks": 245332751,
-    "free": 240002310,
+    "free": 240002151,
     "unit": 4096
   },
   "superblockGeometry": {

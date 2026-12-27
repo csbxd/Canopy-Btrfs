@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! RMX3701 read-only host collector. An already-authorized ADB shell must be
-//! able to read the two geometry prefixes. No privilege changes or raw dumps.
+//! able to read the two geometry prefixes and the kernel segment counters.
+//! No privilege changes. Only aggregate counts are written to the report.
 use canopy::split::*;
 use serde_json::{Value, json};
 use std::{
@@ -36,6 +37,8 @@ stat -f -c '%S %b %f %a' /data
 # Stop before the UUID at offset 108. Read geometry only, never the backing disk.
 toybox od -An -v -tx4 -j 1024 -N 96 "$mapper"
 toybox od -An -v -tx4 -j 5120 -N 96 "$mapper"
+echo SEGMENTS
+cat "/proc/fs/f2fs/dm-$number/segment_info"
 [ "$(readlink -f /dev/block/mapper/userdata)" = "$mapper" ]
 [ "$(awk '$2=="/data" {print $1, $3}' /proc/1/mounts)" = "$mapper f2fs" ]
 "#;
@@ -127,7 +130,7 @@ fn main() -> io::Result<()> {
     if sent.is_ok()
         && result.status.success()
         && let Ok(raw) = std::str::from_utf8(&result.stdout)
-        && let Some(value) = report(raw)
+        && let Some(value) = sampled(raw)
     {
         println!("{}", serde_json::to_string_pretty(&value)?);
         return Ok(());
@@ -149,4 +152,115 @@ fn geometry_is_not_inferred_from_one_copy() {
     assert!(report(&ok.replace("0e9f7d0f", "0e9f7d0e")).is_none());
     assert!(report(&format!("{size} {sb}")).is_none());
     assert!(report(&format!("{ok} extra")).is_none());
+}
+
+const MAIN: usize = 478_107;
+fn counts(raw: &str, length: usize) -> Option<Vec<u16>> {
+    let mut lines = raw.lines();
+    if lines.next()? != "format: segment_type|valid_blocks"
+        || lines.next()? != "segment_type(0:HD, 1:WD, 2:CD, 3:HN, 4:WN, 5:CN)"
+    {
+        return None;
+    }
+    let mut segments = Vec::with_capacity(length);
+    for line in lines {
+        let mut words = line.split_ascii_whitespace();
+        if segments.len() >= length || words.next()?.parse::<usize>().ok()? != segments.len() {
+            return None;
+        }
+        for _ in 0..10.min(length - segments.len()) {
+            let (kind, valid) = words.next()?.split_once('|')?;
+            let n = valid.parse::<u16>().ok()?;
+            if kind.parse::<u8>().ok()? > 5 || n > 512 {
+                return None;
+            }
+            segments.push(n);
+        }
+        if words.next().is_some() {
+            return None;
+        }
+    }
+    (segments.len() == length).then_some(segments)
+}
+
+// free_segment_range starts at MAIN_SEGS - sections_removed on this kernel.
+// Sample the *main area*, not simply the last k GiB of the raw device.
+// segment_info is live, may race writers and is not proof of shrinkability.
+fn sampled(raw: &str) -> Option<Value> {
+    let (header, body) = raw.split_once("SEGMENTS\n")?;
+    let mut row = report(header)?;
+    let segments = counts(body, MAIN)?;
+    let max = row["preview"]["maxGiB"].as_u64()?;
+    row["segmentSample"] = rollup(&segments, max)?;
+    Some(row)
+}
+
+fn rollup(segments: &[u16], max: u64) -> Option<Value> {
+    if segments.len() != MAIN {
+        return None;
+    }
+    let mut ranges = Vec::new();
+    let (mut high, mut occupied, mut valid) = (MAIN, 0u64, 0u64);
+    for k in 0..=max {
+        let layout = Layout::new(k)?;
+        let removed = ((SIZE - layout.projected_f2fs()) / SECTION) as usize;
+        let low = MAIN.checked_sub(removed)?;
+        let previous = valid;
+        for &blocks in segments.get(low..high)? {
+            occupied += u64::from(blocks != 0);
+            valid += u64::from(blocks);
+        }
+        high = low;
+        // Record only aggregate changes and presets. An omitted GiB step has
+        // exactly the same counts as the preceding recorded step.
+        if valid != previous || [0, 1, 32, 64, 128, 256, 512, 768, max].contains(&k) {
+            ranges.push(
+                json!({"btrfsGiB":k,"sections":removed,"nonempty":occupied,"validBlocks":valid}),
+            );
+        }
+    }
+    Some(
+        json!({"source":"F2FS segment_info","atomic":false,"segmentsRead":MAIN,
+        "granularityGiB":1,"omitted":"unchanged counts from previous step",
+        "validBlocks":segments.iter().map(|n|u64::from(*n)).sum::<u64>(),"ranges":ranges}),
+    )
+}
+#[test]
+fn require_all_segment_rows_in_order() {
+    let header =
+        "format: segment_type|valid_blocks\nsegment_type(0:HD, 1:WD, 2:CD, 3:HN, 4:WN, 5:CN)\n";
+    let raw = format!("{header}0   0|0   1|2 2|0 3|512 4|0 5|0 2|0 1|10 1|1 2|8\n10    1|7\n");
+    assert_eq!(
+        counts(&raw, 11).unwrap(),
+        [0, 2, 0, 512, 0, 0, 0, 10, 1, 8, 7]
+    );
+    for bad in [
+        raw.replace("512", "513"),
+        raw.replace("3|512", "6|1"),
+        raw.replace("10    1", "9    1"),
+        raw.replace(" 1|7", " "),
+        raw.replace(" 2|8", " "),
+        format!("{raw}11  1|1"),
+    ] {
+        assert!(counts(&bad, 11).is_none());
+    }
+}
+
+#[test]
+fn tail_counts_use_main_area_rounding_and_record_every_change() {
+    let mut v = vec![0; MAIN];
+    v[MAIN - 513] = 8;
+    v[MAIN - 514] = 512;
+    v[MAIN - 1025] = 33;
+    v[0] = 91;
+    let r = rollup(&v, 4).unwrap();
+    assert_eq!(r["ranges"][1]["validBlocks"], 8);
+    assert_eq!(r["ranges"][2]["btrfsGiB"], 2);
+    assert_eq!(r["ranges"][2]["validBlocks"], 553);
+    assert_eq!(r["ranges"][2]["nonempty"], 3);
+    assert_eq!(r["ranges"][3]["btrfsGiB"], 4);
+    assert_eq!(r["ranges"][3]["validBlocks"], 553);
+    assert_eq!(r["validBlocks"], 644);
+    assert!(rollup(&v, 904).is_none());
+    assert!(rollup(&v[1..], 4).is_none());
 }

@@ -1,0 +1,71 @@
+{
+  "version": "0.5.0",
+  "versionCode": 5,
+  "apk_sha256": "6f6725181d07fad80e44d3f30b426c6eff26f4b321b1d0742a8d1f3120646793",
+  "model": "RMX3701",
+  "os": "16.0.5.1310(EX01)",
+  "package": "io.github.csbxd.canopy",
+  "previousVersion": "0.4.0",
+  "previousApkSha256": "cb3120ce894fe7a150f799a3d213a4b2c62d31f08885c1d3869ce4645babc4a3",
+  "certificateSha256": "cf0bf98281a3f244645da9d1df035bb2e5e5213c8edd3305b0c45e535be6c5f1",
+  "update": {
+    "sameSignature": true,
+    "samePackageUid": true,
+    "firstInstallTimeUnchanged": true,
+    "oldPrivateImageSha256Unchanged": true,
+    "installedApkMatches": true,
+    "productionDraftLeft": false,
+    "launch": "CapacityActivity",
+    "state": "COLD",
+    "totalTimeMs": 202,
+    "seekBarVisibleInHierarchy": true,
+    "manifestShortcutEnabled": true
+  },
+  "fixture": {
+    "package": "io.github.csbxd.canopy.splitqa",
+    "test": "CapacityProbe",
+    "maxGiB": 883,
+    "touchedGiB": 459,
+    "typedGiB": 317,
+    "invalidEntriesRejected": 3,
+    "presetsGiB": [
+      64,
+      128,
+      256,
+      512
+    ],
+    "plusMinusGiB": 1,
+    "savedAndReopenedGiB": 256,
+    "expiredDraftGiB": 999,
+    "expiredNotClamped": true,
+    "clearedDraft": true,
+    "imageCreated": false,
+    "removed": true
+  },
+  "phone": {
+    "bootSessionUnchanged": true,
+    "bootAUnchanged": true,
+    "screenModuleFilesUnchanged": 13,
+    "screenServiceHealthy": true,
+    "systemData": "f2fs",
+    "actualResizes": 0,
+    "physicalBtrfsCreated": false
+  },
+  "segmentReadings": [
+    {
+      "availableBlocks": 239969383,
+      "validBlocks": 4418629,
+      "rangeCountsMatchFirst": true
+    },
+    {
+      "availableBlocks": 239969383,
+      "validBlocks": 4418629,
+      "rangeCountsMatchFirst": true
+    },
+    {
+      "availableBlocks": 239969383,
+      "validBlocks": 4418629,
+      "rangeCountsMatchFirst": true
+    }
+  ]
+}
