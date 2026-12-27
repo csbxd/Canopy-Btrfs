@@ -8,6 +8,7 @@ mkdir -p "$out"
 scratch=$(mktemp -d "$out/.fixture.XXXXXX")
 trap 'rm -rf -- "$scratch"' EXIT
 cp -R "$repo/app" "$scratch/app"
+sed -i 's/targetPackage="io.github.csbxd.canopy"/targetPackage="io.github.csbxd.canopy.fixture"/' "$scratch/app/res/xml/shortcuts.xml"
 cp "$repo/tests/android/Probe.java" "$scratch/app/java/io/github/csbxd/canopy/"
 sed -i -e 's/package="io.github.csbxd.canopy"/package="io.github.csbxd.canopy.fixture"/' \
     -e 's/android:name=".MainActivity"/android:name="io.github.csbxd.canopy.MainActivity"/' \

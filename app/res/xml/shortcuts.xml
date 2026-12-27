@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut android:shortcutId="capacity" android:shortcutShortLabel="@string/capacity"
+              android:icon="@mipmap/ic_launcher">
+        <intent android:action="android.intent.action.VIEW"
+                android:targetPackage="io.github.csbxd.canopy"
+                android:targetClass="io.github.csbxd.canopy.CapacityActivity"/>
+    </shortcut>
+</shortcuts>

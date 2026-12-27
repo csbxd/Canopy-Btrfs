@@ -321,7 +321,7 @@ public final class MainActivity extends Activity {
                   + "请另"
                 + "外导出重要文件。\n\n透明压缩只应用于新建文件，实际效果随内容变化。区段占用按文件求和，可"
                   + "能"
-                + "重复计算共享区段。它不含元数据，也不等于删除快照能释放的空间。\n\nCanopy 0.4.0  ·  "
+                + "重复计算共享区段。它不含元数据，也不等于删除快照能释放的空间。\n\nCanopy 0.5.0  ·  "
                 + "GPL-2.0-only\ngithub.com/csbxd/Canopy-Btrfs");
     }
     private void drawPage() {
@@ -1018,6 +1018,11 @@ public final class MainActivity extends Activity {
             add(env, current, 7);
             if (target == Storage.KERNEL) pair(env, "内核卷连接", "已验证", accent);
         }
+        LinearLayout plan = panel(14);
+        rowTitle(plan, "双卷容量规划", Art.DEVICE);
+        add(plan, text("预览 Android F2FS 与独立 Btrfs 的容量分配。仅保存草案，不改分区。", 13, muted, false), 9);
+        add(plan, button("容量规划", Art.DEVICE, false,
+                () -> startActivity(new Intent(this, CapacityActivity.class))), 10);
         healthPanel();
         add(body, text("选择存储卷", 17, ink, true), 20);
         volumeCard(0, "无需 Root。使用内置 Linux 6.18 处理私有镜像，清除应用数据会删除此卷。", true);

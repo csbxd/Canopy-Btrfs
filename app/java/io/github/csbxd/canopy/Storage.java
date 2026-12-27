@@ -40,6 +40,9 @@ final class Storage {
             return new JSONObject();
         }
     }
+    JSONObject capacity() throws Exception {
+        return new JSONObject(new String(call(-2, null, null, "capacity"), StandardCharsets.UTF_8));
+    }
     JSONObject doOp(int volume, String... cmd) throws Exception {
         return new JSONObject(new String(call(volume, null, null, cmd), StandardCharsets.UTF_8));
     }
@@ -85,8 +88,8 @@ final class Storage {
             throws Exception {
         ProcessBuilder builder;
         JSONArray msg = new JSONArray();
-        if (target == -1) {
-            builder = new ProcessBuilder(helper, "probe");
+        if (target == -1 || target == -2) {
+            builder = new ProcessBuilder(helper, target == -1 ? "probe" : "capacity");
         } else if (target == PRIVATE) {
             File parent = image.getParentFile();
             if (!parent.isDirectory() && !parent.mkdir()) throw new IOException("无法建立应用私有目录。");
@@ -121,7 +124,7 @@ final class Storage {
             }, stream != null ? 1800 : scan ? 480 : 120, TimeUnit.SECONDS);
             IOException sendError = null;
             try (OutputStream to = process.getOutputStream()) {
-                if (target != -1) {
+                if (target >= 0) {
                     to.write((msg.toString() + "\n").getBytes(StandardCharsets.UTF_8));
                     if (input != null) try (InputStream f = new FileInputStream(input)) {
                             pump(f, to, MAX);

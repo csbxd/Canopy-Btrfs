@@ -2,6 +2,8 @@
 #[cfg(all(feature = "guest", not(feature = "lkl"), not(feature = "embedded")))]
 mod avd_branch;
 mod btrfs;
+#[cfg(all(feature = "embedded", not(feature = "lkl"), target_os = "android"))]
+mod capacity;
 #[cfg(all(feature = "guest", not(feature = "lkl"), not(feature = "embedded")))]
 mod continuity;
 mod health;
@@ -76,6 +78,10 @@ mod ufs;
 mod virtual_kernel;
 mod volume;
 use crate::{sys::*, volume::*};
+// Cargo attaches build.rs's native link directives to the package library.
+// The LKL binary does not otherwise need the capacity planner.
+#[cfg(feature = "lkl")]
+use canopy as _;
 use serde_json::Value;
 use std::io::{self, BufRead, Read, Result, Write};
 struct Exact<'a> {
@@ -230,6 +236,10 @@ fn run(args: &[&str], _input: &mut dyn Read) -> Result<Option<Value>> {
     }
     if args == ["device-lab"] {
         return lab::device().map(Some);
+    }
+    #[cfg(all(feature = "embedded", target_os = "android"))]
+    if args == ["capacity"] {
+        return capacity::read().map(Some);
     }
     if args != ["probe"] {
         return Err(invalid("expected probe"));
