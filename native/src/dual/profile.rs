@@ -91,11 +91,10 @@ fn read32(b: &[u8], i: usize) -> u32 {
     u32::from_le_bytes(b[i..i + 4].try_into().unwrap())
 }
 pub fn confirm_size(dm: &str, k: u32, strict: bool) -> Result<usize> {
-    let dev = File::open(dm)?;
-    let mut a = [0u8; 96];
-    let mut b = [0u8; 96];
-    dev.read_exact_at(&mut a, 1024)?;
-    dev.read_exact_at(&mut b, 5120)?;
+    // Buffered block reads may still see the previous F2FS checkpoint.
+    let dev = f2fs_check::direct(dm)?;
+    let a = f2fs_check::geometry(&dev, 0)?;
+    let b = f2fs_check::geometry(&dev, 1)?;
     let n = if k == 0 { 0 } else { k * 512 + 1 };
     let main = 478107 - n;
     require(

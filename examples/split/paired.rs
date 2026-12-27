@@ -136,6 +136,12 @@ fn data(k: u32, shrink_to: Option<u32>) -> Result<u64> {
     check(fs::read("/data/old")? == marker, "Android lost record")?;
     let root = File::open("/data")?;
     sys(unsafe { libc::syncfs(root.as_raw_fd()) })?;
+    let cached = File::open(FRONT)?;
+    let _ = canopy::f2fs_check::checkpoints(&cached)?;
+    check(
+        read_sb(&cached)? == Layout::new(k.into()).unwrap().projected_f2fs() / BLOCK,
+        "precheck SB",
+    )?;
     if let Some(to) = shrink_to {
         let n = Layout::new(to.into()).unwrap().f2fs_bytes() / SECTION * (SECTION / BLOCK);
         // SAFETY: __u64 by reference on the test VM filesystem.
@@ -151,6 +157,34 @@ fn data(k: u32, shrink_to: Option<u32>) -> Result<u64> {
         blocks + 512
     );
     check(blocks + 512 == goal, "geometry drift")?;
+    let user_budget = (478107u64 - 722 - (u64::from(need) * 512 + 1)) * 512;
+    let live = canopy::f2fs_check::checkpoints(&cached)?;
+    println!(
+        "CANOPY_PAIR live_before_unmount={} packs={:?} expected={user_budget}",
+        read_sb(&cached)?,
+        live.map(|a| a.map(|u| u.user_blocks))
+    );
+    drop(cached);
+    let direct = canopy::f2fs_check::direct(FRONT)?;
+    let mut consistent = false;
+    for i in 0..4 {
+        let cp = canopy::f2fs_check::checkpoints(&direct)?;
+        println!(
+            "CANOPY_DIRECT {i} packs={:?}",
+            cp.map(|x| x.map(|a| a.user_blocks))
+        );
+        if cp
+            .iter()
+            .all(|x| x.is_some_and(|p| p.user_blocks == user_budget && p.flags & 0x5818 == 0))
+        {
+            consistent = true;
+            break;
+        }
+        fs::write("/data/settle", [i as u8])?;
+        sys(unsafe { libc::syncfs(root.as_raw_fd()) })?;
+    }
+    check(consistent, "checkpoint budget did not converge")?;
+    drop(direct);
     drop(root);
     unmount()?;
     let physical = File::open(FRONT)?;

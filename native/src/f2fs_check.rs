@@ -47,19 +47,39 @@ fn parse(b: &[u8; 4096]) -> Option<(Pack, u32)> {
     };
     (p.valid_blocks <= p.user_blocks && p.user_blocks != 0).then_some((p, length))
 }
+#[repr(align(4096))]
+struct Aligned([u8; 4096]);
+
+pub fn direct(path: &str) -> Result<File> {
+    use std::os::unix::fs::OpenOptionsExt;
+    std::fs::OpenOptions::new()
+        .read(true)
+        .custom_flags(libc::O_DIRECT | libc::O_NOFOLLOW)
+        .open(path)
+}
+
+pub fn geometry(f: &File, copy: u8) -> Result<[u8; 96]> {
+    if copy > 1 {
+        return Err(io::Error::other("bad copy index"));
+    }
+    let mut block = Aligned([0; 4096]);
+    f.read_exact_at(&mut block.0, u64::from(copy) * 4096)?;
+    Ok(block.0[1024..1120].try_into().unwrap())
+}
+
 fn pair(f: &File, start: u64) -> Result<Option<Pack>> {
-    let mut b = [0; 4096];
-    f.read_exact_at(&mut b, start * 4096)?;
-    let Some((p, length)) = parse(&b) else {
+    let mut buf = Aligned([0; 4096]);
+    let b = &mut buf.0;
+    f.read_exact_at(b, start * 4096)?;
+    let Some((p, length)) = parse(b) else {
         return Ok(None);
     };
-    f.read_exact_at(&mut b, (start + u64::from(length) - 1) * 4096)?;
-    Ok((parse(&b) == Some((p, length))).then_some(p))
+    f.read_exact_at(b, (start + u64::from(length) - 1) * 4096)?;
+    Ok((parse(b) == Some((p, length))).then_some(p))
 }
 pub fn checkpoints(f: &File) -> Result<[Option<Pack>; 2]> {
-    let mut b = [0; 96];
-    for offset in [1024, 5120] {
-        f.read_exact_at(&mut b, offset)?;
+    for copy in [0, 1] {
+        let b = geometry(f, copy)?;
         if u32at(&b, 0) != 0xf2f52010
             || u32at(&b, 16) != 12
             || u32at(&b, 20) != 9
